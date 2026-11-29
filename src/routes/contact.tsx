@@ -113,7 +113,7 @@ function Contact() {
           >
             <p className="font-display text-2xl">Thank you!</p>
             <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
-              Your message has been sent successfully. We'll get back to you as soon as possible.
+              Your message has been received. We'll get back to you as soon as possible.
             </p>
             <button
               type="button"

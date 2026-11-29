@@ -3,7 +3,6 @@ import { getRequestHeader } from "@tanstack/react-start/server";
 import {
   contactSubmissionSchema,
   CONTACT_RECIPIENT,
-  escapeHtml,
   stripHtml,
   MIN_FILL_SECONDS,
   type ContactSubmission,
@@ -20,7 +19,7 @@ type Result = { ok: true } | { ok: false; error: string };
 
 function clientIp(): string | null {
   const forwarded = getRequestHeader("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0]!.trim().slice(0, 64);
+  if (forwarded) return forwarded.split(",")[0]?.trim().slice(0, 64) ?? null;
   return getRequestHeader("cf-connecting-ip")?.slice(0, 64) ?? null;
 }
 
@@ -33,63 +32,6 @@ function sameOrigin(): boolean {
     return new URL(origin).host === host;
   } catch {
     return false;
-  }
-}
-
-function buildEmailHtml(row: {
-  name: string;
-  email: string;
-  phone: string;
-  message: string;
-  ip: string;
-  userAgent: string;
-  createdAt: string;
-}) {
-  return `
-    <h2>New Contact Form Submission</h2>
-    <table cellpadding="6" style="border-collapse:collapse;font-family:sans-serif;font-size:14px">
-      <tr><td><strong>Name</strong></td><td>${escapeHtml(row.name)}</td></tr>
-      <tr><td><strong>Email</strong></td><td>${escapeHtml(row.email)}</td></tr>
-      <tr><td><strong>Phone</strong></td><td>${escapeHtml(row.phone || "—")}</td></tr>
-      <tr><td valign="top"><strong>Message</strong></td><td><pre style="white-space:pre-wrap;font-family:inherit;margin:0">${escapeHtml(
-        row.message,
-      )}</pre></td></tr>
-      <tr><td><strong>Date &amp; Time</strong></td><td>${escapeHtml(row.createdAt)}</td></tr>
-      <tr><td><strong>Sender IP</strong></td><td>${escapeHtml(row.ip || "unknown")}</td></tr>
-      <tr><td><strong>User Agent</strong></td><td>${escapeHtml(row.userAgent || "unknown")}</td></tr>
-    </table>
-  `;
-}
-
-async function trySendEmail(html: string, replyTo: string) {
-  const lovableKey = process.env['LOVABLE_API_KEY'];
-  const resendKey = process.env['RESEND_API_KEY'];
-  if (!lovableKey || !resendKey) return { sent: false, reason: "no_email_connection" };
-
-  try {
-    const res = await fetch("https://connector-gateway.lovable.dev/resend/emails", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${lovableKey}`,
-        "X-Connection-Api-Key": resendKey,
-      },
-      body: JSON.stringify({
-        from: "Tallentire House <onboarding@resend.dev>",
-        to: [CONTACT_RECIPIENT],
-        reply_to: replyTo,
-        subject: "New Contact Form Submission",
-        html,
-      }),
-    });
-    if (!res.ok) {
-      console.error(`[contact] email failed [${res.status}]`);
-      return { sent: false, reason: `provider_${res.status}` };
-    }
-    return { sent: true, reason: "" };
-  } catch (e) {
-    console.error("[contact] email error", e);
-    return { sent: false, reason: "exception" };
   }
 }
 
@@ -148,23 +90,28 @@ export const submitContactMessage = createServerFn({ method: "POST" })
         .single();
       if (error) throw new Error(error.message);
 
-      const html = buildEmailHtml({
-        name,
-        email,
-        phone,
-        message,
-        ip,
-        userAgent,
-        createdAt: new Date(inserted.created_at).toUTCString(),
-      });
-      const sent = await trySendEmail(html, email);
+      let emailStatus = 'failed';
+      let emailError: string | null = null;
+      try {
+        const { sendTemplateEmail } = await import('./email-templates/send-email');
+        const result = await sendTemplateEmail('contact-notification', CONTACT_RECIPIENT, {
+          templateData: { name, email, phone, message, createdAt: new Date(inserted.created_at).toUTCString() },
+          replyTo: email,
+          idempotencyKey: `contact-notification-${inserted.id}`,
+        });
+        emailStatus = result.sent ? 'sent' : 'suppressed';
+        emailError = result.sent ? null : result.reason;
+      } catch (error) {
+        emailError = error instanceof Error ? error.message.slice(0, 500) : 'email_send_failed';
+        console.error('[contact] owner notification failed');
+      }
 
       await supabaseAdmin
         .from("contact_messages")
         .update({
-          email_status: sent.sent ? "sent" : "queued",
-          email_error: sent.sent ? null : sent.reason,
-          delivered_at: sent.sent ? new Date().toISOString() : null,
+          email_status: emailStatus,
+          email_error: emailError,
+          delivered_at: emailStatus === 'sent' ? new Date().toISOString() : null,
           attempts: 1,
         })
         .eq("id", inserted.id);
