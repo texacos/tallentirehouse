@@ -4,7 +4,6 @@ import { productsQueryOptions, useProducts } from "@/lib/products-store";
 import { heroConfigQueryOptions, useHeroConfig } from "@/lib/hero-client";
 import { HeroSlider } from "@/components/site/HeroSlider";
 import { ProductCard } from "@/components/site/ProductCard";
-import { ProductImage } from "@/components/site/ProductImage";
 import heroInterior from "@/assets/hero-interior.jpg.asset.json";
 
 const SITE = "https://tallentirehouse.lovable.app";
@@ -48,17 +47,6 @@ function Index() {
     .filter((g) => g.count > 0)
     .sort((a, b) => b.count - a.count)
     .slice(0, 8);
-
-  const ceramicsPick =
-    products.find((p) => p.categories.includes("ceramics-tableware")) ??
-    products[1] ??
-    products[0];
-  const loungingPick =
-    products.find(
-      (p) => p.categories.includes("women") || p.categories.includes("men"),
-    ) ??
-    products[2] ??
-    products[0];
 
   return (
     <>
@@ -150,45 +138,36 @@ function Index() {
         </div>
       </section>
 
-      {/* SECONDARY GRID */}
-      {ceramicsPick && loungingPick && (
-        <section className="mx-auto max-w-7xl px-6 lg:px-10 py-24">
-          <div className="grid lg:grid-cols-2 gap-10">
-            <Link to="/shop" search={{ category: "ceramics-tableware" }} className="group block">
-              <div className="overflow-hidden bg-muted aspect-[4/5]">
-                <ProductImage
-                  src={ceramicsPick.images[0]}
-                  alt="Ceramics"
-                  sizes="(min-width: 1024px) 50vw, 100vw"
-                  width={1200}
-                  height={1500}
-                  className="h-full w-full object-cover transition-transform duration-[1200ms] group-hover:scale-105"
-                />
-              </div>
-              <div className="mt-6">
-                <p className="eyebrow text-foreground/60">Tableware</p>
-                <h3 className="font-display text-3xl mt-2">Slow-thrown stoneware</h3>
-              </div>
-            </Link>
-            <Link to="/shop" search={{ category: "group-clothing" }} className="group block">
-              <div className="overflow-hidden bg-muted aspect-[4/5]">
-                <ProductImage
-                  src={loungingPick.images[0]}
-                  alt="Lounging"
-                  sizes="(min-width: 1024px) 50vw, 100vw"
-                  width={1200}
-                  height={1500}
-                  className="h-full w-full object-cover transition-transform duration-[1200ms] group-hover:scale-105"
-                />
-              </div>
-              <div className="mt-6">
-                <p className="eyebrow text-foreground/60">Loungewear</p>
-                <h3 className="font-display text-3xl mt-2">For the long evenings</h3>
-              </div>
-            </Link>
+      {/* SITE NOTICE */}
+      <section className="border-y border-border bg-secondary/40">
+        <div className="mx-auto max-w-3xl px-6 lg:px-10 py-24 text-center">
+          <p className="eyebrow text-clay">A note from the house</p>
+          <h2 className="mt-4 font-display text-4xl md:text-5xl leading-[1.1]">
+            This website is being rebuilt from the ground up
+          </h2>
+          <p className="mt-8 text-base md:text-lg text-muted-foreground leading-relaxed">
+            Our previous website was hacked and became inaccessible from one moment
+            to the next. We are therefore building this one again, completely, from
+            the ground up — and it will be more beautiful than ever before.
+          </p>
+          <p className="mt-6 text-base text-muted-foreground leading-relaxed">
+            Please bear with us and stay patient while the work continues.
+          </p>
+          <div className="mt-12 border-t border-border pt-10">
+            <p className="eyebrow text-foreground/60">In the meantime</p>
+            <p className="mt-4 text-base text-muted-foreground leading-relaxed">
+              If you have an urgent need or a request for our products, please send
+              an email and Lindsay will get back to you.
+            </p>
+            <a
+              href="mailto:lindsay@tallentirehouse.com"
+              className="mt-6 inline-flex items-center px-1 py-3.5 text-xs uppercase tracking-[0.22em] border-b border-foreground hover:opacity-70"
+            >
+              lindsay@tallentirehouse.com
+            </a>
           </div>
-        </section>
-      )}
+        </div>
+      </section>
     </>
   );
 }
