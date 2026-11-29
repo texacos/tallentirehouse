@@ -2,13 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import {
   contactSubmissionSchema,
+  CONTACT_RECIPIENT,
   escapeHtml,
   stripHtml,
   MIN_FILL_SECONDS,
   type ContactSubmission,
 } from "./contact-schema";
 
-const CONTACT_TO = "info@tallentirehouse.com";
 const RATE_LIMIT_WINDOW_MINUTES = 60;
 const MAX_PER_IP = 5;
 const MAX_PER_EMAIL = 3;
@@ -76,7 +76,7 @@ async function trySendEmail(html: string, replyTo: string) {
       },
       body: JSON.stringify({
         from: "Tallentire House <onboarding@resend.dev>",
-        to: [CONTACT_TO],
+        to: [CONTACT_RECIPIENT],
         reply_to: replyTo,
         subject: "New Contact Form Submission",
         html,

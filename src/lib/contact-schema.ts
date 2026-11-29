@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const CONTACT_RECIPIENT = "carsten@tallentirehouse.com";
+
 /** Shared client/server contract for the contact form. */
 
 export const MAX = {
