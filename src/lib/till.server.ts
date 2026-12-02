@@ -6,6 +6,7 @@ import {
   type TillItem,
   type BasketLine,
   validTillQuantity,
+  tillAvailable,
 } from "./till.types";
 import { digestToken } from "./till-pin.server";
 
@@ -162,7 +163,7 @@ export async function loadTillItems(
       barcode: r.barcode ?? product.barcode,
       size: r.size,
       colour: r.colour,
-      image: r.image ?? product.images[0] ?? null,
+      image: r.image || product.images[0] || null,
       categories: product.categories,
       unit: r.unit,
       usd: Number(
@@ -184,9 +185,9 @@ export async function validateBasket(
   const { items } = await loadTillItems(db, shopId, { ids: lines.map((l) => l.variantId) });
   for (const l of lines) {
     const item = items.find((i) => i.id === l.variantId);
-    if (!item || !validTillQuantity(l.quantity, item.unit, item.shop))
+    if (!item || !validTillQuantity(l.quantity, item.unit, tillAvailable(item)))
       throw new Error(
-        `${item?.name ?? "Product"}: quantity exceeds current Shop stock or is invalid.`,
+        `${item?.name ?? "Product"}: quantity exceeds available till stock or is invalid.`,
       );
   }
   return items;

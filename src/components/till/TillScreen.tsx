@@ -36,6 +36,7 @@ import {
   basketSchema,
   TILL_IDLE_MS,
   tillPrice,
+  tillAvailable,
   type BasketLine,
   type TillCurrency,
   type TillItem,
@@ -618,7 +619,7 @@ export function TillScreen() {
               {category ? tree.label(category) : "All products"}{" "}
               <span className="text-muted-foreground">· {catalog.data?.total ?? "…"} variants</span>
             </span>
-            <span className="text-muted-foreground">Shop stock</span>
+            <span className="text-muted-foreground">Shop + Studio fabrics</span>
           </div>
           {catalog.isError ? (
             <p role="alert" className="text-destructive">
@@ -641,7 +642,7 @@ export function TillScreen() {
                     key={item.id}
                     variant="outline"
                     aria-label={`Add ${item.name} ${description(item)}`.trim()}
-                    disabled={busy || item.shop <= 0 || price === null}
+                    disabled={busy || tillAvailable(item) <= 0 || price === null}
                     onClick={() =>
                       void changeQuantity(
                         item,
@@ -677,16 +678,14 @@ export function TillScreen() {
                       </span>
                       <span
                         className={
-                          item.shop > 0
+                          tillAvailable(item) > 0
                             ? "text-xs text-muted-foreground"
                             : "text-xs text-destructive"
                         }
                       >
-                        {item.shop > 0
-                          ? `${item.shop}${item.unit === "metre" ? " m" : ""} at Shop`
-                          : item.studio > 0
-                            ? `Shop: 0 · Studio: ${item.studio}${item.unit === "metre" ? " m" : ""}`
-                            : "Out of stock"}
+                        {item.unit === "metre" && item.studio > 0
+                          ? `Shop: ${item.shop} m · Studio: ${item.studio} m`
+                          : item.shop > 0 ? `${item.shop}${item.unit === "metre" ? " m" : ""} at Shop` : "Out of stock"}
                       </span>
                     </div>
                   </Button>
@@ -793,6 +792,7 @@ export function TillScreen() {
                           disabled={busy}
                           onBlur={(e) => {
                             const quantity = Number(e.target.value);
+                            e.target.value = String(line.quantity);
                             if (quantity !== line.quantity) void changeQuantity(item, quantity);
                           }}
                         />

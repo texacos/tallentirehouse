@@ -1,21 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-async function ownerDb(userId: string, client: { from: (table: "user_roles") => any }) {
-  const { data, error } = await client
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId)
-    .in("role", ["admin", "owner"])
-    .limit(1);
-  if (error || !data?.length) throw new Error("Not authorised.");
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  return supabaseAdmin;
-}
 export const getEuroTillRate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const db = await ownerDb(context.userId, context.supabase);
+    const { ownerCurrencyDb } = await import('./till-currency.server');
+    const db = await ownerCurrencyDb(context.userId, context.supabase);
     const { data, error } = await db
       .from("currency_rates")
       .select("rate,rate_date,source")
@@ -31,7 +21,8 @@ export const saveEuroTillRate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ rate: z.number().positive().max(100) }).parse(d))
   .handler(async ({ context, data }) => {
-    const db = await ownerDb(context.userId, context.supabase);
+    const { ownerCurrencyDb } = await import('./till-currency.server');
+    const db = await ownerCurrencyDb(context.userId, context.supabase);
     const { error } = await db
       .from("currency_rates")
       .upsert(
@@ -52,7 +43,8 @@ export const saveEuroTillRate = createServerFn({ method: "POST" })
 export const refreshEuroTillRate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const db = await ownerDb(context.userId, context.supabase);
+    const { ownerCurrencyDb } = await import('./till-currency.server');
+    const db = await ownerCurrencyDb(context.userId, context.supabase);
     try {
       const response = await fetch("https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR", {
         signal: AbortSignal.timeout(10000),

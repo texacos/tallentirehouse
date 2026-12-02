@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canUseTill, tillPrice, validTillQuantity, type PriceRules } from "./till.types";
+import { canUseTill, tillPrice, tillAvailable, validTillQuantity, type PriceRules } from "./till.types";
 import { verifyTillPin, digestToken, newTillToken } from "./till-pin.server";
 const rules: PriceRules = {
   lkr: 333.0052,
@@ -27,6 +27,8 @@ describe("till pricing", () => {
     expect(tillPrice(21.5, "EUR", { ...rules, eur: null })).toBeNull());
 });
 describe("till access and quantities", () => {
+  it("includes Studio fabrics in till stock", () => expect(tillAvailable({unit:"metre",shop:2,studio:249})).toBe(251));
+  it("does not include Studio pieces in till stock", () => expect(tillAvailable({unit:"piece",shop:2,studio:249})).toBe(2));
   it("allows active assistants but not accountants", () => {
     expect(canUseTill(["assistant"], true)).toBe(true);
     expect(canUseTill(["accountant"], true)).toBe(false);
