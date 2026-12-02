@@ -305,6 +305,7 @@ const PATCHABLE = new Set([
   "stock",
   "variants",
   "status",
+  "sell_online",
   "published_at",
   "tags",
   "brand",

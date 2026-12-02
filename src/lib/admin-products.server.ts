@@ -381,6 +381,8 @@ export function bulkPatch(
   action: BulkAction,
 ): Record<string, unknown> | null {
   switch (action.type) {
+    case "sell_online":
+      return { sell_online: action.value };
     case "status":
       return {
         status: action.status,
@@ -433,6 +435,8 @@ export function bulkPatch(
 export function describeBulk(action: BulkAction, count: number): string {
   const n = `${count} product${count === 1 ? "" : "s"}`;
   switch (action.type) {
+    case "sell_online":
+      return action.value ? `Listed ${n} on the website` : `Hid ${n} from the website`;
     case "status":
       return `Set status "${action.status}" on ${n}`;
     case "delete":

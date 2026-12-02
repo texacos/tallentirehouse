@@ -168,6 +168,7 @@ export const DEFAULT_COLUMNS: ColumnKey[] = [
 
 export const bulkActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("status"), status: z.enum(PRODUCT_STATUSES) }),
+  z.object({ type: z.literal("sell_online"), value: z.boolean() }),
   z.object({ type: z.literal("delete") }),
   z.object({ type: z.literal("duplicate") }),
   z.object({ type: z.literal("categories"), categories: z.array(z.string().max(80)).min(1).max(20) }),

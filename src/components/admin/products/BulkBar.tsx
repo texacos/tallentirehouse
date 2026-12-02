@@ -111,6 +111,19 @@ export function BulkBar({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm" disabled={busy}>
+              Website <ChevronDown />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuLabel>Sell on website</DropdownMenuLabel>
+            <DropdownMenuItem onClick={() => onRun({ type: "sell_online", value: true })}>Show on website</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => onRun({ type: "sell_online", value: false })}>Hide from website</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" disabled={busy}>
               Edit <ChevronDown />
             </Button>
           </DropdownMenuTrigger>
