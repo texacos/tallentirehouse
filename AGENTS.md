@@ -4,3 +4,4 @@
 - `inventory_movements` is append-only (trigger + no update/delete grants); money/stock writes for the till go through server-side posting functions only. Why: financial and stock integrity.
 - Categories are read from the `categories` table via `useCategoryTree()` (static lists in products.ts are only a loading fallback); stock shown/checked in shop, search, checkout and admin comes from `catalog_availability()`. Why: one source of truth for webshop and till.
 - Currency rounding lives in `currency_rounding` (admin-editable); use `roundToIncrement` from src/lib/rounding.ts. Why: rounding rules must stay editable.
+- `src/lib/locks-shim.ts` (imported first in router.tsx) falls back to lock-free execution when `navigator.locks` throws SecurityError. Why: Brave in the preview frame denies Web Locks and crashed the auth refresh.
