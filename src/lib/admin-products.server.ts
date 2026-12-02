@@ -190,6 +190,8 @@ export async function queryProducts(
   if (f.stockStatus === "out") q = q.lte("total_stock", 0);
   if (f.stockStatus === "in") q = q.gt("total_stock", 0);
   if (f.stockStatus === "low") q = q.gt("total_stock", 0).lte("total_stock", 5);
+  if (f.sellOnline === "shown") q = q.eq("sell_online", true);
+  if (f.sellOnline === "hidden") q = q.eq("sell_online", false);
 
   const term = safeTerm(f.search);
   if (term) {

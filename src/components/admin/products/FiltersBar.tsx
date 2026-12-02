@@ -138,6 +138,7 @@ export function FiltersBar({
     filters.suppliers.length +
     filters.tags.length +
     (filters.stockStatus !== "any" ? 1 : 0) +
+    (filters.sellOnline !== "any" ? 1 : 0) +
     (filters.priceMin != null || filters.priceMax != null ? 1 : 0) +
     (filters.stockMin != null || filters.stockMax != null ? 1 : 0) +
     (filters.createdFrom || filters.createdTo ? 1 : 0) +
@@ -168,6 +169,19 @@ export function FiltersBar({
           onChange={(next) => onChange({ statuses: next as ListFilters["statuses"], page: 1 })}
           renderLabel={(v) => STATUS_LABEL[v as keyof typeof STATUS_LABEL] ?? v}
         />
+
+        <select
+          value={filters.sellOnline}
+          onChange={(e) =>
+            onChange({ sellOnline: e.target.value as ListFilters["sellOnline"], page: 1 })
+          }
+          aria-label="Website visibility"
+          className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+        >
+          <option value="any">Any website</option>
+          <option value="shown">Shown on Website</option>
+          <option value="hidden">Hidden from Website</option>
+        </select>
         <MultiSelect
           label="Category"
           options={categories}

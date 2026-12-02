@@ -114,6 +114,7 @@ export const listFiltersSchema = z.object({
   suppliers: z.array(z.string().max(80)).max(40).default([]),
   tags: z.array(z.string().max(40)).max(40).default([]),
   stockStatus: z.enum(["any", "in", "low", "out"]).default("any"),
+  sellOnline: z.enum(["any", "shown", "hidden"]).default("any"),
   priceMin: z.number().min(0).nullable().default(null),
   priceMax: z.number().min(0).nullable().default(null),
   stockMin: z.number().int().min(0).nullable().default(null),
