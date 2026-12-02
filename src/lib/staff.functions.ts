@@ -30,7 +30,15 @@ export const createStaffFn = createServerFn({ method: "POST" })
       user_metadata: { display_name: data.displayName },
     });
     if (error || !created.user) {
-      return { ok: false as const, error: /already|registered|exists/i.test(error?.message ?? "") ? "An account with this email already exists." : "Could not create the account." };
+      const msg = error?.message ?? "";
+      const reason = /already|registered|exists/i.test(msg)
+        ? "An account with this email already exists."
+        : /weak|guess|pwned|leak/i.test(msg)
+          ? "This password is too common or has appeared in a data leak. Please choose a different, less guessable password."
+          : /password/i.test(msg)
+            ? "The password isn't accepted. Use at least 8 characters with a mix of letters and numbers."
+            : "Could not create the account.";
+      return { ok: false as const, error: reason };
     }
     const id = created.user.id;
     await s.upsertProfile({
