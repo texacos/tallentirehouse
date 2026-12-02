@@ -926,6 +926,7 @@ export type Database = {
           published_at: string | null
           reorder_level: number
           sale_price: number | null
+          sell_online: boolean
           seo_description: string
           seo_title: string
           sku: string
@@ -963,6 +964,7 @@ export type Database = {
           published_at?: string | null
           reorder_level?: number
           sale_price?: number | null
+          sell_online?: boolean
           seo_description?: string
           seo_title?: string
           sku?: string
@@ -999,6 +1001,7 @@ export type Database = {
           published_at?: string | null
           reorder_level?: number
           sale_price?: number | null
+          sell_online?: boolean
           seo_description?: string
           seo_title?: string
           sku?: string

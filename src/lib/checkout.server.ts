@@ -58,6 +58,7 @@ export async function priceBasket(
     .from("products")
     .select("id,slug,name,sku,price,weight_kg,stock,variants")
     .eq("status", "published")
+    .eq("sell_online", true)
     .in("slug", slugs);
   if (error) throw new Error(error.message);
   const bySlug = new Map<string, any>((data ?? []).map((p: any) => [p.slug, p]));

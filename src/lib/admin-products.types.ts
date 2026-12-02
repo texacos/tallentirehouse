@@ -60,6 +60,7 @@ export const adminProductSchema = z.object({
   reorder_level: z.coerce.number().int().min(0).max(1_000_000).default(0),
   track_inventory: z.boolean().default(true),
   backorders: z.boolean().default(false),
+  sell_online: z.boolean().default(true),
   location: z.string().trim().max(80).default(""),
   description: z.string().trim().max(8000).default(""),
   care_instructions: z.string().trim().max(8000).default(""),

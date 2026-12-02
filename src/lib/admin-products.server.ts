@@ -23,7 +23,7 @@ export function loose(client: unknown): Db {
 }
 
 export const PRODUCT_COLUMNS =
-  "id,slug,name,sku,barcode,brand,supplier,collection,colour,tags,price,sale_price,cost_price,weight_kg,stock,total_stock,reorder_level,track_inventory,backorders,location,description,care_instructions,dimensions,how_we_make_it,seo_title,seo_description,categories,images,image_alts,variants,status,published_at,created_at,updated_at";
+  "id,slug,name,sku,barcode,brand,supplier,collection,colour,tags,price,sale_price,cost_price,weight_kg,stock,total_stock,reorder_level,track_inventory,backorders,sell_online,location,description,care_instructions,dimensions,how_we_make_it,seo_title,seo_description,categories,images,image_alts,variants,status,published_at,created_at,updated_at";
 
 /** Throws when the caller is not an admin. Never trust the client. */
 export async function assertAdmin(supabase: Db, userId: string): Promise<void> {
@@ -94,6 +94,7 @@ export function mapRow(row: Record<string, unknown>): AdminProduct {
     reorder_level: Math.trunc(num(row["reorder_level"])),
     track_inventory: row["track_inventory"] !== false,
     backorders: row["backorders"] === true,
+    sell_online: row["sell_online"] !== false,
     location: str(row["location"]),
     description: str(row["description"]),
     care_instructions: str(row["care_instructions"]),
@@ -137,6 +138,7 @@ export function toRow(values: AdminProductValues): Record<string, unknown> {
     reorder_level: values.reorder_level,
     track_inventory: values.track_inventory,
     backorders: values.backorders,
+    sell_online: values.sell_online,
     location: values.location,
     description: values.description,
     care_instructions: values.care_instructions,

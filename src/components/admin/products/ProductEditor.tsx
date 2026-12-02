@@ -586,6 +586,13 @@ export function ProductEditor({
               />
               Allow backorders
             </label>
+            <label className="flex cursor-pointer items-center gap-2 text-sm">
+              <Switch
+                checked={values.sell_online !== false}
+                onCheckedChange={(v) => patch({ sell_online: v })}
+              />
+              Sell on website
+            </label>
           </div>
           {initial && <ProductInventory productId={initial.id} disabled={dirty || save.isPending} />}
         </TabsContent>

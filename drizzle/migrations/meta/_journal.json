@@ -92,6 +92,13 @@
       "when": 1796238300877,
       "tag": "0012_split_stock_transfers",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796239832883,
+      "tag": "0013_products_sell_online",
+      "breakpoints": true
     }
   ]
 }

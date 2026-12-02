@@ -97,7 +97,7 @@ export async function runProductSearch(query: string, tokens: string[]): Promise
   if (catSlugs.length > 0) filters.push(`categories.ov.{${catSlugs.join(",")}}`);
 
   const [{ data, error }, settings] = await Promise.all([
-    supabase.from("products").select(PUBLIC_COLUMNS).or(filters.join(",")).limit(CANDIDATE_LIMIT),
+    supabase.from("products").select(PUBLIC_COLUMNS).eq("sell_online", true).or(filters.join(",")).limit(CANDIDATE_LIMIT),
     supabase.from("site_settings").select("key,value").eq("key", "hide_out_of_stock").maybeSingle(),
   ]);
   if (error) throw new Error(error.message);

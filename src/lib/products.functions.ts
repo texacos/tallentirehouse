@@ -24,6 +24,7 @@ export const fetchAllProducts = createServerFn({ method: "GET" }).handler(
       .select(
         "slug,name,sku,price,weight_kg,colour,description,care_instructions,dimensions,how_we_make_it,categories,images,variants,stock,created_at",
       )
+      .eq("sell_online", true)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     const avail = await fetchAvailability();
