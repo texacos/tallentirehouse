@@ -5,14 +5,14 @@ Approving this plan approves the architecture and Phase 2 only. Nothing is built
 ## 1. Current state (audited)
 - Web app: one TanStack Start app (shop + /admin dashboards) on Lovable Cloud (Postgres, Auth, Storage, server functions, scheduled jobs).
 - Catalogue: `products` table, 17 products (1 variable). Variants live inside a JSON column on the product, each with its own SKU, price, stock, colour, size, barcode field. Single `stock` / `total_stock` number — no locations.
-- Categories: text array on each product, hierarchy defined in code, not in the database.
+- Categories: text array on each product, hierarchy defined in code, not in the database. Moving categories into the database (with order, parent, image) is the first step of Phase 2, before any till work, because both the till's picture navigation and the webshop menus depend on it.
 - Orders: `orders` + `order_items`, online only, Ziina payments, USD, stock deducted server-side on payment.
 - Roles: `user_roles` with only `admin` and `user`.
 - Already present and reusable: product images with responsive versions on storage, admin audit log, product revision history, weekly USD/LKR rate (`currency_rates`), shipping engine, CSV import/export, transactional email.
 - Missing: locations, registers, staff roles, customers table, discounts, vouchers, VAT, payments ledger, returns, till sessions, accounting.
 
 ## 2. Key limitations
-- Variants inside JSON cannot be locked row-by-row, so two tills could sell the last unit. They must become real rows.
+- Variants inside JSON cannot be locked row-by-row. Even with one till, the till and the webshop can sell the same last unit at the same moment. They must become real rows.
 - One stock number cannot represent Shop vs Studio vs Online.
 - Two roles are too coarse for assistant / manager / accountant / owner.
 - Prices are stored as decimals in USD only; the shop trades in LKR.
@@ -32,7 +32,7 @@ Approving this plan approves the architecture and Phase 2 only. Nothing is built
 
 ## 4. Database model (new tables; existing ones kept)
 - Catalogue: `categories` (tree), `product_variants` (rows, migrated from JSON, JSON kept as deprecated), `product_attributes` (flexible key/value), `product_components` (sets, later). Unit type per variant: piece / metre (3 decimals) / unique.
-- Locations: `locations` (Shop, Studio, Online warehouse…), `registers` (tills per location).
+- Locations: `locations` with two rows, SHOP (Galle Fort) and STUDIO (Mihiripenna); `registers` with one till at the SHOP. Kept as tables so a later location or till needs no rebuild.
 - Inventory: `inventory_levels` (variant × location: on hand, reserved), `inventory_movements` (append-only: sale, return, transfer, adjustment, damage, count). Stock levels are derived from movements and kept in sync by the posting function.
 - Sales: `sales` (channel, location, register, staff, currency, rate used, status), `sale_lines`, `payments` (method, amount, currency, reference), `returns` / `return_lines`. Online orders keep the current tables and also post movements.
 - People: `customers` (optional at till), `staff_profiles` (PIN hash, home location).
