@@ -216,7 +216,7 @@ export async function queryProducts(
     throw new Error("Could not load products");
   }
   return {
-    rows: (data ?? []).map((r) => mapRow(r as Record<string, unknown>)),
+    rows: await withLiveStock(supabase, (data ?? []).map((r) => mapRow(r as Record<string, unknown>))),
     total: count ?? 0,
   };
 }
@@ -556,4 +556,29 @@ export function isUniqueViolation(error: unknown): boolean {
     String(e["code"] ?? "") === "23505" ||
     /duplicate key|unique/i.test(String(e["message"] ?? ""))
   );
+}
+
+/** Stock shown in admin comes from per-location inventory (all locations). */
+async function withLiveStock(supabase: Db, rows: AdminProduct[]): Promise<AdminProduct[]> {
+  const { data, error } = await supabase.rpc("catalog_availability");
+  if (error) {
+    console.error("[admin-products] availability failed", error);
+    return rows;
+  }
+  const avail = new Map<string, number>(
+    (data ?? []).map((r: { sku: string; available: number }) => [r.sku, Number(r.available)]),
+  );
+  return rows.map((p) => {
+    if (p.variants.length > 0) {
+      const variants = p.variants.map((v) =>
+        v.sku && avail.has(v.sku) ? { ...v, stock: avail.get(v.sku)! } : v,
+      );
+      return { ...p, variants, total_stock: variants.reduce((n, v) => n + (Number(v.stock) || 0), 0) };
+    }
+    if (p.sku && avail.has(p.sku)) {
+      const stock = avail.get(p.sku)!;
+      return { ...p, stock, total_stock: stock };
+    }
+    return p;
+  });
 }

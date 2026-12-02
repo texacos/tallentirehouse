@@ -6,6 +6,7 @@ import { RefreshCw } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { adminListRates, adminRefreshRate } from "@/lib/currency.functions";
 import { Button } from "@/components/ui/button";
+import { CurrencyRoundingCard } from "@/components/admin/CurrencyRoundingCard";
 
 export const Route = createFileRoute("/admin/currencies")({
   head: () => ({
@@ -175,6 +176,7 @@ function CurrenciesAdmin() {
           </tbody>
         </table>
       </div>
+      <CurrencyRoundingCard />
     </div>
   );
 }

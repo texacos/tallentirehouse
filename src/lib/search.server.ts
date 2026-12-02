@@ -2,7 +2,9 @@
 // anon SELECT policy on public.products, so only customer-visible rows are ever
 // reachable, and only public columns are selected.
 import { createClient } from "@supabase/supabase-js";
-import { CATEGORIES, CATEGORY_GROUPS, isOutOfStock, type Product, type ProductVariant } from "./products";
+import { isOutOfStock, type Product, type ProductVariant } from "./products";
+import { applyAvailability, fetchAvailability, fetchCategoryRows } from "./catalog.server";
+import { buildCategoryTree, type CategoryTree } from "./categories";
 
 export type SearchResult = Product;
 
@@ -43,7 +45,8 @@ function mapRow(row: Record<string, unknown>): Product {
 }
 
 /** Category slugs whose label contains one of the tokens. */
-function matchingCategorySlugs(tokens: string[]): string[] {
+function matchingCategorySlugs(tokens: string[], tree: CategoryTree): string[] {
+  const { categories: CATEGORIES, groups: CATEGORY_GROUPS } = tree;
   const slugs = new Set<string>();
   for (const t of tokens) {
     for (const c of CATEGORIES) {
@@ -89,7 +92,8 @@ export async function runProductSearch(query: string, tokens: string[]): Promise
   for (const t of safeTokens) {
     for (const f of fields) filters.push(`${f}.ilike.*${t}*`);
   }
-  const catSlugs = matchingCategorySlugs(safeTokens);
+  const [catRows, avail] = await Promise.all([fetchCategoryRows(), fetchAvailability()]);
+  const catSlugs = matchingCategorySlugs(safeTokens, buildCategoryTree(catRows));
   if (catSlugs.length > 0) filters.push(`categories.ov.{${catSlugs.join(",")}}`);
 
   const [{ data, error }, settings] = await Promise.all([
@@ -99,7 +103,7 @@ export async function runProductSearch(query: string, tokens: string[]): Promise
   if (error) throw new Error(error.message);
 
   const hideOutOfStock = Boolean(settings.data?.value ?? false);
-  let products = (data ?? []).map((r) => mapRow(r as Record<string, unknown>));
+  let products = (data ?? []).map((r) => applyAvailability(mapRow(r as Record<string, unknown>), avail));
   if (hideOutOfStock) products = products.filter((p) => !isOutOfStock(p));
 
   return products

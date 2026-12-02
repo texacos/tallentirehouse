@@ -61,6 +61,9 @@ export async function priceBasket(
     .in("slug", slugs);
   if (error) throw new Error(error.message);
   const bySlug = new Map<string, any>((data ?? []).map((p: any) => [p.slug, p]));
+  const { data: availRows, error: availErr } = await db.rpc("catalog_availability");
+  if (availErr) throw new Error(availErr.message);
+  const avail = new Map<string, number>((availRows ?? []).map((r: any) => [r.sku, Number(r.available)]));
 
   const lines: CheckoutLine[] = [];
   for (const item of items) {
@@ -71,7 +74,8 @@ export async function priceBasket(
     if (variants.length > 0 && !variant) {
       throw new Error(`Please re-select a size for ${p.name}.`);
     }
-    const stock = Math.max(0, Number(variant ? variant.stock : p.stock) || 0);
+    const sku = variant ? variant.sku : p.sku;
+    const stock = Math.max(0, Number(avail.get(sku) ?? (variant ? variant.stock : p.stock)) || 0);
     if (item.qty > stock) {
       throw new Error(
         stock === 0

@@ -18,7 +18,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { CATEGORIES, formatPrice, slugify } from "@/lib/products";
+import { formatPrice, slugify } from "@/lib/products";
+import { useCategoryTree } from "@/lib/categories";
 import {
   PRODUCT_STATUSES,
   STATUS_LABEL,
@@ -189,9 +190,10 @@ export function ProductEditor({
 
 
 
+  const { categories: CATEGORIES } = useCategoryTree();
   const sortedCategories = useMemo(
     () => [...CATEGORIES].sort((a, b) => a.label.localeCompare(b.label)),
-    [],
+    [CATEGORIES],
   );
 
   const variants = (values.variants ?? []) as AdminVariant[];

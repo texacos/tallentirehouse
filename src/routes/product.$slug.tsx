@@ -5,7 +5,6 @@ import { z } from "zod";
 import { toast } from "sonner";
 import {
   formatPrice,
-  getCategory,
   isVariable,
   displayPrice,
   isOutOfStock,
@@ -13,6 +12,7 @@ import {
 } from "@/lib/products";
 import { productsQueryOptions, useProduct, useProducts } from "@/lib/products-store";
 import { useCart } from "@/lib/cart";
+import { useCategoryTree } from "@/lib/categories";
 import { ProductCard } from "@/components/site/ProductCard";
 import { submitRestockRequest } from "@/lib/restock.functions";
 import { useSiteSettings } from "@/lib/site-settings";
@@ -128,6 +128,7 @@ function ProductInfoTabs({ product }: { product: Product }) {
 function ProductPage() {
   const { slug } = Route.useParams();
   const allProducts = useProducts();
+  const categoryTree = useCategoryTree();
   const product = useProduct(slug);
   const { productShippingNote: shippingNote } = useSiteSettings();
 
@@ -160,7 +161,7 @@ function ProductPage() {
   }
 
   const primaryCategorySlug = product.categories[0];
-  const primaryCategory = primaryCategorySlug ? getCategory(primaryCategorySlug) : undefined;
+  const primaryCategory = primaryCategorySlug ? categoryTree.getCategory(primaryCategorySlug) : undefined;
 
   const related = allProducts.filter(
     (p) => p.slug !== product.slug && p.categories.some((c) => product.categories.includes(c)),

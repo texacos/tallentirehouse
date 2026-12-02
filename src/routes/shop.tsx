@@ -3,15 +3,12 @@ import { useMemo, useState } from "react";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { z } from "zod";
 import {
-  CATEGORIES,
-  CATEGORY_GROUPS,
   type CategoryGroup,
-  getCategoryLabel,
-  resolveCategoryFilter,
   isOutOfStock,
 } from "@/lib/products";
 import { productsQueryOptions, useProducts } from "@/lib/products-store";
 import { useSiteSettings } from "@/lib/site-settings";
+import { useCategoryTree } from "@/lib/categories";
 import { ProductCard } from "@/components/site/ProductCard";
 import {
   Breadcrumb,
@@ -49,12 +46,11 @@ export const Route = createFileRoute("/shop")({
 });
 
 // Leaf slugs that belong to any group, so we can list "uncategorised" leaves separately.
-const GROUPED_LEAVES = new Set(CATEGORY_GROUPS.flatMap((g) => g.children));
-const UNGROUPED_CATEGORIES = CATEGORIES.filter((c) => !GROUPED_LEAVES.has(c.slug));
 
 function Shop() {
   const { category, colour, page = 1 } = Route.useSearch();
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const { resolve: resolveCategoryFilter, label: getCategoryLabel } = useCategoryTree();
   const allProductsRaw = useProducts();
   const { hideOutOfStock } = useSiteSettings();
 
@@ -67,7 +63,7 @@ function Shop() {
     const leaves = resolveCategoryFilter(category);
     if (!leaves) return allProducts;
     return allProducts.filter((p) => p.categories.some((c) => leaves.includes(c)));
-  }, [category, allProducts]);
+  }, [category, allProducts, resolveCategoryFilter]);
 
   const filtered = useMemo(() => {
     if (!colour) return byCategory;
@@ -252,6 +248,13 @@ function CategoryHierarchy({
   activeColour?: string;
 }) {
   const allProducts = useProducts();
+  const {
+    groups: CATEGORY_GROUPS,
+    categories: CATEGORIES,
+    resolve: resolveCategoryFilter,
+  } = useCategoryTree();
+  const GROUPED_LEAVES = new Set(CATEGORY_GROUPS.flatMap((g) => g.children));
+  const UNGROUPED_CATEGORIES = CATEGORIES.filter((c) => !GROUPED_LEAVES.has(c.slug));
 
   // A group is initially expanded if it's selected, or contains the selected leaf.
   const initialOpen = useMemo(() => {
@@ -263,7 +266,7 @@ function CategoryHierarchy({
       }
     }
     return set;
-  }, [activeSlug]);
+  }, [activeSlug, CATEGORY_GROUPS]);
 
   const [open, setOpen] = useState<Set<string>>(initialOpen);
   const toggle = (slug: string) =>
@@ -404,13 +407,13 @@ function CategoryHierarchy({
   );
 }
 
-function findParentGroup(leafSlug: string): CategoryGroup | undefined {
-  return CATEGORY_GROUPS.find((g) => g.children.includes(leafSlug));
-}
 
 function CategoryBreadcrumbs({ activeSlug }: { activeSlug?: string }) {
-  const group = activeSlug ? findParentGroup(activeSlug) : undefined;
-  const label = activeSlug ? getCategoryLabel(activeSlug) : undefined;
+  const tree = useCategoryTree();
+  const group: CategoryGroup | undefined = activeSlug
+    ? tree.groups.find((g) => g.children.includes(activeSlug))
+    : undefined;
+  const label = activeSlug ? tree.label(activeSlug) : undefined;
 
   return (
     <Breadcrumb>

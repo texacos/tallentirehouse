@@ -29,6 +29,13 @@
       "when": 1796231152095,
       "tag": "0003_pos_phase2_allow_product_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796231574981,
+      "tag": "0004_catalog_availability_and_rounding",
+      "breakpoints": true
     }
   ]
 }

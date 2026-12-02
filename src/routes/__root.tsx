@@ -1,3 +1,4 @@
+import { categoriesQueryOptions } from "@/lib/categories";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -87,6 +88,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
     ],
   }),
+  loader: ({ context }) =>
+    context.queryClient.ensureQueryData(categoriesQueryOptions).catch(() => null),
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,

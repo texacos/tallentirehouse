@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import type { Product, ProductVariant } from "./products";
+import { applyAvailability, fetchAvailability } from "./catalog.server";
 
 // Public catalog reader. Uses the server publishable key + the anon SELECT
 // policy on public.products, so it's safe on every route (including SSR
@@ -25,7 +26,8 @@ export const fetchAllProducts = createServerFn({ method: "GET" }).handler(
       )
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
-    return (data ?? []).map((row: Record<string, unknown>) => ({
+    const avail = await fetchAvailability();
+    return (data ?? []).map((row: Record<string, unknown>) => applyAvailability({
       slug: row.slug as string,
       name: row.name as string,
       sku: (row.sku as string | null) ?? "",
@@ -40,6 +42,6 @@ export const fetchAllProducts = createServerFn({ method: "GET" }).handler(
       images: ((row.images as string[] | null) ?? []) as string[],
       variants: (Array.isArray(row.variants) ? row.variants : []) as ProductVariant[],
       stock: Number(row.stock ?? 0),
-    }));
+    }, avail));
   },
 );

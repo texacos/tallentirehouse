@@ -3,15 +3,16 @@ import { ShoppingBag, Menu, X, ChevronDown, User } from "lucide-react";
 import { useState } from "react";
 import { useCart } from "@/lib/cart";
 import { useAuth } from "@/lib/auth";
-import { CATEGORIES, CATEGORY_GROUPS } from "@/lib/products";
+import { useCategoryTree } from "@/lib/categories";
 import { SearchBox } from "@/components/site/SearchBox";
 
 
-const GROUPED_LEAVES = new Set(CATEGORY_GROUPS.flatMap((g) => g.children));
-const UNGROUPED = CATEGORIES.filter((c) => !GROUPED_LEAVES.has(c.slug));
 
 export function Header() {
   const { count, openDrawer } = useCart();
+  const { groups: CATEGORY_GROUPS, categories: CATEGORIES } = useCategoryTree();
+  const GROUPED_LEAVES = new Set(CATEGORY_GROUPS.flatMap((g) => g.children));
+  const UNGROUPED = CATEGORIES.filter((c) => !GROUPED_LEAVES.has(c.slug));
   const { user, isAdmin } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());

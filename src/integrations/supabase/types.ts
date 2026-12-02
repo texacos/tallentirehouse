@@ -410,6 +410,28 @@ export type Database = {
         }
         Relationships: []
       }
+      currency_rounding: {
+        Row: {
+          currency: string
+          increment: number
+          mode: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          currency: string
+          increment: number
+          mode?: string
+          updated_at?: string
+        }
+        Update: {
+          currency?: string
+          increment?: number
+          mode?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       hero_slides: {
         Row: {
           alt_text: string
@@ -1508,6 +1530,15 @@ export type Database = {
       aramex_activate_rate_version: {
         Args: { _version_id: string }
         Returns: undefined
+      }
+      catalog_availability: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          available: number
+          is_default: boolean
+          product_id: string
+          sku: string
+        }[]
       }
     }
     Enums: {

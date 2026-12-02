@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CATEGORY_GROUPS, totalStock } from "@/lib/products";
+import { totalStock } from "@/lib/products";
+import { useCategoryTree } from "@/lib/categories";
 import { productsQueryOptions, useProducts } from "@/lib/products-store";
 import { heroConfigQueryOptions, useHeroConfig } from "@/lib/hero-client";
 import { HeroSlider } from "@/components/site/HeroSlider";
@@ -34,6 +35,7 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const products = useProducts();
+  const { groups: CATEGORY_GROUPS } = useCategoryTree();
   const heroConfig = useHeroConfig();
   const featured = products.slice(0, 8);
   // Count in-stock PRODUCTS (not units) per category group.
