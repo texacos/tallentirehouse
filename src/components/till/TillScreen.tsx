@@ -619,7 +619,7 @@ export function TillScreen() {
           <div className="my-5 flex items-center justify-between text-sm">
             <span>
               {category ? tree.label(category) : "All products"}{" "}
-              <span className="text-muted-foreground">· {catalog.isPending ? "…" : visibleItems.length} variants{(catalog.data?.total ?? 0) > 60 ? " on this page" : ""}</span>
+              <span className="text-muted-foreground">· {catalog.isPending ? "…" : `${visibleItems.length} product${visibleItems.length === 1 ? "" : "s"} found`}{(catalog.data?.total ?? 0) > 60 ? " on this page" : ""}</span>
             </span>
             <span className="text-muted-foreground">Shop stock</span>
           </div>
