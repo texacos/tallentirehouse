@@ -208,7 +208,7 @@ export function FiltersBar({
             onChange({ stockStatus: e.target.value as ListFilters["stockStatus"], page: 1 })
           }
           aria-label="Stock status"
-          className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+          className="h-8 rounded-md border border-input bg-transparent px-3 text-xs font-medium"
         >
           <option value="any">Any stock</option>
           <option value="in">In stock</option>
