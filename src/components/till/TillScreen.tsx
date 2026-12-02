@@ -37,6 +37,7 @@ import {
   TILL_IDLE_MS,
   tillPrice,
   tillAvailable,
+  stockedTillItems,
   type BasketLine,
   type TillCurrency,
   type TillItem,
@@ -481,6 +482,7 @@ export function TillScreen() {
           return sum === null || price === null ? null : sum + price;
         }, 0);
   const selected = tree.getGroup(category);
+  const visibleItems = stockedTillItems(catalog.data?.items ?? []);
   const children = selected
     ? tree.categories.filter((c) => selected.children.includes(c.slug))
     : tree.getCategory(category)
@@ -617,9 +619,9 @@ export function TillScreen() {
           <div className="my-5 flex items-center justify-between text-sm">
             <span>
               {category ? tree.label(category) : "All products"}{" "}
-              <span className="text-muted-foreground">· {catalog.data?.total ?? "…"} variants</span>
+              <span className="text-muted-foreground">· {catalog.isPending ? "…" : visibleItems.length} variants{(catalog.data?.total ?? 0) > 60 ? " on this page" : ""}</span>
             </span>
-            <span className="text-muted-foreground">Shop + Studio fabrics</span>
+            <span className="text-muted-foreground">Shop stock</span>
           </div>
           {catalog.isError ? (
             <p role="alert" className="text-destructive">
@@ -627,14 +629,14 @@ export function TillScreen() {
             </p>
           ) : catalog.isPending ? (
             <p>Loading products…</p>
-          ) : !catalog.data?.items.length ? (
+          ) : !visibleItems.length ? (
             <div className="py-20 text-center text-muted-foreground">
               <Package className="mx-auto mb-3 size-8" />
               No products found
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
-              {catalog.data.items.map((item) => {
+              {visibleItems.map((item) => {
                 const source = item.image ? responsiveSources(item.image) : null;
                 const price = rules ? tillPrice(item.usd, currency, rules) : null;
                 return (

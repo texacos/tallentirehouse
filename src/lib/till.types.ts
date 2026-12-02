@@ -36,6 +36,9 @@ export function validTillQuantity(quantity: number, unit: string, available: num
 export function tillAvailable(item: { unit: string; shop: number; studio: number }): number {
   return item.shop;
 }
+export function stockedTillItems<T extends { unit: string; shop: number; studio: number }>(items: T[]): T[] {
+  return items.filter((item) => tillAvailable(item) > 0);
+}
 export type TillItem = {
   id: string;
   productId: string;

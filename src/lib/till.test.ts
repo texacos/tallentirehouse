@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canUseTill, tillPrice, tillAvailable, validTillQuantity, type PriceRules } from "./till.types";
+import { canUseTill, tillPrice, tillAvailable, stockedTillItems, validTillQuantity, type PriceRules } from "./till.types";
 import { verifyTillPin, digestToken, newTillToken } from "./till-pin.server";
 const rules: PriceRules = {
   lkr: 333.0052,
@@ -27,6 +27,13 @@ describe("till pricing", () => {
     expect(tillPrice(21.5, "EUR", { ...rules, eur: null })).toBeNull());
 });
 describe("till access and quantities", () => {
+  it("hides zero-Shop-stock products even when Studio holds stock", () => {
+    expect(stockedTillItems([
+      { unit: "metre", shop: 0, studio: 253 },
+      { unit: "piece", shop: 0, studio: 0 },
+      { unit: "metre", shop: 23, studio: 230 },
+    ])).toEqual([{ unit: "metre", shop: 23, studio: 230 }]);
+  });
   it("sells only the 23 m at Shop from 253 m split fabric stock", () => {
     const available = tillAvailable({ unit: "metre", shop: 23, studio: 230 });
     expect(available).toBe(23);
