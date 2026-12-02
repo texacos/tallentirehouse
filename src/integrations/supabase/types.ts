@@ -1500,6 +1500,92 @@ export type Database = {
           },
         ]
       }
+      till_held_baskets: {
+        Row: {
+          created_at: string
+          id: string
+          lines: NonNullable<Json>
+          name: string
+          register_id: string
+          staff_user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          lines: NonNullable<Json>
+          name: string
+          register_id: string
+          staff_user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          lines?: NonNullable<Json>
+          name?: string
+          register_id?: string
+          staff_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "till_held_baskets_register_id_fkey"
+            columns: ["register_id"]
+            isOneToOne: false
+            referencedRelation: "registers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "till_held_baskets_staff_user_id_fkey"
+            columns: ["staff_user_id"]
+            isOneToOne: false
+            referencedRelation: "staff_profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      till_unlock_sessions: {
+        Row: {
+          created_at: string
+          expires_at: string
+          host_user_id: string
+          register_id: string
+          staff_user_id: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at: string
+          host_user_id: string
+          register_id: string
+          staff_user_id: string
+          token_hash: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          host_user_id?: string
+          register_id?: string
+          staff_user_id?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "till_unlock_sessions_register_id_fkey"
+            columns: ["register_id"]
+            isOneToOne: false
+            referencedRelation: "registers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "till_unlock_sessions_staff_user_id_fkey"
+            columns: ["staff_user_id"]
+            isOneToOne: false
+            referencedRelation: "staff_profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -1539,6 +1625,17 @@ export type Database = {
           product_id: string
           sku: string
         }[]
+      }
+      finish_till_pin_attempt: {
+        Args: {
+          p_expected_hash: string
+          p_host: string
+          p_register: string
+          p_staff: string
+          p_token_hash: string
+          p_verified: boolean
+        }
+        Returns: string
       }
     }
     Enums: {

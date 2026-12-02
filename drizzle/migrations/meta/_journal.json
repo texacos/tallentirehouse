@@ -64,6 +64,20 @@
       "when": 1796235056124,
       "tag": "0008_staff_profiles_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796236896859,
+      "tag": "0009_till_pin_sessions_and_held_baskets",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796236922267,
+      "tag": "0010_till_staff_session_indexes",
+      "breakpoints": true
     }
   ]
 }

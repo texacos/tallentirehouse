@@ -1,0 +1,199 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
+import { basketSchema, tokenSchema, canUseTill } from "./till.types";
+const tokenInput = z.object({ token: tokenSchema });
+export const tillBootstrap = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const s = await import("./till.server");
+    const db = await s.tillDb(context.userId, context.supabase);
+    const [{ data: staff, error }, { data: roles, error: re }, { data: register, error: ge }] =
+      await Promise.all([
+        db
+          .from("staff_profiles")
+          .select("user_id,display_name,is_active,pin_hash")
+          .eq("is_active", true)
+          .order("display_name")
+          .limit(200),
+        db
+          .from("user_roles")
+          .select("user_id,role")
+          .in("role", ["admin", "owner", "manager", "assistant"])
+          .order("user_id")
+          .limit(1000),
+        db
+          .from("registers")
+          .select("id,name,location_id,locations!inner(code)")
+          .eq("is_active", true)
+          .eq("locations.code", "SHOP")
+          .order("code")
+          .limit(1)
+          .maybeSingle(),
+      ]);
+    if (error || re || ge || !register) throw new Error("Could not load the Shop till.");
+    return {
+      staff: (staff ?? [])
+        .filter((p) =>
+          canUseTill(
+            (roles ?? []).filter((r) => r.user_id === p.user_id).map((r) => r.role),
+            p.is_active,
+          ),
+        )
+        .map((p) => ({ id: p.user_id, name: p.display_name, hasPin: Boolean(p.pin_hash) })),
+      register: { id: register.id, name: register.name },
+      rules: await s.priceRules(db),
+    };
+  });
+export const unlockTill = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        staffId: z.string().uuid(),
+        pin: z.string().regex(/^\d{4,6}$/),
+        registerId: z.string().uuid(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const s = await import("./till.server"),
+      pins = await import("./till-pin.server");
+    const db = await s.tillDb(context.userId, context.supabase);
+    const { data: p } = await db
+      .from("staff_profiles")
+      .select("pin_hash,is_active,locked_until")
+      .eq("user_id", data.staffId)
+      .maybeSingle();
+    const { data: reg } = await db
+      .from("registers")
+      .select("id,locations!inner(code)")
+      .eq("id", data.registerId)
+      .eq("is_active", true)
+      .eq("locations.code", "SHOP")
+      .maybeSingle();
+    if (!p?.is_active || !p.pin_hash || !reg)
+      return {
+        ok: false as const,
+        error: "PIN unavailable. Ask an owner to set a till PIN in Staff.",
+      };
+    if (p.locked_until && new Date(p.locked_until).getTime() > Date.now())
+      return {
+        ok: false as const,
+        error: "PIN locked. Try again in 15 minutes or ask an owner to reset it.",
+      };
+    const token = pins.newTillToken();
+    const { data: result, error } = await db.rpc("finish_till_pin_attempt", {
+      p_staff: data.staffId,
+      p_host: context.userId,
+      p_register: data.registerId,
+      p_expected_hash: p.pin_hash,
+      p_verified: await pins.verifyTillPin(data.pin, p.pin_hash),
+      p_token_hash: await pins.digestToken(token),
+    });
+    if (error) throw new Error("Could not unlock the till.");
+    if (result !== "ok")
+      return {
+        ok: false as const,
+        error:
+          result === "locked"
+            ? "PIN locked after five attempts. Try again in 15 minutes."
+            : "Incorrect PIN.",
+      };
+    return { ok: true as const, token };
+  });
+export const lockTill = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => tokenInput.parse(d))
+  .handler(async ({ context, data }) => {
+    const s = await import("./till.server"),
+      p = await import("./till-pin.server");
+    const db = await s.tillDb(context.userId, context.supabase);
+    const { error } = await db
+      .from("till_unlock_sessions")
+      .delete()
+      .eq("token_hash", await p.digestToken(data.token))
+      .eq("host_user_id", context.userId);
+    if (error) throw new Error("Could not lock the till.");
+    return { ok: true };
+  });
+export const tillCatalog = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    tokenInput
+      .extend({
+        search: z.string().max(100).default(""),
+        categories: z.array(z.string().max(100)).max(200).default([]),
+        page: z.number().int().min(0).max(10000).default(0),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const s = await import("./till.server");
+    const t = await s.requireTill(context.userId, context.supabase, data.token);
+    return {
+      ...(await s.loadTillItems(t.db, t.register.location_id, data)),
+      rules: await s.priceRules(t.db),
+      staffName: t.staffName,
+    };
+  });
+export const checkTillBasket = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => tokenInput.extend({ lines: basketSchema }).parse(d))
+  .handler(async ({ context, data }) => {
+    const s = await import("./till.server");
+    const t = await s.requireTill(context.userId, context.supabase, data.token);
+    return {
+      items: await s.validateBasket(t.db, t.register.location_id, data.lines),
+      rules: await s.priceRules(t.db),
+    };
+  });
+export const heldTillBaskets = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => tokenInput.parse(d))
+  .handler(async ({ context, data }) => {
+    const s = await import("./till.server");
+    const t = await s.requireTill(context.userId, context.supabase, data.token);
+    const { data: rows, error } = await t.db
+      .from("till_held_baskets")
+      .select("id,name,created_at,lines")
+      .eq("register_id", t.register.id)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw new Error("Could not load held baskets.");
+    return rows ?? [];
+  });
+export const holdTillBasket = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    tokenInput.extend({ name: z.string().trim().min(1).max(80), lines: basketSchema }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const s = await import("./till.server");
+    const t = await s.requireTill(context.userId, context.supabase, data.token);
+    await s.validateBasket(t.db, t.register.location_id, data.lines);
+    const { error } = await t.db
+      .from("till_held_baskets")
+      .insert({
+        register_id: t.register.id,
+        staff_user_id: t.session.staff_user_id,
+        name: data.name,
+        lines: data.lines,
+      });
+    if (error) throw new Error("Could not hold this basket.");
+    return { ok: true };
+  });
+export const removeHeldTillBasket = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => tokenInput.extend({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ context, data }) => {
+    const s = await import("./till.server");
+    const t = await s.requireTill(context.userId, context.supabase, data.token);
+    const { error } = await t.db
+      .from("till_held_baskets")
+      .delete()
+      .eq("id", data.id)
+      .eq("register_id", t.register.id);
+    if (error) throw new Error("Could not remove held basket.");
+    return { ok: true };
+  });

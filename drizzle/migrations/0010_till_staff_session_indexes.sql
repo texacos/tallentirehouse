@@ -1,0 +1,2 @@
+CREATE INDEX till_unlock_sessions_staff_idx ON public.till_unlock_sessions(staff_user_id);
+CREATE INDEX till_held_baskets_staff_idx ON public.till_held_baskets(staff_user_id);

@@ -8,6 +8,7 @@ import { SearchBox } from "@/components/site/SearchBox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 const ADMIN_LINKS = [
+  { to: "/till", label: "Shop till" },
   { to: "/admin/products", label: "Products" },
   { to: "/admin/orders", label: "Orders" },
   { to: "/admin/categories", label: "Categories" },

@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { adminListRates, adminRefreshRate } from "@/lib/currency.functions";
 import { Button } from "@/components/ui/button";
 import { CurrencyRoundingCard } from "@/components/admin/CurrencyRoundingCard";
+import { EuroTillRate } from "@/components/admin/EuroTillRate";
 
 export const Route = createFileRoute("/admin/currencies")({
   head: () => ({
@@ -19,6 +20,10 @@ export const Route = createFileRoute("/admin/currencies")({
       },
 
       { name: "robots", content: "noindex" },
+      { property: "og:title", content: "Currencies — Tallentire House Admin" },
+      { property: "og:description", content: "Exchange rates and editable currency rounding for the Tallentire House till." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: CurrenciesAdmin,
@@ -176,6 +181,7 @@ function CurrenciesAdmin() {
           </tbody>
         </table>
       </div>
+      <EuroTillRate />
       <CurrencyRoundingCard />
     </div>
   );

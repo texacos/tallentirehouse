@@ -7,6 +7,7 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  useRouterState,
 } from "@tanstack/react-router";
 
 import appCss from "../styles.css?url";
@@ -112,18 +113,19 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const isTill = useRouterState({ select: (state) => state.location.pathname === "/till" });
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <CartProvider>
           <div className="flex min-h-screen flex-col">
-            <Header />
+            {!isTill && <Header />}
             <main className="flex-1">
               <Outlet />
             </main>
-            <Footer />
+            {!isTill && <Footer />}
           </div>
-          <CartDrawer />
+          {!isTill && <CartDrawer />}
           <Toaster />
         </CartProvider>
       </AuthProvider>

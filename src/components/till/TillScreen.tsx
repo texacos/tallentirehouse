@@ -1,0 +1,955 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  LockKeyhole,
+  Search,
+  ShoppingBag,
+  Pause,
+  Trash2,
+  Plus,
+  Minus,
+  RefreshCw,
+  Delete,
+  Package,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { useAuth } from "@/lib/auth";
+import { useCategoryTree } from "@/lib/categories";
+import { responsiveSources } from "@/lib/product-images";
+import {
+  tillBootstrap,
+  unlockTill,
+  lockTill,
+  tillCatalog,
+  checkTillBasket,
+  heldTillBaskets,
+  holdTillBasket,
+  removeHeldTillBasket,
+} from "@/lib/till.functions";
+import {
+  basketSchema,
+  TILL_IDLE_MS,
+  tillPrice,
+  type BasketLine,
+  type TillCurrency,
+  type TillItem,
+  type PriceRules,
+} from "@/lib/till.types";
+const money = (n: number | null, currency: TillCurrency) =>
+  n === null ? "—" : `${currency} ${n.toLocaleString("en-GB", { maximumFractionDigits: 2 })}`;
+const description = (item: TillItem) => [item.size, item.colour].filter(Boolean).join(" · ");
+
+export function TillScreen() {
+  const { user, loading, signIn, isAdmin } = useAuth();
+  const bootstrapFn = useServerFn(tillBootstrap),
+    unlockFn = useServerFn(unlockTill),
+    lockFn = useServerFn(lockTill),
+    catalogFn = useServerFn(tillCatalog),
+    checkFn = useServerFn(checkTillBasket),
+    heldFn = useServerFn(heldTillBaskets),
+    holdFn = useServerFn(holdTillBasket),
+    removeFn = useServerFn(removeHeldTillBasket);
+  const qc = useQueryClient(),
+    tree = useCategoryTree();
+  const [token, setToken] = useState<string | null>(null),
+    [staffId, setStaffId] = useState(""),
+    [pin, setPin] = useState(""),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false);
+  const [email, setEmail] = useState(""),
+    [password, setPassword] = useState("");
+  const [search, setSearch] = useState(""),
+    [debounced, setDebounced] = useState(""),
+    [category, setCategory] = useState(""),
+    [page, setPage] = useState(0),
+    [currency, setCurrency] = useState<TillCurrency>("LKR");
+  const [lines, setLines] = useState<BasketLine[]>([]),
+    [basketItems, setBasketItems] = useState<TillItem[]>([]),
+    [basketRules, setBasketRules] = useState<PriceRules | null>(null);
+  const [holdOpen, setHoldOpen] = useState(false),
+    [heldOpen, setHeldOpen] = useState(false),
+    [clearOpen, setClearOpen] = useState(false),
+    [holdName, setHoldName] = useState("");
+  const activity = useRef(Date.now()),
+    lastTouch = useRef(Date.now()),
+    restored = useRef<string | null>(null),
+    actionBusy = useRef(false);
+  const boot = useQuery({
+    queryKey: ["till-bootstrap", user?.id],
+    queryFn: () => bootstrapFn(),
+    enabled: Boolean(user),
+    retry: false,
+  });
+  const catalog = useQuery({
+    queryKey: ["till-catalog", user?.id, token, debounced, category, page],
+    queryFn: () =>
+      token
+        ? catalogFn({
+            data: { token, search: debounced, categories: tree.resolve(category) ?? [], page },
+          })
+        : Promise.reject(new Error("Till locked")),
+    enabled: Boolean(token),
+    retry: false,
+  });
+  const held = useQuery({
+    queryKey: ["till-held", user?.id, token],
+    queryFn: () => (token ? heldFn({ data: { token } }) : Promise.reject(new Error("Till locked"))),
+    enabled: Boolean(token && heldOpen),
+    retry: false,
+  });
+  const rules = basketRules ?? catalog.data?.rules ?? boot.data?.rules;
+  const lock = useCallback(() => {
+    if (token) void lockFn({ data: { token } }).catch(() => {});
+    setToken(null);
+    setPin("");
+    setError("");
+    setHeldOpen(false);
+    setHoldOpen(false);
+    setClearOpen(false);
+    qc.removeQueries({ queryKey: ["till-catalog"] });
+    qc.removeQueries({ queryKey: ["till-held"] });
+  }, [token, lockFn, qc]);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebounced(search);
+      setPage(0);
+    }, 250);
+    return () => clearTimeout(t);
+  }, [search]);
+  useEffect(() => {
+    if (!user) {
+      setToken(null);
+      setLines([]);
+      setBasketItems([]);
+      restored.current = null;
+      return;
+    }
+    if (restored.current !== user.id) {
+      try {
+        const stored = localStorage.getItem(`till-basket:${user.id}`);
+        if (stored) {
+          const parsed = basketSchema.safeParse(JSON.parse(stored));
+          if (parsed.success) setLines(parsed.data);
+        }
+      } catch {}
+      restored.current = user.id;
+    }
+  }, [user]);
+  useEffect(() => {
+    if (user && restored.current === user.id) {
+      try {
+        localStorage.setItem(`till-basket:${user.id}`, JSON.stringify(lines));
+      } catch {}
+    }
+  }, [lines, user]);
+  useEffect(() => {
+    if (!token) return;
+    activity.current = Date.now();
+    lastTouch.current = Date.now();
+    const touch = () => {
+      const now = Date.now();
+      if (now - activity.current >= TILL_IDLE_MS) {
+        lock();
+        return;
+      }
+      activity.current = now;
+      if (now - lastTouch.current > 30000) {
+        lastTouch.current = now;
+        void catalogFn({ data: { token, search: "", categories: [], page: 0 } }).catch(() =>
+          lock(),
+        );
+      }
+    };
+    const interval = setInterval(() => {
+      if (Date.now() - activity.current >= TILL_IDLE_MS) lock();
+    }, 1000);
+    window.addEventListener("pointerdown", touch);
+    window.addEventListener("keydown", touch);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("pointerdown", touch);
+      window.removeEventListener("keydown", touch);
+    };
+  }, [token, lock, catalogFn]);
+  useEffect(() => {
+    if (catalog.isError) {
+      setError(catalog.error.message);
+      if (/locked|access/i.test(catalog.error.message)) lock();
+    }
+  }, [catalog.isError, catalog.error, lock]);
+  const report = (e: unknown) => {
+    const message = e instanceof Error ? e.message : "Please try again.";
+    toast.error(message);
+    if (/locked|access/i.test(message)) lock();
+  };
+  async function unlock() {
+    if (!boot.data || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await unlockFn({ data: { staffId, pin, registerId: boot.data.register.id } });
+      setPin("");
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setToken(result.token);
+      activity.current = Date.now();
+      if (lines.length) {
+        try {
+          const res = await checkFn({ data: { token: result.token, lines } });
+          setBasketItems(res.items);
+          setBasketRules(res.rules);
+        } catch (e) {
+          setLines([]);
+          setBasketItems([]);
+          report(e);
+        }
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not unlock the till.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function changeQuantity(item: TillItem, quantity: number) {
+    if (!token || actionBusy.current) return;
+    if (quantity <= 0) {
+      setLines((prev) => prev.filter((l) => l.variantId !== item.id));
+      return;
+    }
+    const next = lines.some((l) => l.variantId === item.id)
+      ? lines.map((l) => (l.variantId === item.id ? { ...l, quantity } : l))
+      : [...lines, { variantId: item.id, quantity }];
+    actionBusy.current = true;
+    setBusy(true);
+    try {
+      const result = await checkFn({ data: { token, lines: next } });
+      setLines(next);
+      setBasketItems(result.items);
+      setBasketRules(result.rules);
+      activity.current = Date.now();
+    } catch (e) {
+      report(e);
+    } finally {
+      actionBusy.current = false;
+      setBusy(false);
+    }
+  }
+  const clear = () => {
+    setLines([]);
+    setBasketItems([]);
+    setClearOpen(false);
+  };
+  async function hold() {
+    if (!token) return;
+    setBusy(true);
+    try {
+      await holdFn({ data: { token, lines, name: holdName } });
+      clear();
+      setHoldOpen(false);
+      setHoldName("");
+      toast.success("Basket held");
+      void qc.invalidateQueries({ queryKey: ["till-held"] });
+    } catch (e) {
+      report(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function resume(id: string, raw: unknown) {
+    if (!token) return;
+    if (lines.length) {
+      toast.error("Hold or clear the current basket first.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const saved = basketSchema.parse(raw);
+      const result = await checkFn({ data: { token, lines: saved } });
+      await removeFn({ data: { token, id } });
+      setLines(saved);
+      setBasketItems(result.items);
+      setBasketRules(result.rules);
+      setHeldOpen(false);
+      void qc.invalidateQueries({ queryKey: ["till-held"] });
+    } catch (e) {
+      report(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (loading) return <div className="grid min-h-screen place-items-center">Loading till…</div>;
+  if (!user)
+    return (
+      <div className="grid min-h-screen place-items-center p-6">
+        <form
+          className="w-full max-w-sm space-y-5"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            setError("");
+            try {
+              await signIn(email, password);
+            } catch {
+              setError("Could not sign in. Check your email and password.");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <p className="text-sm text-muted-foreground">Tallentire House · Galle Fort</p>
+          <h1 className="text-4xl">Shop till</h1>
+          <label className="block text-sm">
+            Email
+            <Input
+              type="email"
+              required
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </label>
+          <label className="block text-sm">
+            Password
+            <Input
+              type="password"
+              required
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+          {error && (
+            <p role="alert" className="text-destructive">
+              {error}
+            </p>
+          )}
+          <Button className="w-full" disabled={busy}>
+            Sign in
+          </Button>
+          <Button asChild variant="link">
+            <Link to="/login">Forgot password / account sign-in</Link>
+          </Button>
+          <Button asChild variant="ghost">
+            <Link to="/">Back to the website</Link>
+          </Button>
+        </form>
+      </div>
+    );
+  if (!token)
+    return (
+      <div className="flex min-h-screen flex-col">
+        <header className="flex items-center justify-between gap-4 border-b border-border p-5">
+          <Button asChild variant="ghost">
+            <Link to="/">
+              <ArrowLeft />
+              Website
+            </Link>
+          </Button>
+          <span className="text-sm text-muted-foreground">SHOP · Galle Fort</span>
+        </header>
+        <div className="grid flex-1 place-items-center p-6">
+          <div className="w-full max-w-sm space-y-5">
+            <div className="flex items-center gap-3">
+              <LockKeyhole className="size-7 text-accent" />
+              <div>
+                <p className="text-sm text-muted-foreground">Tallentire House</p>
+                <h1 className="text-4xl">Shop till</h1>
+              </div>
+            </div>
+            {boot.isPending ? (
+              <p>Loading staff…</p>
+            ) : boot.isError ? (
+              <p role="alert" className="text-destructive">
+                {boot.error.message}
+              </p>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void unlock();
+                }}
+                className="space-y-4"
+              >
+                <label className="block text-sm">
+                  Staff member
+                  <select
+                    aria-label="Staff member"
+                    className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3"
+                    value={staffId}
+                    onChange={(e) => {
+                      setStaffId(e.target.value);
+                      setPin("");
+                      setError("");
+                    }}
+                  >
+                    <option value="">Select staff member</option>
+                    {boot.data?.staff.map((s) => (
+                      <option key={s.id} value={s.id} disabled={!s.hasPin}>
+                        {s.name}
+                        {s.hasPin ? "" : " — PIN not set"}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block text-sm">
+                  Till PIN
+                  <Input
+                    aria-label="Till PIN"
+                    className="mt-2 h-12 text-center text-2xl"
+                    type="password"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={6}
+                    value={pin}
+                    onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+                  />
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((n) => (
+                    <Button
+                      key={n}
+                      type="button"
+                      variant="outline"
+                      className="h-12 text-lg"
+                      disabled={busy}
+                      onClick={() => setPin((p) => (p + n).slice(0, 6))}
+                    >
+                      {n}
+                    </Button>
+                  ))}
+                  <Button type="button" variant="ghost" onClick={() => setPin("")}>
+                    Clear
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-12 text-lg"
+                    onClick={() => setPin((p) => (p + "0").slice(0, 6))}
+                  >
+                    0
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-12"
+                    aria-label="Delete last PIN digit"
+                    onClick={() => setPin((p) => p.slice(0, -1))}
+                  >
+                    <Delete />
+                  </Button>
+                </div>
+                {error && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {error}
+                  </p>
+                )}
+                <Button className="h-12 w-full" disabled={busy || !staffId || pin.length < 4}>
+                  <LockKeyhole />
+                  {busy ? "Unlocking…" : "Unlock till"}
+                </Button>
+              </form>
+            )}
+            {isAdmin && (
+              <Button asChild variant="link" className="px-0">
+                <Link to="/admin/staff">Manage staff & till PINs</Link>
+              </Button>
+            )}
+            {lines.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                Current basket saved · {lines.length} lines
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  const total = (c: TillCurrency) =>
+    !rules || lines.some((l) => !basketItems.find((i) => i.id === l.variantId))
+      ? null
+      : lines.reduce<number | null>((sum, l) => {
+          const item = basketItems.find((i) => i.id === l.variantId);
+          const price = item ? tillPrice(item.usd * l.quantity, c, rules) : null;
+          return sum === null || price === null ? null : sum + price;
+        }, 0);
+  const selected = tree.getGroup(category);
+  const children = selected
+    ? tree.categories.filter((c) => selected.children.includes(c.slug))
+    : tree.getCategory(category)
+      ? tree.categories.filter((c) => c.parent === category)
+      : [];
+  return (
+    <div className="min-h-screen bg-background [letter-spacing:0]">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-5 py-4">
+        <div className="flex items-center gap-4">
+          <Button asChild variant="ghost" size="icon" title="Return to website">
+            <Link to="/">
+              <ArrowLeft />
+            </Link>
+          </Button>
+          <div>
+            <h1 className="text-2xl">Tallentire House</h1>
+            <p className="text-xs text-muted-foreground">Shop till · Galle Fort</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-sm">
+            {catalog.data?.staffName ?? boot.data?.staff.find((s) => s.id === staffId)?.name}
+          </span>
+          <Button variant="outline" onClick={() => setHeldOpen(true)}>
+            <Pause />
+            Held baskets
+          </Button>
+          <Button variant="outline" onClick={lock}>
+            <LockKeyhole />
+            Lock
+          </Button>
+        </div>
+      </header>
+      <div className="grid min-h-[calc(100vh-89px)] lg:grid-cols-[minmax(0,1fr)_390px]">
+        <section className="min-w-0 p-5 lg:p-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative min-w-48 flex-1">
+              <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
+              <Input
+                aria-label="Find a product"
+                placeholder="Product name, SKU or barcode"
+                className="h-11 pl-10"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            <div
+              className="flex rounded-md border border-border p-1"
+              role="group"
+              aria-label="Display currency"
+            >
+              {(["LKR", "USD", "EUR"] as const).map((c) => (
+                <Button
+                  key={c}
+                  size="sm"
+                  variant={currency === c ? "secondary" : "ghost"}
+                  aria-pressed={currency === c}
+                  disabled={c === "EUR" && !rules?.eur}
+                  onClick={() => setCurrency(c)}
+                >
+                  {c}
+                </Button>
+              ))}
+            </div>
+            <Button
+              variant="outline"
+              size="icon"
+              title="Refresh products and rates"
+              onClick={() => {
+                setBasketRules(null);
+                void catalog.refetch();
+              }}
+            >
+              <RefreshCw className={catalog.isFetching ? "animate-spin" : ""} />
+            </Button>
+          </div>
+          {rules && !rules.lkr && (
+            <p role="alert" className="mt-4 text-destructive">
+              No USD/LKR rate saved. Refresh it in Currencies.
+            </p>
+          )}
+          {rules && !rules.eur && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              EUR rate not set.
+              {isAdmin && (
+                <Button asChild variant="link" size="sm">
+                  <Link to="/admin/currencies">Currencies</Link>
+                </Button>
+              )}
+            </div>
+          )}
+          <nav className="mt-5 flex flex-wrap gap-2" aria-label="Till categories">
+            <Button
+              variant={!category ? "default" : "outline"}
+              onClick={() => {
+                setCategory("");
+                setPage(0);
+              }}
+            >
+              All products
+            </Button>
+            {tree.groups.map((g) => (
+              <Button
+                key={g.slug}
+                variant={
+                  category === g.slug || g.children.includes(category) ? "secondary" : "outline"
+                }
+                onClick={() => {
+                  setCategory(g.slug);
+                  setPage(0);
+                }}
+              >
+                {g.label}
+              </Button>
+            ))}
+          </nav>
+          {children.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {children.map((c) => (
+                <Button
+                  key={c.slug}
+                  size="sm"
+                  variant={category === c.slug ? "secondary" : "ghost"}
+                  onClick={() => {
+                    setCategory(c.slug);
+                    setPage(0);
+                  }}
+                >
+                  {c.label}
+                </Button>
+              ))}
+            </div>
+          )}
+          <div className="my-5 flex items-center justify-between text-sm">
+            <span>
+              {category ? tree.label(category) : "All products"}{" "}
+              <span className="text-muted-foreground">· {catalog.data?.total ?? "…"} variants</span>
+            </span>
+            <span className="text-muted-foreground">Shop stock</span>
+          </div>
+          {catalog.isError ? (
+            <p role="alert" className="text-destructive">
+              {catalog.error.message}
+            </p>
+          ) : catalog.isPending ? (
+            <p>Loading products…</p>
+          ) : !catalog.data?.items.length ? (
+            <div className="py-20 text-center text-muted-foreground">
+              <Package className="mx-auto mb-3 size-8" />
+              No products found
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
+              {catalog.data.items.map((item) => {
+                const source = item.image ? responsiveSources(item.image) : null;
+                const price = rules ? tillPrice(item.usd, currency, rules) : null;
+                return (
+                  <Button
+                    key={item.id}
+                    variant="outline"
+                    aria-label={`Add ${item.name} ${description(item)}`.trim()}
+                    disabled={busy || item.shop <= 0 || price === null}
+                    onClick={() =>
+                      void changeQuantity(
+                        item,
+                        (lines.find((l) => l.variantId === item.id)?.quantity ?? 0) + 1,
+                      )
+                    }
+                    className="h-auto min-w-0 flex-col items-stretch justify-start overflow-hidden whitespace-normal p-0 text-left shadow-none disabled:opacity-70"
+                  >
+                    <div className="aspect-square w-full overflow-hidden bg-muted">
+                      {item.image ? (
+                        <img
+                          src={source?.src ?? item.image}
+                          srcSet={source?.jpeg}
+                          sizes="(min-width:1280px) 210px, (min-width:640px) 200px, 45vw"
+                          className="h-full w-full object-cover"
+                          alt={item.name}
+                          loading="lazy"
+                        />
+                      ) : (
+                        <Package className="m-auto h-full w-10 text-muted-foreground" />
+                      )}
+                    </div>
+                    <div className="flex w-full flex-1 flex-col gap-1 p-3">
+                      <span className="min-h-10 line-clamp-2 text-sm font-medium break-words">
+                        {item.name}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {description(item) || "Standard"} · {item.sku}
+                      </span>
+                      <span className="mt-2 text-base font-medium tabular-nums">
+                        {money(price, currency)}
+                        {item.unit === "metre" ? "/m" : ""}
+                      </span>
+                      <span
+                        className={
+                          item.shop > 0
+                            ? "text-xs text-muted-foreground"
+                            : "text-xs text-destructive"
+                        }
+                      >
+                        {item.shop > 0
+                          ? `${item.shop}${item.unit === "metre" ? " m" : ""} at Shop`
+                          : item.studio > 0
+                            ? `Shop: 0 · Studio: ${item.studio}${item.unit === "metre" ? " m" : ""}`
+                            : "Out of stock"}
+                      </span>
+                    </div>
+                  </Button>
+                );
+              })}
+            </div>
+          )}
+          {(catalog.data?.total ?? 0) > 60 && (
+            <div className="mt-6 flex items-center justify-between">
+              <Button variant="outline" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
+                Previous
+              </Button>
+              <span className="text-sm">
+                Page {page + 1} of {Math.ceil((catalog.data?.total ?? 0) / 60)}
+              </span>
+              <Button
+                variant="outline"
+                disabled={(page + 1) * 60 >= (catalog.data?.total ?? 0)}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Next
+              </Button>
+            </div>
+          )}
+          <p className="mt-6 text-xs text-muted-foreground">
+            USD/LKR · {rules?.lkr?.toFixed(4) ?? "—"} · {rules?.lkrDate ?? "No rate"}
+            {rules?.eur ? ` · USD/EUR ${rules.eur.toFixed(4)} · ${rules.eurDate}` : ""}
+          </p>
+        </section>
+        <aside className="flex min-w-0 flex-col border-t border-border bg-card lg:border-l lg:border-t-0">
+          <div className="flex items-center justify-between border-b border-border p-5">
+            <h2 className="text-2xl">
+              Current basket{" "}
+              <span className="font-sans text-sm text-muted-foreground">({lines.length})</span>
+            </h2>
+            <Button
+              variant="ghost"
+              size="icon"
+              title="Clear basket"
+              disabled={!lines.length || busy}
+              onClick={() => setClearOpen(true)}
+            >
+              <Trash2 />
+            </Button>
+          </div>
+          <div className="flex-1 space-y-4 p-5">
+            {!lines.length ? (
+              <div className="py-20 text-center text-muted-foreground">
+                <ShoppingBag className="mx-auto mb-3 size-8" />
+                <p>Basket empty</p>
+              </div>
+            ) : (
+              lines.map((line) => {
+                const item = basketItems.find((i) => i.id === line.variantId);
+                if (!item) return null;
+                return (
+                  <div key={line.variantId} className="border-b border-border pb-4">
+                    <div className="flex justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium break-words">{item.name}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {description(item)} · {item.sku}
+                        </p>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Remove ${item.name}`}
+                        disabled={busy}
+                        onClick={() => void changeQuantity(item, 0)}
+                      >
+                        <Trash2 />
+                      </Button>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1">
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          aria-label={`Decrease ${item.name}`}
+                          disabled={busy}
+                          onClick={() =>
+                            void changeQuantity(
+                              item,
+                              Math.max(
+                                0,
+                                Math.round(
+                                  (line.quantity - (item.unit === "metre" ? 0.25 : 1)) * 100,
+                                ) / 100,
+                              ),
+                            )
+                          }
+                        >
+                          <Minus />
+                        </Button>
+                        <Input
+                          key={`${line.variantId}:${line.quantity}`}
+                          aria-label={`Quantity ${item.name}`}
+                          type="number"
+                          min={item.unit === "metre" ? "0.01" : "1"}
+                          step={item.unit === "metre" ? "0.01" : "1"}
+                          defaultValue={line.quantity}
+                          className="w-20 text-center"
+                          disabled={busy}
+                          onBlur={(e) => {
+                            const quantity = Number(e.target.value);
+                            if (quantity !== line.quantity) void changeQuantity(item, quantity);
+                          }}
+                        />
+                        {item.unit === "metre" && <span className="text-xs">m</span>}
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          aria-label={`Increase ${item.name}`}
+                          disabled={busy}
+                          onClick={() =>
+                            void changeQuantity(
+                              item,
+                              Math.round(
+                                (line.quantity + (item.unit === "metre" ? 0.25 : 1)) * 100,
+                              ) / 100,
+                            )
+                          }
+                        >
+                          <Plus />
+                        </Button>
+                      </div>
+                      <span className="text-sm font-medium tabular-nums">
+                        {money(
+                          rules ? tillPrice(item.usd * line.quantity, "LKR", rules) : null,
+                          "LKR",
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+          <div className="space-y-4 border-t border-border p-5">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-sm">Basket total</span>
+              <span className="text-2xl font-medium tabular-nums">
+                {money(total("LKR"), "LKR")}
+              </span>
+            </div>
+            <div className="flex flex-wrap justify-end gap-3 text-xs text-muted-foreground">
+              <span>{money(total("USD"), "USD")}</span>
+              <span>{money(total("EUR"), "EUR")}</span>
+            </div>
+            <Button
+              variant="outline"
+              className="h-11 w-full"
+              disabled={!lines.length || busy}
+              onClick={() => setHoldOpen(true)}
+            >
+              <Pause />
+              Hold basket
+            </Button>
+            <div className="flex justify-between text-xs text-muted-foreground">
+              <span>Unpaid · stock not reserved</span>
+              <span>Payments pending</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+      <Dialog open={holdOpen} onOpenChange={setHoldOpen}>
+        <DialogContent>
+          <DialogTitle>Hold basket</DialogTitle>
+          <DialogDescription>
+            {lines.length} product lines · {money(total("LKR"), "LKR")}
+          </DialogDescription>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void hold();
+            }}
+          >
+            <label className="text-sm">
+              Basket name
+              <Input
+                autoFocus
+                required
+                maxLength={80}
+                placeholder="Customer or reference"
+                value={holdName}
+                onChange={(e) => setHoldName(e.target.value)}
+              />
+            </label>
+            <Button className="w-full" disabled={busy || !holdName.trim()}>
+              Hold basket
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={heldOpen} onOpenChange={setHeldOpen}>
+        <DialogContent className="max-h-[80vh] overflow-y-auto">
+          <DialogTitle>Held baskets</DialogTitle>
+          <DialogDescription>Shop till</DialogDescription>
+          {held.isPending ? (
+            <p>Loading…</p>
+          ) : held.isError ? (
+            <p role="alert">{held.error.message}</p>
+          ) : !held.data?.length ? (
+            <p className="text-muted-foreground">No held baskets</p>
+          ) : (
+            held.data.map((b) => (
+              <div
+                key={b.id}
+                className="flex items-center justify-between gap-3 border-b border-border py-3"
+              >
+                <div className="min-w-0">
+                  <p className="break-words text-sm font-medium">{b.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {new Date(b.created_at).toLocaleString("en-GB")}
+                  </p>
+                </div>
+                <div className="flex gap-1">
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void resume(b.id, b.lines)}
+                  >
+                    Resume
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Delete held basket ${b.name}`}
+                    disabled={busy}
+                    onClick={async () => {
+                      if (!token) return;
+                      try {
+                        await removeFn({ data: { token, id: b.id } });
+                        void held.refetch();
+                      } catch (e) {
+                        report(e);
+                      }
+                    }}
+                  >
+                    <Trash2 />
+                  </Button>
+                </div>
+              </div>
+            ))
+          )}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={clearOpen} onOpenChange={setClearOpen}>
+        <DialogContent>
+          <DialogTitle>Clear the current basket?</DialogTitle>
+          <DialogDescription>{lines.length} product lines will be removed.</DialogDescription>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setClearOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={clear}>
+              Clear basket
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
