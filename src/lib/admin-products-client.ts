@@ -74,6 +74,8 @@ export function useSavePrefs() {
 function invalidateAll(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ["admin-products"] });
   qc.invalidateQueries({ queryKey: ["products"] });
+  qc.invalidateQueries({ queryKey: ["product-inventory"] });
+  qc.invalidateQueries({ queryKey: ["till-catalog"] });
 }
 
 export function useSaveProduct() {

@@ -12,3 +12,4 @@
 - [ ] Payment, receipts, stock posting, closing and reports (later stages)
 - [x] VAT treatment approved by accountant
 - [x] Rounding: LKR 50, EUR 1, editable in Currencies
+- [x] Make variant stock editable directly in the product Inventory tab and verify saving

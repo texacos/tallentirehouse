@@ -533,21 +533,41 @@ export function ProductEditor({
               </Button>
             </div>
           </Field>
-          <Field
-            label="Stock"
-            hint={variants.length ? "Managed per variant" : "Units on hand"}
-            htmlFor="p-stock"
-          >
-            <Input
-              id="p-stock"
-              type="number"
-              min={0}
-              step={1}
-              disabled={variants.length > 0}
-              value={values.stock}
-              onChange={(e) => patch({ stock: Number(e.target.value) })}
-            />
-          </Field>
+          {variants.length > 0 ? (
+            <div className="space-y-3">
+              {variants.map((variant, i) => (
+                <Field
+                  key={i}
+                  label={`Stock — ${[variant.size, variant.colour].filter(Boolean).join(" · ")}`}
+                  htmlFor={`p-variant-stock-${i}`}
+                  error={errors.variants}
+                >
+                  <Input
+                    id={`p-variant-stock-${i}`}
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={variant.stock}
+                    onChange={(e) => updateVariant(i, { stock: Number(e.target.value) })}
+                  />
+                </Field>
+              ))}
+              <p className="text-sm text-muted-foreground">
+                Total stock: {variants.reduce((total, variant) => total + variant.stock, 0)}
+              </p>
+            </div>
+          ) : (
+            <Field label="Stock" hint="Units on hand" htmlFor="p-stock" error={errors.stock}>
+              <Input
+                id="p-stock"
+                type="number"
+                min={0}
+                step={1}
+                value={values.stock}
+                onChange={(e) => patch({ stock: Number(e.target.value) })}
+              />
+            </Field>
+          )}
           <Field label="Reorder level" hint="Low-stock warnings below this" htmlFor="p-reorder">
             <Input
               id="p-reorder"
