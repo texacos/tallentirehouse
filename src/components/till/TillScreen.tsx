@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Delete,
   Package,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -105,6 +106,7 @@ export function TillScreen() {
     enabled: Boolean(token && heldOpen),
     retry: false,
   });
+  const searchRef = useRef<HTMLInputElement>(null);
   const rules = basketRules ?? catalog.data?.rules ?? boot.data?.rules;
   const lock = useCallback(() => {
     if (token) void lockFn({ data: { token } }).catch(() => {});
@@ -522,12 +524,29 @@ export function TillScreen() {
             <div className="relative min-w-48 flex-1">
               <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
               <Input
+                ref={searchRef}
                 aria-label="Find a product"
                 placeholder="Product name, SKU or barcode"
-                className="h-11 pl-10"
+                className="h-11 pl-10 pr-10"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
+              {search && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Clear search"
+                  title="Clear search"
+                  className="absolute right-1.5 top-1.5 size-8 text-muted-foreground hover:text-foreground"
+                  onClick={() => {
+                    setSearch("");
+                    searchRef.current?.focus();
+                  }}
+                >
+                  <X className="size-4" />
+                </Button>
+              )}
             </div>
             <div
               className="flex rounded-md border border-border p-1"
