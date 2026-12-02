@@ -5,6 +5,16 @@ import { useCart } from "@/lib/cart";
 import { useAuth } from "@/lib/auth";
 import { useCategoryTree } from "@/lib/categories";
 import { SearchBox } from "@/components/site/SearchBox";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+
+const ADMIN_LINKS = [
+  { to: "/admin/products", label: "Products" },
+  { to: "/admin/orders", label: "Orders" },
+  { to: "/admin/categories", label: "Categories" },
+  { to: "/admin/hero", label: "Hero slider" },
+  { to: "/admin/currencies", label: "Currencies" },
+  { to: "/admin/shipping", label: "Shipping" },
+] as const;
 
 
 
@@ -37,15 +47,20 @@ export function Header() {
             {mobileOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
 
-          <nav className="hidden lg:flex items-center gap-8 text-[13px] uppercase tracking-[0.18em] text-foreground/80">
+          <nav className="hidden lg:flex items-center text-[13px] uppercase tracking-[0.18em] text-foreground/80">
             {isAdmin && (
-              <>
-                <Link to="/admin/products" className="hover:text-foreground transition-colors text-foreground/50">Admin</Link>
-                <Link to="/admin/orders" className="hover:text-foreground transition-colors text-foreground/50">Orders</Link>
-                <Link to="/admin/hero" className="hover:text-foreground transition-colors text-foreground/50">Hero</Link>
-                <Link to="/admin/currencies" className="hover:text-foreground transition-colors text-foreground/50">Currencies</Link>
-                <Link to="/admin/categories" className="hover:text-foreground transition-colors text-foreground/50">Categories</Link>
-              </>
+              <DropdownMenu>
+                <DropdownMenuTrigger className="flex items-center gap-1 text-foreground/60 hover:text-foreground transition-colors uppercase tracking-[0.18em]">
+                  Admin <ChevronDown size={14} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="min-w-44">
+                  {ADMIN_LINKS.map((l) => (
+                    <DropdownMenuItem key={l.to} asChild>
+                      <Link to={l.to}>{l.label}</Link>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
           </nav>
         </div>
