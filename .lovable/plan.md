@@ -77,7 +77,7 @@ Approving this plan approves the architecture and Phase 2 only. Nothing is built
 ## 12. Business decisions (answered)
 1. VAT: registered, 18%. VAT is recorded on card and bank-transfer payments; on cash sales only when the customer asks for a VAT invoice. (Please confirm this treatment with your accountant; the system will mark each cash sale as VAT / no-VAT so reports stay traceable.)
 2. Currency: till currency LKR; USD and EUR cash also accepted (tourists). The till shows the amount due in each, records the rate used, and gives change in LKR. EUR/LKR needs its own weekly rate alongside the existing USD/LKR rate.
-3. Locations: STUDIO in Mihiripenna (production, holds stock) and SHOP in Galle Fort (sales). Still to confirm: which of the two ships online orders.
+3. Locations: STUDIO in Mihiripenna (production, holds stock) and SHOP in Galle Fort (sales). Stock is held in both: fabrics mostly at the STUDIO, manufactured products at the SHOP. Online orders are packed at the STUDIO, so online availability counts stock at both locations, and an online order for SHOP stock creates a transfer to the STUDIO for packing.
 4. Devices: one PC in the SHOP, one register to start.
 5. Cards: external online card terminal from your Sri Lankan bank; the till records amount and terminal reference, no direct connection.
 6. Accounting: Zoho Books and Excel — exports in Zoho Books import format plus Excel.
