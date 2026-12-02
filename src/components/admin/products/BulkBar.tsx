@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ChevronDown, Copy, Download, Trash2, X } from "lucide-react";
+import { useCategoryTree } from "@/lib/categories";
 import {
   PRODUCT_STATUSES,
   STATUS_LABEL,
@@ -33,6 +34,7 @@ type Pending =
   | { kind: "inventory" }
   | { kind: "tags"; mode: "add" | "remove" }
   | { kind: "brand" }
+  | { kind: "category" }
   | null;
 
 export function BulkBar({
@@ -67,6 +69,8 @@ export function BulkBar({
   });
   const [tagsInput, setTagsInput] = useState("");
   const [brandInput, setBrandInput] = useState("");
+  const [categoryInput, setCategoryInput] = useState("");
+  const tree = useCategoryTree();
 
   if (count === 0) return null;
 
@@ -116,6 +120,9 @@ export function BulkBar({
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setPending({ kind: "inventory" })}>
               Adjust inventory…
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setPending({ kind: "category" })}>
+              Move to category…
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setPending({ kind: "brand" })}>
               Change design…
@@ -374,6 +381,47 @@ export function BulkBar({
               onClick={() => run({ type: "brand", brand: brandInput.trim() })}
             >
               Apply
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={pending?.kind === "category"} onOpenChange={(o) => !o && close()}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Move {count} products to a category</AlertDialogTitle>
+            <AlertDialogDescription>
+              The selected products will be in this category only; their current categories are replaced.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <Label htmlFor="bulk-category">Category</Label>
+          <select
+            id="bulk-category"
+            value={categoryInput}
+            onChange={(e) => setCategoryInput(e.target.value)}
+            className="h-10 w-full border border-input bg-background px-3 text-sm"
+          >
+            <option value="">Choose a category…</option>
+            {tree.groups.map((g) => (
+              <optgroup key={g.slug} label={g.label}>
+                {g.children.map((slug) => {
+                  const c = tree.getCategory(slug);
+                  if (!c) return null;
+                  return (
+                    <option key={slug} value={slug}>
+                      {c.depth === 2 ? `\u00a0\u00a0\u00a0— ${c.label}` : c.label}
+                    </option>
+                  );
+                })}
+              </optgroup>
+            ))}
+          </select>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={!categoryInput}
+              onClick={() => run({ type: "categories", categories: [categoryInput] })}
+            >
+              Move
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
