@@ -36,6 +36,13 @@
       "when": 1796231574981,
       "tag": "0004_catalog_availability_and_rounding",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796232162495,
+      "tag": "0005_fix_categories_public_read",
+      "breakpoints": true
     }
   ]
 }
