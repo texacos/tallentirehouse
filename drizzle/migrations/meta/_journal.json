@@ -43,6 +43,13 @@
       "when": 1796232162495,
       "tag": "0005_fix_categories_public_read",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796233995356,
+      "tag": "0006_categories_max_three_levels",
+      "breakpoints": true
     }
   ]
 }

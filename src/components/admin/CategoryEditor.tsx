@@ -61,6 +61,16 @@ export function CategoryEditor() {
   const groups = useMemo(() => rows.filter((r) => !r.parent_id).sort((a, b) => a.sort_order - b.sort_order), [rows]);
   const childrenOf = (id: string) => rows.filter((r) => r.parent_id === id).sort((a, b) => a.sort_order - b.sort_order);
 
+  // Options for "belongs to": every group, plus every category directly inside a group (max 3 levels).
+  const parentOptions = (c: Cat) => {
+    const opts: { id: string; label: string }[] = [];
+    for (const g of groups) {
+      opts.push({ id: g.id, label: g.label });
+      for (const k of childrenOf(g.id)) if (k.id !== c.id) opts.push({ id: k.id, label: `${g.label} › ${k.label}` });
+    }
+    return opts;
+  };
+
   const update = (id: string, patch: Partial<Cat>) =>
     run.mutate(() => supabase.from("categories").update(patch).eq("id", id));
 
@@ -116,23 +126,43 @@ export function CategoryEditor() {
             onDown={() => move(groups, gi, 1)}
             onDelete={() => remove(g)}
             onParent={null}
-            groups={groups}
+            parents={[]}
+            depth={0}
           />
           <div className="divide-y divide-border border-t border-border">
             {childrenOf(g.id).map((c, ci, list) => (
-              <Row
-                key={c.id}
-                cat={c}
-                count={usage.data?.get(c.slug) ?? 0}
-                onRename={(label) => update(c.id, { label })}
-                onUnit={(unit) => update(c.id, { unit })}
-                onToggle={() => update(c.id, { is_active: !c.is_active })}
-                onUp={() => move(list, ci, -1)}
-                onDown={() => move(list, ci, 1)}
-                onDelete={() => remove(c)}
-                onParent={(pid) => update(c.id, { parent_id: pid, sort_order: childrenOf(pid).length })}
-                groups={groups}
-              />
+              <div key={c.id}>
+                <Row
+                  cat={c}
+                  depth={1}
+                  count={(usage.data?.get(c.slug) ?? 0) + childrenOf(c.id).reduce((n, x) => n + (usage.data?.get(x.slug) ?? 0), 0)}
+                  onRename={(label) => update(c.id, { label })}
+                  onUnit={(unit) => update(c.id, { unit })}
+                  onToggle={() => update(c.id, { is_active: !c.is_active })}
+                  onUp={() => move(list, ci, -1)}
+                  onDown={() => move(list, ci, 1)}
+                  onDelete={() => remove(c)}
+                  onParent={(pid) => update(c.id, { parent_id: pid, sort_order: childrenOf(pid).length })}
+                  parents={childrenOf(c.id).length ? groups : parentOptions(c)}
+                />
+                {childrenOf(c.id).map((sc, si, slist) => (
+                  <Row
+                    key={sc.id}
+                    cat={sc}
+                    depth={2}
+                    count={usage.data?.get(sc.slug) ?? 0}
+                    onRename={(label) => update(sc.id, { label })}
+                    onUnit={(unit) => update(sc.id, { unit })}
+                    onToggle={() => update(sc.id, { is_active: !sc.is_active })}
+                    onUp={() => move(slist, si, -1)}
+                    onDown={() => move(slist, si, 1)}
+                    onDelete={() => remove(sc)}
+                    onParent={(pid) => update(sc.id, { parent_id: pid, sort_order: childrenOf(pid).length })}
+                    parents={parentOptions(sc)}
+                  />
+                ))}
+                <AddRow depth={2} placeholder={`New sub-category in ${c.label}`} onAdd={(l) => add(l, c)} />
+              </div>
             ))}
             <AddRow placeholder={`New category in ${g.label}`} onAdd={(l) => add(l, g)} />
           </div>
@@ -149,7 +179,8 @@ function Row(props: {
   cat: Cat;
   isGroup?: boolean;
   count: number;
-  groups: Cat[];
+  depth: 0 | 1 | 2;
+  parents: { id: string; label: string }[];
   onRename: (l: string) => void;
   onUnit: (u: string) => void;
   onToggle: () => void;
@@ -161,7 +192,7 @@ function Row(props: {
   const { cat } = props;
   const [label, setLabel] = useState(cat.label);
   return (
-    <div className={`flex flex-wrap items-center gap-3 px-4 py-3 ${props.isGroup ? "bg-muted/40" : "pl-8"} ${cat.is_active ? "" : "opacity-60"}`}>
+    <div className={`flex flex-wrap items-center gap-3 px-4 py-3 ${props.depth === 0 ? "bg-muted/40" : props.depth === 1 ? "pl-8" : "pl-16 bg-muted/10"} ${cat.is_active ? "" : "opacity-60"}`}>
       <Input
         aria-label={`Name of ${cat.label}`}
         value={label}
@@ -188,7 +219,7 @@ function Row(props: {
           onChange={(e) => props.onParent!(e.target.value)}
           className="h-9 shrink-0 border border-input bg-background px-2 text-sm"
         >
-          {props.groups.map((g) => (
+          {props.parents.map((g) => (
             <option key={g.id} value={g.id}>{g.label}</option>
           ))}
         </select>
@@ -205,11 +236,11 @@ function Row(props: {
   );
 }
 
-function AddRow({ placeholder, onAdd }: { placeholder: string; onAdd: (label: string) => void }) {
+function AddRow({ placeholder, onAdd, depth = 1 }: { placeholder: string; onAdd: (label: string) => void; depth?: 1 | 2 }) {
   const [v, setV] = useState("");
   return (
     <form
-      className="flex items-center gap-3 px-4 py-3 pl-8"
+      className={`flex items-center gap-3 px-4 py-2 ${depth === 2 ? "pl-16" : "pl-8"}`}
       onSubmit={(e) => {
         e.preventDefault();
         if (!v.trim()) return;

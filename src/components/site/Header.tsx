@@ -152,7 +152,7 @@ export function Header() {
                         const leaf = CATEGORIES.find((c) => c.slug === leafSlug);
                         if (!leaf) return null;
                         return (
-                          <li key={leafSlug}>
+                          <li key={leafSlug} className={leaf.depth === 2 ? "ml-4" : undefined}>
                             <Link
                               to="/shop"
                               search={{ category: leafSlug }}

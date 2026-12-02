@@ -52,7 +52,14 @@ export const totalStock = (p: Product): number => {
 export const isOutOfStock = (p: Product): boolean => totalStock(p) <= 0;
 
 
-export type CategoryInfo = { slug: string; label: string; count: number };
+export type CategoryInfo = {
+  slug: string;
+  label: string;
+  count: number;
+  /** 1 = category inside a group, 2 = sub-category inside a category. */
+  depth?: number;
+  parent?: string;
+};
 
 export type CategoryGroup = {
   slug: string;

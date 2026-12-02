@@ -24,26 +24,34 @@ export type CategoryTree = {
 };
 
 export function buildCategoryTree(rows: CategoryRow[]): CategoryTree {
-  const top = rows.filter((r) => !r.parent_id).sort((a, b) => a.sort_order - b.sort_order);
-  const groups: CategoryGroup[] = top.map((g) => ({
-    slug: g.slug,
-    label: g.label,
-    children: rows
-      .filter((r) => r.parent_id === g.id)
-      .sort((a, b) => a.sort_order - b.sort_order)
-      .map((r) => r.slug),
-  }));
-  const categories: CategoryInfo[] = rows
-    .filter((r) => r.parent_id)
-    .map((r) => ({ slug: r.slug, label: r.label, count: 0 }));
+  const bySort = (a: CategoryRow, b: CategoryRow) => a.sort_order - b.sort_order;
+  const kids = (id: string) => rows.filter((r) => r.parent_id === id).sort(bySort);
+  const top = rows.filter((r) => !r.parent_id).sort(bySort);
+  const categories: CategoryInfo[] = [];
+  const descendants = new Map<string, string[]>();
+  const groups: CategoryGroup[] = top.map((g) => {
+    const children: string[] = [];
+    for (const c of kids(g.id)) {
+      children.push(c.slug);
+      categories.push({ slug: c.slug, label: c.label, count: 0, depth: 1, parent: g.slug });
+      const subs = kids(c.id).map((s) => s.slug);
+      descendants.set(c.slug, subs);
+      for (const s of kids(c.id)) {
+        children.push(s.slug);
+        categories.push({ slug: s.slug, label: s.label, count: 0, depth: 2, parent: c.slug });
+      }
+    }
+    return { slug: g.slug, label: g.label, children };
+  });
   const units = new Map(rows.map((r) => [r.slug, r.unit]));
-  return fromParts(groups, categories, (s) => units.get(s) ?? "piece");
+  return fromParts(groups, categories, (s) => units.get(s) ?? "piece", descendants);
 }
 
 function fromParts(
   groups: CategoryGroup[],
   categories: CategoryInfo[],
   unitOf: (slug: string) => string = (s) => (s === "fabric-by-the-metre" ? "metre" : "piece"),
+  descendants: Map<string, string[]> = new Map(),
 ): CategoryTree {
   const g = new Map(groups.map((x) => [x.slug, x]));
   const c = new Map(categories.map((x) => [x.slug, x]));
@@ -52,7 +60,7 @@ function fromParts(
     categories,
     getCategory: (s) => c.get(s),
     getGroup: (s) => g.get(s),
-    resolve: (s) => (!s ? null : g.get(s)?.children ?? (c.has(s) ? [s] : null)),
+    resolve: (s) => (!s ? null : g.get(s)?.children ?? (c.has(s) ? [s, ...(descendants.get(s) ?? [])] : null)),
     label: (s) => g.get(s)?.label ?? c.get(s)?.label ?? s,
     unitOf,
   };

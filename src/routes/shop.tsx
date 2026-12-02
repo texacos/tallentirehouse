@@ -352,7 +352,7 @@ function CategoryHierarchy({
                     if (!leaf) return null;
                     const isActive = activeSlug === leafSlug;
                     return (
-                      <li key={leafSlug}>
+                      <li key={leafSlug} className={leaf.depth === 2 ? "ml-4" : undefined}>
                         <Link
                           to="/shop"
                           search={{ category: leafSlug, colour: activeColour }}
