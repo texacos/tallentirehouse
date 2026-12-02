@@ -78,6 +78,13 @@
       "when": 1796236922267,
       "tag": "0010_till_staff_session_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796237971499,
+      "tag": "0011_product_storage_locations",
+      "breakpoints": true
     }
   ]
 }

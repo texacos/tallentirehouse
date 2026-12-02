@@ -16,6 +16,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { defaultProductLocation, productLocationValue, PRODUCT_LOCATIONS } from "@/lib/product-location";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { formatPrice, slugify } from "@/lib/products";
@@ -87,6 +89,7 @@ export function ProductEditor({
   const save = useSaveProduct();
   const bulk = useBulkAction();
   const revisions = useRevisions(initial?.id ?? null);
+  const { categories: CATEGORIES } = useCategoryTree();
 
   const patch = useCallback((p: Partial<AdminProductValues>) => {
     setValues((v) => ({ ...v, ...p }));
@@ -95,7 +98,10 @@ export function ProductEditor({
 
   const commit = useCallback(
     async (silent = false) => {
-      const parsed = adminProductSchema.safeParse(values);
+      const parsed = adminProductSchema.safeParse({
+        ...values,
+        location: productLocationValue(values.location, defaultProductLocation(values.categories, CATEGORIES)),
+      });
       if (!parsed.success) {
         const next: Record<string, string> = {};
         for (const issue of parsed.error.issues) {
@@ -126,7 +132,7 @@ export function ProductEditor({
         return false;
       }
     },
-    [values, save, onSaved],
+    [values, save, onSaved, CATEGORIES],
   );
 
   // Autosave (existing products only)
@@ -190,7 +196,6 @@ export function ProductEditor({
 
 
 
-  const { categories: CATEGORIES } = useCategoryTree();
   const sortedCategories = useMemo(
     () => [...CATEGORIES].sort((a, b) => a.label.localeCompare(b.label)),
     [CATEGORIES],
@@ -462,16 +467,21 @@ export function ProductEditor({
                         type="checkbox"
                         className="accent-foreground"
                         checked={checked}
-                        onChange={() =>
-                          patch({
-                            categories: checked
+                        onChange={() => {
+                          const categories = checked
                               ? values.categories.filter((x) => x !== c.slug)
                               // The first category is the primary category used by
                               // the SKU generator. A newly selected category becomes
                               // primary so changing it immediately changes the SKU.
-                              : [c.slug, ...values.categories],
-                          })
-                        }
+                              : [c.slug, ...values.categories];
+                          const previousDefault = defaultProductLocation(values.categories, CATEGORIES);
+                          patch({
+                            categories,
+                            location: productLocationValue(values.location, previousDefault) === previousDefault
+                              ? defaultProductLocation(categories, CATEGORIES)
+                              : values.location,
+                          });
+                        }}
                       />
                       <span className="truncate">{c.label}</span>
                     </label>
@@ -548,12 +558,17 @@ export function ProductEditor({
             />
           </Field>
           <Field label="Storage location" htmlFor="p-location">
-            <Input
-              id="p-location"
-              value={values.location ?? ""}
-              maxLength={80}
-              onChange={(e) => patch({ location: e.target.value })}
-            />
+            <Select
+              value={productLocationValue(values.location, defaultProductLocation(values.categories, CATEGORIES))}
+              onValueChange={(location) => patch({ location })}
+            >
+              <SelectTrigger id="p-location"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {PRODUCT_LOCATIONS.map((location) => (
+                  <SelectItem key={location.value} value={location.value}>{location.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </Field>
           <div className="flex items-center gap-6 pt-6">
             <label className="flex cursor-pointer items-center gap-2 text-sm">

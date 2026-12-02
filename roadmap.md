@@ -1,4 +1,5 @@
 # Roadmap — POS
+- [x] Product storage dropdown with Studio fabric-category defaults and Shop defaults for other products
 - [x] Phase 2 data: categories, variants, locations/register, stock per location, staff roles
 - [x] Webshop/admin read categories and stock from database
 - [x] Staff management screen; category editor in admin
