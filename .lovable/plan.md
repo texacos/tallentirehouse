@@ -69,7 +69,7 @@ Approving this plan approves the architecture and Phase 2 only. Nothing is built
 - Lovable Cloud runs automatic daily database backups; restore is not self-service, so add our own scheduled export (nightly CSV/JSON of sales, ledger, stock) to owner-controlled storage, plus monthly restore drills on a copy.
 
 ## 11. External services and hardware
-- Card payments: a standalone terminal from your bank (amount typed in, reference recorded) — integrated terminals later only if the provider has an API.
+- Card payments: a standalone terminal from your bank (amount typed in, reference recorded) — no integrated terminal: the bank does not offer one and the hardware is not available. Staff confirm each card payment by hand, and the daily close compares the till's card total with the bank terminal's report.
 - Receipt printer: 80 mm thermal printer printing through the browser print dialog (works broadly); direct silent printing needs a print helper app — later.
 - Barcode scanner: any USB/Bluetooth scanner in keyboard mode. Cash drawer: printer-triggered drawer.
 - Optional: email receipts via the existing email setup once the sender domain is verified.
