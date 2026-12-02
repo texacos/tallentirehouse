@@ -1,3 +1,4 @@
+import { sanitizeShippingHtml } from "@/lib/safe-html";
 import { useState } from "react";
 import { useShippingDestinations, useShippingQuote } from "@/lib/shipping";
 import type { Carrier } from "@/lib/shipping-admin";
@@ -99,7 +100,7 @@ export function RateTesterPanel({ carrier }: { carrier: Carrier }) {
             {data?.message && (
               <div
                 className="text-xs text-muted-foreground [&_p]:mt-2 [&_a]:underline"
-                dangerouslySetInnerHTML={{ __html: data.message }}
+                dangerouslySetInnerHTML={{ __html: sanitizeShippingHtml(data.message) }}
               />
             )}
           </div>

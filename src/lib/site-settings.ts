@@ -17,7 +17,8 @@ const DEFAULTS: SiteSettings = {
 async function fetchSiteSettings(): Promise<SiteSettings> {
   const { data, error } = await supabase
     .from("site_settings")
-    .select("key,value");
+    .select("key,value")
+    .in("key", ["hide_out_of_stock", "product_shipping_note"]);
   if (error) throw new Error(error.message);
   const map = new Map<string, unknown>();
   for (const row of data ?? []) map.set(row.key as string, row.value);

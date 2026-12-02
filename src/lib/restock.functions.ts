@@ -10,6 +10,15 @@ const inputSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(320),
 });
 
+function esc(v: string): string {
+  return v
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 async function trySendEmail(payload: {
   productSlug: string;
   productName: string;
@@ -23,9 +32,9 @@ async function trySendEmail(payload: {
     <h2>Restock request</h2>
     <p>A customer has requested that the following out-of-stock product be made again:</p>
     <ul>
-      <li><strong>Product:</strong> ${payload.productName}</li>
-      <li><strong>Product ID (slug):</strong> ${payload.productSlug}</li>
-      <li><strong>Customer email:</strong> <a href="mailto:${payload.email}">${payload.email}</a></li>
+      <li><strong>Product:</strong> ${esc(payload.productName)}</li>
+      <li><strong>Product ID (slug):</strong> ${esc(payload.productSlug)}</li>
+      <li><strong>Customer email:</strong> <a href="mailto:${encodeURIComponent(payload.email)}">${esc(payload.email)}</a></li>
     </ul>
     <p>Submitted from Tallentire House shop.</p>
   `;
@@ -42,7 +51,7 @@ async function trySendEmail(payload: {
         from: "Tallentire House <onboarding@resend.dev>",
         to: [RESTOCK_TO],
         reply_to: payload.email,
-        subject: `Restock request: ${payload.productName}`,
+        subject: `Restock request: ${payload.productName.replace(/[\r\n]+/g, " ")}`,
         html,
       }),
     });

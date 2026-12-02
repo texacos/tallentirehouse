@@ -149,7 +149,7 @@ function OrdersAdmin() {
         o.shipping_amount,
         o.total,
       ]
-        .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`)
+        .map((v) => `"${csvSafe(v).replace(/"/g, '""')}"`)
         .join(","),
     );
     return [head.join(","), ...lines].join("\n");
@@ -554,4 +554,11 @@ function Row({ label, value }: { label: string; value: string }) {
       <span className="tabular-nums">{value}</span>
     </div>
   );
+}
+
+/** Neutralise spreadsheet formulas (=, +, -, @, tab, CR) in exported cells. */
+function csvSafe(v: unknown): string {
+  const s = String(v ?? "");
+  if (typeof v === "number") return s;
+  return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
 }

@@ -1,26 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 // Scheduled endpoint: fetches the CBSL indicative USD/LKR spot rate and stores
-// it. Called weekly by the database scheduler with the backend anon key.
+// it. Called weekly by the managed scheduler with its private cron secret.
 export const Route = createFileRoute("/api/public/hooks/fetch-usd-lkr")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const apikey =
-          request.headers.get("apikey") ??
-          request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ??
-          "";
-        const expected =
-          process.env["SUPABASE_ANON_KEY"] ??
-          process.env["SUPABASE_PUBLISHABLE_KEY"] ??
-          "";
-
-        if (!expected || apikey !== expected) {
-          return new Response(JSON.stringify({ error: "Unauthorized" }), {
-            status: 401,
-            headers: { "Content-Type": "application/json" },
-          });
-        }
+        const { authenticateCronRequest } = await import(
+          "@/integrations/supabase/cron-auth"
+        );
+        const denied = await authenticateCronRequest(request);
+        if (denied) return denied;
 
         try {
           const { refreshUsdLkrRate } = await import("@/lib/currency.server");
@@ -44,7 +34,7 @@ export const Route = createFileRoute("/api/public/hooks/fetch-usd-lkr")({
           return new Response(
             JSON.stringify({
               ok: false,
-              error: e instanceof Error ? e.message : "Fetch failed",
+              error: "Fetch failed",
             }),
             { status: 500, headers: { "Content-Type": "application/json" } },
           );

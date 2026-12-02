@@ -1,3 +1,4 @@
+import { sanitizeShippingHtml } from "@/lib/safe-html";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertTriangle, Minus, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -423,7 +424,7 @@ function CartPage() {
                 <p className="uppercase tracking-[0.18em] text-foreground/70">
                   {m.carrierName}
                 </p>
-                <div dangerouslySetInnerHTML={{ __html: m.message }} />
+                <div dangerouslySetInnerHTML={{ __html: sanitizeShippingHtml(m.message) }} />
               </div>
             ))}
 

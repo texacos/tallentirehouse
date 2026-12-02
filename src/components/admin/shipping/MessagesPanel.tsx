@@ -1,3 +1,4 @@
+import { sanitizeShippingHtml } from "@/lib/safe-html";
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -65,7 +66,7 @@ export function MessagesPanel({ carrierId }: { carrierId: string }) {
                 </p>
                 <div
                   className="[&_p]:mt-2 [&_a]:underline"
-                  dangerouslySetInnerHTML={{ __html: drafts[status] }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeShippingHtml(drafts[status] ?? "") }}
                 />
               </div>
             ) : null}

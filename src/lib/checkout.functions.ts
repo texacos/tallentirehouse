@@ -35,11 +35,38 @@ export type CheckoutResult =
   | { ok: true; redirectUrl: string; orderNumber: string }
   | { ok: false; error: string };
 
+const DEFAULT_ORIGIN = "https://tallentirehouse.com";
+
+/** Only our own sites may receive customers back from the payment page. */
+export function isAllowedOrigin(origin: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(origin);
+  } catch {
+    return false;
+  }
+  const host = u.hostname.toLowerCase();
+  if (u.protocol === "http:" && (host === "localhost" || host === "127.0.0.1")) return true;
+  if (u.protocol !== "https:") return false;
+  return (
+    host === "tallentirehouse.com" ||
+    host === "www.tallentirehouse.com" ||
+    host === "tallentire-house.lovable.app" ||
+    (host.endsWith(".lovable.app") && host.includes("933dae15-1cae-423b-abfd-668133ed93c0"))
+  );
+}
+
 function originUrl(): string {
-  const origin = getRequestHeader("origin");
-  if (origin) return origin.replace(/\/$/, "");
-  const host = getRequestHeader("host") ?? "";
-  return host ? `https://${host}` : "";
+  const candidates = [
+    getRequestHeader("origin"),
+    getRequestHeader("host") ? `https://${getRequestHeader("host")}` : undefined,
+  ];
+  for (const c of candidates) {
+    if (!c) continue;
+    const clean = c.replace(/\/$/, "");
+    if (isAllowedOrigin(clean)) return new URL(clean).origin;
+  }
+  return DEFAULT_ORIGIN;
 }
 
 export const getCheckoutMode = createServerFn({ method: "GET" }).handler(
@@ -118,7 +145,7 @@ export const createCheckout = createServerFn({ method: "POST" })
           shipping_snapshot: snapshot ?? {},
 
         } as never)
-        .select("id, order_number")
+        .select("id, order_number, access_token")
         .single();
       if (error) throw new Error(error.message);
 
@@ -127,7 +154,8 @@ export const createCheckout = createServerFn({ method: "POST" })
       );
 
       const base = originUrl();
-      const returnUrl = `${base}/checkout/return?order=${encodeURIComponent(number)}`;
+      const token = (order as never as { access_token: string }).access_token;
+      const returnUrl = `${base}/checkout/return?order=${encodeURIComponent(number)}&t=${encodeURIComponent(token)}`;
       const intent = await createPaymentIntent({
         amountCents: Math.round(total * 100),
         currency: "USD",
@@ -169,11 +197,12 @@ export type OrderSummary = {
 };
 
 export const finalizeCheckout = createServerFn({ method: "POST" })
-  .inputValidator((input: { orderNumber: string }) => ({
+  .inputValidator((input: { orderNumber: string; token: string }) => ({
     orderNumber: String(input?.orderNumber ?? "").trim().slice(0, 40),
+    token: String(input?.token ?? "").trim().slice(0, 128),
   }))
   .handler(async ({ data }): Promise<OrderSummary | null> => {
-    if (!data.orderNumber) return null;
+    if (!data.orderNumber || data.token.length < 32) return null;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { settleOrder } = await import("./checkout.server");
 
@@ -181,6 +210,7 @@ export const finalizeCheckout = createServerFn({ method: "POST" })
       .from("orders")
       .select("*")
       .eq("order_number", data.orderNumber)
+      .eq("access_token", data.token)
       .maybeSingle();
     if (!order) return null;
 

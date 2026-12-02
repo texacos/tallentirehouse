@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796194498152,
+      "tag": "0000_harden_shipping_settings_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796194518717,
+      "tag": "0001_split_site_settings_read_policy",
+      "breakpoints": true
+    }
+  ]
+}

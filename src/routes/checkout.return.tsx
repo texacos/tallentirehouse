@@ -23,12 +23,13 @@ function CheckoutReturnPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const orderNumber = params.get("order") ?? "";
+    const token = params.get("t") ?? "";
     if (!orderNumber) {
       setLoading(false);
       return;
     }
     let cancelled = false;
-    void finalizeCheckout({ data: { orderNumber } })
+    void finalizeCheckout({ data: { orderNumber, token } })
       .then((res) => {
         if (cancelled) return;
         setSummary(res);

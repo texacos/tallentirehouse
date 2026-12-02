@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { createClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { ARAMEX_DOMESTIC_CODE } from "./aramex-domestic";
 
 import {
@@ -11,12 +11,12 @@ import {
   type Surcharge,
 } from "./shipping-engine";
 
-function publicClient() {
-  return createClient(
-    process.env.SUPABASE_URL!,
-    process.env.SUPABASE_PUBLISHABLE_KEY!,
-    { auth: { storage: undefined, persistSession: false, autoRefreshToken: false } },
-  );
+// Shipping configuration tables are admin-only under RLS, so server reads
+// use the privileged client; only derived quotes ever leave the server.
+async function publicClient() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return supabaseAdmin as unknown as SupabaseClient<any>;
 }
 
 type Row = Record<string, unknown>;
@@ -37,7 +37,7 @@ function toCarrier(row: Row): CarrierConfig {
 }
 
 async function loadCarrier(
-  supabase: ReturnType<typeof publicClient>,
+  supabase: Awaited<ReturnType<typeof publicClient>>,
   carrierCode?: string,
 ): Promise<CarrierConfig | null> {
   let q = supabase
@@ -57,7 +57,7 @@ async function loadCarrier(
 }
 
 async function loadCarriers(
-  supabase: ReturnType<typeof publicClient>,
+  supabase: Awaited<ReturnType<typeof publicClient>>,
 ): Promise<CarrierConfig[]> {
   const { data, error } = await supabase
     .from("shipping_carriers")
@@ -76,7 +76,7 @@ export type ShippingDestination = { country: string; status: ShippingStatus };
 /** Countries any active carrier knows about, with the best available status. */
 export const listShippingDestinations = createServerFn({ method: "GET" }).handler(
   async (): Promise<ShippingDestination[]> => {
-    const supabase = publicClient();
+    const supabase = await publicClient();
     const carriers = await loadCarriers(supabase);
     if (carriers.length === 0) return [];
     const { data, error } = await supabase
@@ -128,14 +128,14 @@ export const quoteShipping = createServerFn({ method: "POST" })
     };
   })
   .handler(async ({ data }): Promise<ShippingQuoteResult> => {
-    const supabase = publicClient();
+    const supabase = await publicClient();
     const carrier = await loadCarrier(supabase, data.carrierCode);
     if (!carrier) return { quote: null, message: null };
     return quoteForCarrier(supabase, carrier, data);
   });
 
 async function quoteForCarrier(
-  supabase: ReturnType<typeof publicClient>,
+  supabase: Awaited<ReturnType<typeof publicClient>>,
   carrier: CarrierConfig,
   data: { country: string; city?: string; weightKg: number; subtotal: number },
 ): Promise<ShippingQuoteResult> {
@@ -243,7 +243,7 @@ export const listShippingOptions = createServerFn({ method: "POST" })
     };
   })
   .handler(async ({ data }): Promise<ShippingOption[]> => {
-    const supabase = publicClient();
+    const supabase = await publicClient();
     const carriers = await loadCarriers(supabase);
     const results = await Promise.all(
       carriers.map(async (c) => {
