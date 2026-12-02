@@ -33,9 +33,9 @@ export const Route = createFileRoute("/product/$slug")({
 
 const emailSchema = z.string().trim().toLowerCase().email();
 
-function stockUnit(product: Product, stock: number): string {
-  const isFabric = product.categories.includes("fabric-by-the-metre");
-  return `${stock}${isFabric ? "m" : ""}`;
+function stockUnit(product: Product, stock: number, unitOf: (slug: string) => string): string {
+  const inMetres = product.categories.some((c) => unitOf(c) === "metre");
+  return `${stock}${inMetres ? "m" : ""}`;
 }
 
 function ProductInfoTabs({ product }: { product: Product }) {
@@ -129,6 +129,7 @@ function ProductPage() {
   const { slug } = Route.useParams();
   const allProducts = useProducts();
   const categoryTree = useCategoryTree();
+  const unitOf = categoryTree.unitOf;
   const product = useProduct(slug);
   const { productShippingNote: shippingNote } = useSiteSettings();
 
@@ -285,7 +286,7 @@ function ProductPage() {
                 {productOutOfStock ? (
                   <span className="text-destructive">Out of stock</span>
                 ) : (
-                  <span className="text-foreground/70">{stockUnit(product, currentStock)} in stock</span>
+                  <span className="text-foreground/70">{stockUnit(product, currentStock, unitOf)} in stock</span>
                 )}
               </div>
             )}
@@ -315,7 +316,7 @@ function ProductPage() {
                       >
                         <span className="font-medium">{v.size}</span>
                         <span className="ml-2 text-[10px] opacity-70">
-                          {vOOS ? "· out" : `· ${stockUnit(product, v.stock ?? 0)} left`}
+                          {vOOS ? "· out" : `· ${stockUnit(product, v.stock ?? 0, unitOf)} left`}
                         </span>
                       </button>
                     );
