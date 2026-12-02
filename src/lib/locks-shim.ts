@@ -1,7 +1,7 @@
 // Brave (and some embedded frames) expose navigator.locks but deny requests with
 // SecurityError "The request was denied.", which crashes the sign-in session refresh.
 // Fall back to running the callback without a lock in that case.
-if (typeof window !== "undefined" && window.navigator?.locks?.request) {
+if (typeof window !== "undefined" && "locks" in window.navigator) {
   const locks = window.navigator.locks;
   const original = locks.request.bind(locks) as (...a: unknown[]) => Promise<unknown>;
   (locks as unknown as { request: unknown }).request = async (...args: unknown[]) => {
