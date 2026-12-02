@@ -85,7 +85,7 @@ export function CategoryEditor() {
         label: label.trim(),
         parent_id: parent?.id ?? null,
         sort_order: siblings.length,
-        unit: parent?.unit ?? "pcs",
+        unit: parent?.unit ?? "piece",
         is_active: true,
       }),
     );
@@ -177,8 +177,9 @@ function Row(props: {
         onChange={(e) => props.onUnit(e.target.value)}
         className="h-9 shrink-0 border border-input bg-background px-2 text-sm"
       >
-        <option value="pcs">Pieces</option>
-        <option value="m">Metres</option>
+        <option value="piece">Pieces</option>
+        <option value="metre">Metres</option>
+        <option value="unique">One of a kind</option>
       </select>
       {props.onParent && (
         <select
