@@ -255,6 +255,18 @@ function AdminProductsPage() {
     }
   }
 
+  async function changeWebsiteVisibility(p: AdminProduct, shown: boolean) {
+    try {
+      await bulk.mutateAsync({
+        ids: [p.id],
+        action: { type: "sell_online", value: shown },
+      });
+      toast.success(`${p.name}: ${shown ? "shown on website" : "hidden from website"}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not update website visibility");
+    }
+  }
+
   function toggleFavourite(slug: string) {
     setFavourites((prev) => {
       const next = prev.includes(slug) ? prev.filter((s) => s !== slug) : [...prev, slug];
@@ -515,6 +527,8 @@ function AdminProductsPage() {
             setEditing(p);
           }}
           onQuickSave={quickSave}
+          onWebsiteChange={(p, shown) => void changeWebsiteVisibility(p, shown)}
+          websiteBusy={bulk.isPending || list.isFetching}
           favourites={favourites}
           onToggleFavourite={toggleFavourite}
           loading={list.isLoading}

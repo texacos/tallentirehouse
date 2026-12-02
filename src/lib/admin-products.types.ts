@@ -150,7 +150,8 @@ export const COLUMNS = [
   { key: "stock", label: "Stock" },
   { key: "stock_status", label: "Stock status" },
   { key: "status", label: "Status" },
-  { key: "visibility", label: "Visibility" },
+  // Retain the preference key so existing saved column selections still work.
+  { key: "visibility", label: "Website visibility" },
   { key: "updated_at", label: "Updated" },
 ] as const;
 export type ColumnKey = (typeof COLUMNS)[number]["key"];
@@ -164,6 +165,7 @@ export const DEFAULT_COLUMNS: ColumnKey[] = [
   "stock",
   "stock_status",
   "status",
+  "visibility",
   "updated_at",
 ];
 

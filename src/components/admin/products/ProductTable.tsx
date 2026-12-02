@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Pencil, Star, Zap, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { formatPrice, getCategoryLabel } from "@/lib/products";
 import { ProductImage } from "@/components/site/ProductImage";
 import {
@@ -11,7 +12,6 @@ import {
   SORT_FIELDS,
   STATUS_LABEL,
   STOCK_LEVEL_LABEL,
-  isVisible,
   stockLevel,
   stockOf,
   type AdminProduct,
@@ -29,7 +29,7 @@ const WIDTHS: Record<ColumnKey, string> = {
   stock: "5rem",
   stock_status: "7rem",
   status: "7rem",
-  visibility: "6rem",
+  visibility: "7rem",
   updated_at: "8rem",
 };
 
@@ -65,6 +65,8 @@ const Row = memo(function Row({
   onToggle,
   onEdit,
   onQuickSave,
+  onWebsiteChange,
+  websiteBusy,
   favourite,
   onToggleFavourite,
 }: {
@@ -74,6 +76,8 @@ const Row = memo(function Row({
   onToggle: (id: string, shiftKey: boolean) => void;
   onEdit: (p: AdminProduct) => void;
   onQuickSave: (p: AdminProduct, patch: QuickPatch) => void;
+  onWebsiteChange: (p: AdminProduct, shown: boolean) => void;
+  websiteBusy: boolean;
   favourite: boolean;
   onToggleFavourite: (slug: string) => void;
 }) {
@@ -146,9 +150,13 @@ const Row = memo(function Row({
         );
       case "visibility":
         return (
-          <span className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-            {isVisible(p) ? "Live" : "Hidden"}
-          </span>
+          <Switch
+            checked={p.sell_online}
+            disabled={websiteBusy}
+            onCheckedChange={(shown) => onWebsiteChange(p, shown)}
+            aria-label={`Website visibility for ${p.name}`}
+            title={p.sell_online ? "Shown on website" : "Hidden from website"}
+          />
         );
       case "updated_at":
         return (
@@ -272,6 +280,8 @@ export function ProductTable({
   onToggleAll,
   onEdit,
   onQuickSave,
+  onWebsiteChange,
+  websiteBusy,
   favourites,
   onToggleFavourite,
   loading,
@@ -286,6 +296,8 @@ export function ProductTable({
   onToggleAll: () => void;
   onEdit: (p: AdminProduct) => void;
   onQuickSave: (p: AdminProduct, patch: QuickPatch) => void;
+  onWebsiteChange: (p: AdminProduct, shown: boolean) => void;
+  websiteBusy: boolean;
   favourites: string[];
   onToggleFavourite: (slug: string) => void;
   loading?: boolean;
@@ -346,6 +358,8 @@ export function ProductTable({
       onToggle={onToggle}
       onEdit={onEdit}
       onQuickSave={onQuickSave}
+      onWebsiteChange={onWebsiteChange}
+      websiteBusy={websiteBusy}
       favourite={favSet.has(p.slug)}
       onToggleFavourite={onToggleFavourite}
     />
