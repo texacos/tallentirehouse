@@ -44,6 +44,7 @@ export function Header() {
                 <Link to="/admin/orders" className="hover:text-foreground transition-colors text-foreground/50">Orders</Link>
                 <Link to="/admin/hero" className="hover:text-foreground transition-colors text-foreground/50">Hero</Link>
                 <Link to="/admin/currencies" className="hover:text-foreground transition-colors text-foreground/50">Currencies</Link>
+                <Link to="/admin/categories" className="hover:text-foreground transition-colors text-foreground/50">Categories</Link>
               </>
             )}
           </nav>
