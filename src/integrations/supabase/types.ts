@@ -1637,6 +1637,10 @@ export type Database = {
         }
         Returns: string
       }
+      transfer_product_stock: {
+        Args: { p_from: string; p_quantity: number; p_variant: string }
+        Returns: undefined
+      }
     }
     Enums: {
       app_role:

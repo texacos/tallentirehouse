@@ -683,9 +683,7 @@ export function TillScreen() {
                             : "text-xs text-destructive"
                         }
                       >
-                        {item.unit === "metre" && item.studio > 0
-                          ? `Shop: ${item.shop} m · Studio: ${item.studio} m`
-                          : item.shop > 0 ? `${item.shop}${item.unit === "metre" ? " m" : ""} at Shop` : "Out of stock"}
+                        {item.shop > 0 ? `${item.shop}${item.unit === "metre" ? " m" : ""} at Shop` : "Out of stock at Shop"}
                       </span>
                     </div>
                   </Button>

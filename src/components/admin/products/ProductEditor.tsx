@@ -35,6 +35,7 @@ import {
 } from "@/lib/admin-products.types";
 import { useBulkAction, useRevisions, useSaveProduct } from "@/lib/admin-products-client";
 import { ImageUploader } from "@/components/admin/products/ImageUploader";
+import { ProductInventory } from "@/components/admin/products/ProductInventory";
 
 function toValues(p: AdminProduct | null): AdminProductValues {
   if (!p) return emptyProduct();
@@ -557,7 +558,7 @@ export function ProductEditor({
               onChange={(e) => patch({ reorder_level: Number(e.target.value) })}
             />
           </Field>
-          <Field label="Storage location" htmlFor="p-location">
+          <Field label="Default receiving location" htmlFor="p-location">
             <Select
               value={productLocationValue(values.location, defaultProductLocation(values.categories, CATEGORIES))}
               onValueChange={(location) => patch({ location })}
@@ -586,6 +587,7 @@ export function ProductEditor({
               Allow backorders
             </label>
           </div>
+          {initial && <ProductInventory productId={initial.id} disabled={dirty || save.isPending} />}
         </TabsContent>
 
         {/* PRICING */}

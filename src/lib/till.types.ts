@@ -34,7 +34,7 @@ export function validTillQuantity(quantity: number, unit: string, available: num
   );
 }
 export function tillAvailable(item: { unit: string; shop: number; studio: number }): number {
-  return item.shop + (item.unit === "metre" ? item.studio : 0);
+  return item.shop;
 }
 export type TillItem = {
   id: string;

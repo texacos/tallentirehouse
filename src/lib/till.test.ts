@@ -27,7 +27,15 @@ describe("till pricing", () => {
     expect(tillPrice(21.5, "EUR", { ...rules, eur: null })).toBeNull());
 });
 describe("till access and quantities", () => {
-  it("includes Studio fabrics in till stock", () => expect(tillAvailable({unit:"metre",shop:2,studio:249})).toBe(251));
+  it("sells only the 23 m at Shop from 253 m split fabric stock", () => {
+    const available = tillAvailable({ unit: "metre", shop: 23, studio: 230 });
+    expect(available).toBe(23);
+    expect(validTillQuantity(24, "metre", available)).toBe(false);
+    expect(validTillQuantity(23, "metre", available)).toBe(true);
+  });
+  it("cannot sell Studio-only fabric before transfer", () => {
+    expect(validTillQuantity(1, "metre", tillAvailable({ unit: "metre", shop: 0, studio: 253 }))).toBe(false);
+  });
   it("does not include Studio pieces in till stock", () => expect(tillAvailable({unit:"piece",shop:2,studio:249})).toBe(2));
   it("allows active assistants but not accountants", () => {
     expect(canUseTill(["assistant"], true)).toBe(true);
