@@ -74,14 +74,14 @@ Approving this plan approves the architecture and Phase 2 only. Nothing is built
 - Barcode scanner: any USB/Bluetooth scanner in keyboard mode. Cash drawer: printer-triggered drawer.
 - Optional: email receipts via the existing email setup once the sender domain is verified.
 
-## 12. Decisions needed from you
-1. Is Tallentire House VAT-registered in Sri Lanka, and what rate?
-2. Main till currency LKR? Should the till also accept USD/EUR cash?
-3. Which locations exist today (Shop, Studio, more?) and which ones fulfil online orders?
-4. How many tills/devices, and what kind (iPad, laptop)?
-5. Which bank/card terminal do you use?
-6. Which accounting software does your accountant use?
-7. Should prices in LKR be set by hand per product, or calculated from USD?
+## 12. Business decisions (answered)
+1. VAT: registered, 18%. VAT is recorded on card and bank-transfer payments; on cash sales only when the customer asks for a VAT invoice. (Please confirm this treatment with your accountant; the system will mark each cash sale as VAT / no-VAT so reports stay traceable.)
+2. Currency: till currency LKR; USD and EUR cash also accepted (tourists). The till shows the amount due in each, records the rate used, and gives change in LKR. EUR/LKR needs its own weekly rate alongside the existing USD/LKR rate.
+3. Locations: STUDIO in Mihiripenna (production, holds stock) and SHOP in Galle Fort (sales). Still to confirm: which of the two ships online orders.
+4. Devices: one PC in the SHOP, one register to start.
+5. Cards: external online card terminal from your Sri Lankan bank; the till records amount and terminal reference, no direct connection.
+6. Accounting: Zoho Books and Excel — exports in Zoho Books import format plus Excel.
+7. Pricing: LKR (and EUR) prices calculated from the USD price using the current rate, with a fixed rounding rule (to confirm).
 
 ## 13. Phases and acceptance criteria
 - Phase 2 — Data and security: categories, variant rows (migrated, verified counts match), locations, inventory levels/movements, new roles, staff accounts, audit. Accept: webshop works unchanged; stock totals identical before/after; role tests at database level pass.
