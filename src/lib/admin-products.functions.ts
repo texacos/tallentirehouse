@@ -264,6 +264,20 @@ export const adminBulkAction = createServerFn({ method: "POST" })
       for (const p of products) {
         const patch = bulkPatch(p, data.action);
         if (!patch) continue;
+        // Category or design changed -> regenerate the SKU, same rule as single edits.
+        if (data.action.type === "categories" || data.action.type === "brand") {
+          const next = {
+            categories: (patch["categories"] as string[] | undefined) ?? p.categories,
+            colour: p.colour ?? "",
+            brand: (patch["brand"] as string | undefined) ?? p.brand ?? "",
+          };
+          if (skuFieldsChanged(p as unknown as Record<string, unknown>, next)) {
+            patch["sku"] = await generateSku(db, next, {
+              currentSku: p.sku,
+              excludeSlug: p.slug,
+            });
+          }
+        }
         const before: Record<string, unknown> = {};
         for (const key of Object.keys(patch)) {
           before[key] = (p as unknown as Record<string, unknown>)[key];
@@ -295,6 +309,7 @@ const PATCHABLE = new Set([
   "tags",
   "brand",
   "categories",
+  "sku",
 ]);
 
 export const adminApplyPatches = createServerFn({ method: "POST" })
