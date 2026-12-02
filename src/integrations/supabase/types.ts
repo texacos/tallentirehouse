@@ -276,6 +276,54 @@ export type Database = {
         }
         Relationships: []
       }
+      categories: {
+        Row: {
+          created_at: string
+          id: string
+          image_url: string | null
+          is_active: boolean
+          label: string
+          parent_id: string | null
+          slug: string
+          sort_order: number
+          unit: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          label: string
+          parent_id?: string | null
+          slug: string
+          sort_order?: number
+          unit?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          label?: string
+          parent_id?: string | null
+          slug?: string
+          sort_order?: number
+          unit?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "categories_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contact_messages: {
         Row: {
           attempts: number
@@ -420,6 +468,144 @@ export type Database = {
           updated_at?: string
           variants?: NonNullable<Json>
           width?: number
+        }
+        Relationships: []
+      }
+      inventory_levels: {
+        Row: {
+          damaged: number
+          location_id: string
+          on_hand: number
+          reserved: number
+          updated_at: string
+          variant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          damaged?: number
+          location_id: string
+          on_hand?: number
+          reserved?: number
+          updated_at?: string
+          variant_id: string
+        }
+        Update: {
+          damaged?: number
+          location_id?: string
+          on_hand?: number
+          reserved?: number
+          updated_at?: string
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_levels_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_levels_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_movements: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          id: string
+          kind: string
+          location_id: string
+          note: string
+          quantity: number
+          reference_id: string | null
+          reference_type: string | null
+          variant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          location_id: string
+          note?: string
+          quantity: number
+          reference_id?: string | null
+          reference_type?: string | null
+          variant_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          location_id?: string
+          note?: string
+          quantity?: number
+          reference_id?: string | null
+          reference_type?: string | null
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_movements_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_movements_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      locations: {
+        Row: {
+          address: string
+          code: string
+          created_at: string
+          fulfils_online: boolean
+          id: string
+          is_active: boolean
+          name: string
+          sells_in_person: boolean
+          stock_counts_online: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string
+          code: string
+          created_at?: string
+          fulfils_online?: boolean
+          id?: string
+          is_active?: boolean
+          name: string
+          sells_in_person?: boolean
+          stock_counts_online?: boolean
+          updated_at?: string
+        }
+        Update: {
+          address?: string
+          code?: string
+          created_at?: string
+          fulfils_online?: boolean
+          id?: string
+          is_active?: boolean
+          name?: string
+          sells_in_person?: boolean
+          stock_counts_online?: boolean
+          updated_at?: string
         }
         Relationships: []
       }
@@ -626,6 +812,75 @@ export type Database = {
         }
         Relationships: []
       }
+      product_variants: {
+        Row: {
+          attributes: NonNullable<Json>
+          barcode: string
+          colour: string
+          created_at: string
+          id: string
+          image: string
+          is_active: boolean
+          is_default: boolean
+          material: string
+          price_usd: number
+          product_id: string
+          size: string
+          sku: string
+          sort_order: number
+          unit: string
+          updated_at: string
+          weight_kg: number
+        }
+        ComputedFields: never
+        Insert: {
+          attributes?: NonNullable<Json>
+          barcode?: string
+          colour?: string
+          created_at?: string
+          id?: string
+          image?: string
+          is_active?: boolean
+          is_default?: boolean
+          material?: string
+          price_usd: number
+          product_id: string
+          size?: string
+          sku: string
+          sort_order?: number
+          unit?: string
+          updated_at?: string
+          weight_kg?: number
+        }
+        Update: {
+          attributes?: NonNullable<Json>
+          barcode?: string
+          colour?: string
+          created_at?: string
+          id?: string
+          image?: string
+          is_active?: boolean
+          is_default?: boolean
+          material?: string
+          price_usd?: number
+          product_id?: string
+          size?: string
+          sku?: string
+          sort_order?: number
+          unit?: string
+          updated_at?: string
+          weight_kg?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_variants_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       products: {
         Row: {
           backorders: boolean
@@ -762,6 +1017,45 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      registers: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          is_active: boolean
+          location_id: string
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          location_id: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          location_id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "registers_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       restock_requests: {
         Row: {
@@ -1139,6 +1433,51 @@ export type Database = {
         }
         Relationships: []
       }
+      staff_profiles: {
+        Row: {
+          created_at: string
+          display_name: string
+          failed_pin_attempts: number
+          home_location_id: string | null
+          is_active: boolean
+          locked_until: string | null
+          pin_hash: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          display_name: string
+          failed_pin_attempts?: number
+          home_location_id?: string | null
+          is_active?: boolean
+          locked_until?: string | null
+          pin_hash?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          failed_pin_attempts?: number
+          home_location_id?: string | null
+          is_active?: boolean
+          locked_until?: string | null
+          pin_hash?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_profiles_home_location_id_fkey"
+            columns: ["home_location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -1172,7 +1511,13 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "admin" | "user"
+      app_role:
+        | "admin"
+        | "user"
+        | "owner"
+        | "manager"
+        | "accountant"
+        | "assistant"
       shipping_service_status: "rated" | "no_rate" | "no_service"
       shipping_surcharge_calc: "percent" | "fixed"
       shipping_surcharge_kind: "fuel" | "remote_area" | "peak_season" | "custom"
@@ -1303,7 +1648,14 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "user"],
+      app_role: [
+        "admin",
+        "user",
+        "owner",
+        "manager",
+        "accountant",
+        "assistant",
+      ],
       shipping_service_status: ["rated", "no_rate", "no_service"],
       shipping_surcharge_calc: ["percent", "fixed"],
       shipping_surcharge_kind: ["fuel", "remote_area", "peak_season", "custom"],
