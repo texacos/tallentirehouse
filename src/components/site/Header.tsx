@@ -11,6 +11,7 @@ const ADMIN_LINKS = [
   { to: "/admin/products", label: "Products" },
   { to: "/admin/orders", label: "Orders" },
   { to: "/admin/categories", label: "Categories" },
+  { to: "/admin/staff", label: "Staff" },
   { to: "/admin/hero", label: "Hero slider" },
   { to: "/admin/currencies", label: "Currencies" },
   { to: "/admin/shipping", label: "Shipping" },

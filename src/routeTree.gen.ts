@@ -26,6 +26,7 @@ import { Route as AdminHeroRouteImport } from './routes/admin.hero'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
 import { Route as AdminProductsRouteImport } from './routes/admin.products'
 import { Route as AdminShippingRouteImport } from './routes/admin.shipping'
+import { Route as AdminStaffRouteImport } from './routes/admin.staff'
 import { Route as CheckoutReturnRouteImport } from './routes/checkout.return'
 import { Route as ProductSlugRouteImport } from './routes/product.$slug'
 import { Route as ApiPublicZiinaWebhookRouteImport } from './routes/api/public/ziina-webhook'
@@ -119,6 +120,11 @@ const AdminShippingRoute = AdminShippingRouteImport.update({
   path: '/admin/shipping',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminStaffRoute = AdminStaffRouteImport.update({
+  id: '/admin/staff',
+  path: '/admin/staff',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CheckoutReturnRoute = CheckoutReturnRouteImport.update({
   id: '/checkout/return',
   path: '/checkout/return',
@@ -177,6 +183,7 @@ export interface FileRoutesByFullPath {
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/products': typeof AdminProductsRoute
   '/admin/shipping': typeof AdminShippingRoute
+  '/admin/staff': typeof AdminStaffRoute
   '/checkout/return': typeof CheckoutReturnRoute
   '/product/$slug': typeof ProductSlugRoute
   '/api/public/ziina-webhook': typeof ApiPublicZiinaWebhookRoute
@@ -203,6 +210,7 @@ export interface FileRoutesByTo {
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/products': typeof AdminProductsRoute
   '/admin/shipping': typeof AdminShippingRoute
+  '/admin/staff': typeof AdminStaffRoute
   '/checkout/return': typeof CheckoutReturnRoute
   '/product/$slug': typeof ProductSlugRoute
   '/api/public/ziina-webhook': typeof ApiPublicZiinaWebhookRoute
@@ -230,6 +238,7 @@ export interface FileRoutesById {
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/products': typeof AdminProductsRoute
   '/admin/shipping': typeof AdminShippingRoute
+  '/admin/staff': typeof AdminStaffRoute
   '/checkout/return': typeof CheckoutReturnRoute
   '/product/$slug': typeof ProductSlugRoute
   '/api/public/ziina-webhook': typeof ApiPublicZiinaWebhookRoute
@@ -258,6 +267,7 @@ export interface FileRouteTypes {
     | '/admin/orders'
     | '/admin/products'
     | '/admin/shipping'
+    | '/admin/staff'
     | '/checkout/return'
     | '/product/$slug'
     | '/api/public/ziina-webhook'
@@ -284,6 +294,7 @@ export interface FileRouteTypes {
     | '/admin/orders'
     | '/admin/products'
     | '/admin/shipping'
+    | '/admin/staff'
     | '/checkout/return'
     | '/product/$slug'
     | '/api/public/ziina-webhook'
@@ -310,6 +321,7 @@ export interface FileRouteTypes {
     | '/admin/orders'
     | '/admin/products'
     | '/admin/shipping'
+    | '/admin/staff'
     | '/checkout/return'
     | '/product/$slug'
     | '/api/public/ziina-webhook'
@@ -337,6 +349,7 @@ export interface RootRouteChildren {
   AdminOrdersRoute: typeof AdminOrdersRoute
   AdminProductsRoute: typeof AdminProductsRoute
   AdminShippingRoute: typeof AdminShippingRoute
+  AdminStaffRoute: typeof AdminStaffRoute
   CheckoutReturnRoute: typeof CheckoutReturnRoute
   ProductSlugRoute: typeof ProductSlugRoute
   ApiPublicZiinaWebhookRoute: typeof ApiPublicZiinaWebhookRoute
@@ -467,6 +480,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminShippingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/staff': {
+      id: '/admin/staff'
+      path: '/admin/staff'
+      fullPath: '/admin/staff'
+      preLoaderRoute: typeof AdminStaffRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/checkout/return': {
       id: '/checkout/return'
       path: '/checkout/return'
@@ -537,6 +557,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminOrdersRoute: AdminOrdersRoute,
   AdminProductsRoute: AdminProductsRoute,
   AdminShippingRoute: AdminShippingRoute,
+  AdminStaffRoute: AdminStaffRoute,
   CheckoutReturnRoute: CheckoutReturnRoute,
   ProductSlugRoute: ProductSlugRoute,
   ApiPublicZiinaWebhookRoute: ApiPublicZiinaWebhookRoute,
