@@ -1546,6 +1546,91 @@ export type Database = {
           },
         ]
       }
+      till_sales: {
+        Row: {
+          card_fee: number
+          change_due: number | null
+          created_at: string
+          currency: string
+          customer_name: string
+          id: string
+          lines: NonNullable<Json>
+          location_id: string
+          payment_method: string
+          payment_reference: string
+          receipt_no: string
+          register_id: string
+          staff_name: string
+          staff_user_id: string
+          tendered: number | null
+          total: number
+          vat_amount: number
+          vat_applied: boolean
+          vat_base: number
+          vat_rate: number
+        }
+        ComputedFields: never
+        Insert: {
+          card_fee?: number
+          change_due?: number | null
+          created_at?: string
+          currency: string
+          customer_name?: string
+          id: string
+          lines: NonNullable<Json>
+          location_id: string
+          payment_method: string
+          payment_reference?: string
+          receipt_no: string
+          register_id: string
+          staff_name?: string
+          staff_user_id: string
+          tendered?: number | null
+          total: number
+          vat_amount?: number
+          vat_applied?: boolean
+          vat_base?: number
+          vat_rate?: number
+        }
+        Update: {
+          card_fee?: number
+          change_due?: number | null
+          created_at?: string
+          currency?: string
+          customer_name?: string
+          id?: string
+          lines?: NonNullable<Json>
+          location_id?: string
+          payment_method?: string
+          payment_reference?: string
+          receipt_no?: string
+          register_id?: string
+          staff_name?: string
+          staff_user_id?: string
+          tendered?: number | null
+          total?: number
+          vat_amount?: number
+          vat_applied?: boolean
+          vat_base?: number
+          vat_rate?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "till_sales_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "till_sales_register_id_fkey"
+            columns: ["register_id"]
+            isOneToOne: false
+            referencedRelation: "registers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       till_unlock_sessions: {
         Row: {
           created_at: string
@@ -1640,6 +1725,7 @@ export type Database = {
         }
         Returns: string
       }
+      post_till_sale: { Args: { p_sale: Json }; Returns: string }
       transfer_product_stock: {
         Args: { p_from: string; p_quantity: number; p_variant: string }
         Returns: undefined

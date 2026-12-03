@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { basketSchema, tokenSchema, canUseTill } from "./till.types";
+import { saleInput } from "./till-sale";
 const tokenInput = z.object({ token: tokenSchema });
 export const tillBootstrap = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -196,4 +197,12 @@ export const removeHeldTillBasket = createServerFn({ method: "POST" })
       .eq("register_id", t.register.id);
     if (error) throw new Error("Could not remove held basket.");
     return { ok: true };
+  });
+export const completeTillSale = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => saleInput.parse(d))
+  .handler(async ({ context, data }) => {
+    const s = await import("./till.server");
+    const t = await s.requireTill(context.userId, context.supabase, data.token);
+    return s.postSale(t, data);
   });

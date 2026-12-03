@@ -184,3 +184,9 @@
   opacity: 0.12;
 }
 
+
+@media print {
+  body * { visibility: hidden; }
+  #till-receipt, #till-receipt * { visibility: visible; }
+  #till-receipt { position: fixed; inset: 0 auto auto 0; width: 80mm; }
+}

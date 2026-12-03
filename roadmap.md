@@ -9,7 +9,8 @@
 - [x] Till screen: secure PIN unlock, product/variant selection, metre quantities, basket and held baskets
 - [x] Verify till pricing and PIN flows
 - [x] Studio fabric catalogue available at till; physical transfers required before sale
-- [ ] Payment, receipts, stock posting, closing and reports (later stages)
+- [x] Till payments (cash, card, bank transfer), VAT rules, receipts, Shop stock deduction
+- [ ] Refunds, end-of-day closing and Zoho/Excel reports (later stages)
 - [x] VAT treatment approved by accountant
 - [x] Rounding: LKR 50, EUR 1, editable in Currencies
 - [x] Make variant stock editable directly in the product Inventory tab and verify saving

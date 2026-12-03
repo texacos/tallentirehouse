@@ -44,6 +44,8 @@ import {
   type TillItem,
   type PriceRules,
 } from "@/lib/till.types";
+import { TillPayment, TillReceipt } from "./TillPayment";
+import type { SaleReceipt } from "@/lib/till-sale";
 const money = (n: number | null, currency: TillCurrency) =>
   n === null ? "—" : `${currency} ${n.toLocaleString("en-GB", { maximumFractionDigits: 2 })}`;
 const description = (item: TillItem) => [item.size, item.colour].filter(Boolean).join(" · ");
@@ -79,6 +81,8 @@ export function TillScreen() {
     [heldOpen, setHeldOpen] = useState(false),
     [clearOpen, setClearOpen] = useState(false),
     [holdName, setHoldName] = useState("");
+  const [payOpen, setPayOpen] = useState(false),
+    [receipt, setReceipt] = useState<SaleReceipt | null>(null);
   const activity = useRef(Date.now()),
     lastTouch = useRef(Date.now()),
     restored = useRef<string | null>(null),
@@ -857,6 +861,13 @@ export function TillScreen() {
               <span>{money(total("EUR"), "EUR")}</span>
             </div>
             <Button
+              className="h-12 w-full"
+              disabled={!lines.length || busy || total("LKR") === null}
+              onClick={() => setPayOpen(true)}
+            >
+              Take payment
+            </Button>
+            <Button
               variant="outline"
               className="h-11 w-full"
               disabled={!lines.length || busy}
@@ -867,11 +878,26 @@ export function TillScreen() {
             </Button>
             <div className="flex justify-between text-xs text-muted-foreground">
               <span>Unpaid · stock not reserved</span>
-              <span>Payments pending</span>
+              <span>Shop stock deducted on payment</span>
             </div>
           </div>
         </aside>
       </div>
+      <TillPayment
+        open={payOpen}
+        onOpenChange={setPayOpen}
+        token={token}
+        lines={lines}
+        total={total}
+        onPaid={(r) => {
+          setPayOpen(false);
+          setReceipt(r);
+          setLines([]);
+          setBasketItems([]);
+          void qc.invalidateQueries({ queryKey: ["till-catalog"] });
+        }}
+      />
+      <TillReceipt receipt={receipt} onClose={() => setReceipt(null)} />
       <Dialog open={holdOpen} onOpenChange={setHoldOpen}>
         <DialogContent>
           <DialogTitle>Hold basket</DialogTitle>

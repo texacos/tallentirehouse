@@ -216,3 +216,75 @@ export async function validateBasket(
   }
   return items;
 }
+export async function postSale(
+  t: Awaited<ReturnType<typeof requireTill>>,
+  data: import("zod").infer<typeof import("./till-sale").saleInput>,
+): Promise<import("./till-sale").SaleReceipt> {
+  const { saleVat } = await import("./till-sale");
+  const { tillPrice } = await import("./till.types");
+  const items = await validateBasket(t.db, t.register.location_id, data.lines);
+  const rules = await priceRules(t.db);
+  const lines = data.lines.map((l) => {
+    const item = items.find((i) => i.id === l.variantId)!;
+    const lineTotal = tillPrice(item.usd * l.quantity, data.currency, rules);
+    if (lineTotal === null) throw new Error(`No ${data.currency} exchange rate saved.`);
+    return {
+      variantId: item.id,
+      name: item.name,
+      detail: [item.size, item.colour].filter(Boolean).join(" · "),
+      sku: item.sku,
+      unit: item.unit,
+      quantity: l.quantity,
+      usd: item.usd,
+      lineTotal,
+    };
+  });
+  const total = Math.round(lines.reduce((s, l) => s + l.lineTotal, 0) * 100) / 100;
+  const vat = saleVat(total, data.method, data.cashVat);
+  let change: number | null = null;
+  if (data.method === "cash") {
+    if (data.tendered === null || data.tendered < total) throw new Error("Cash received is less than the total.");
+    change = Math.round((data.tendered - total) * 100) / 100;
+  }
+  const { data: receiptNo, error } = await t.db.rpc("post_till_sale", {
+    p_sale: {
+      id: data.saleId,
+      register_id: t.register.id,
+      location_id: t.register.location_id,
+      staff_user_id: t.session.staff_user_id,
+      staff_name: t.staffName,
+      payment_method: data.method,
+      currency: data.currency,
+      total,
+      card_fee: vat.cardFee,
+      vat_applied: vat.vatApplied,
+      vat_rate: 0.18,
+      vat_base: vat.vatBase,
+      vat_amount: vat.vatAmount,
+      tendered: data.method === "cash" ? data.tendered : null,
+      change_due: change,
+      payment_reference: data.reference,
+      customer_name: data.customer,
+      lines,
+    },
+  });
+  if (error || !receiptNo) {
+    console.error("post_till_sale", error);
+    throw new Error(error?.message?.includes("Not enough Shop stock") ? error.message : "Could not complete the sale.");
+  }
+  const { data: row } = await t.db.from("till_sales").select("created_at").eq("id", data.saleId).maybeSingle();
+  return {
+    receiptNo,
+    createdAt: row?.created_at ?? new Date().toISOString(),
+    staffName: t.staffName,
+    method: data.method,
+    currency: data.currency,
+    lines: lines.map(({ name, detail, sku, quantity, unit, lineTotal }) => ({ name, detail, sku, quantity, unit, lineTotal })),
+    total,
+    ...vat,
+    tendered: data.method === "cash" ? data.tendered : null,
+    change,
+    reference: data.reference,
+    customer: data.customer,
+  };
+}
