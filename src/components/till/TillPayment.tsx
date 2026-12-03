@@ -188,6 +188,29 @@ export function TillPayment(props: {
   );
 }
 
+function printReceipt() {
+  const el = document.getElementById("till-receipt");
+  if (!el) return;
+  const frame = document.createElement("iframe");
+  frame.setAttribute("aria-hidden", "true");
+  frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument!;
+  doc.open();
+  doc.write(`<!doctype html><html><head><title>Receipt</title><style>
+    @page { size: 80mm auto; margin: 4mm; }
+    body { font: 11px/1.35 ui-monospace, Menlo, monospace; margin: 0; width: 72mm; color: #000; }
+    .text-center { text-align: center; } .flex { display: flex; justify-content: space-between; gap: 6px; }
+    .border-y { border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 4px 0; margin: 4px 0; }
+    .text-sm { font-size: 12px; } .font-semibold { font-weight: 700; } p { margin: 0; }
+    .shrink-0 { white-space: nowrap; } .space-y-3 > * + * { margin-top: 6px; } .sr-only { display: none; }
+  </style></head><body>${el.outerHTML}</body></html>`);
+  doc.close();
+  frame.contentWindow!.focus();
+  frame.contentWindow!.print();
+  setTimeout(() => frame.remove(), 1000);
+}
+
 export function TillReceipt({ receipt, onClose }: { receipt: SaleReceipt | null; onClose: () => void }) {
   if (!receipt) return null;
   const c = receipt.currency;
@@ -242,7 +265,7 @@ export function TillReceipt({ receipt, onClose }: { receipt: SaleReceipt | null;
           <p className="text-center">Thank you</p>
         </div>
         <div className="flex gap-2 print:hidden">
-          <Button variant="outline" className="flex-1" onClick={() => window.print()}>
+          <Button variant="outline" className="flex-1" onClick={printReceipt}>
             <Printer />
             Print receipt
           </Button>
