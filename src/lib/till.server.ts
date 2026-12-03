@@ -94,6 +94,25 @@ export async function priceRules(db: SupabaseClient<Database>): Promise<PriceRul
     })),
   };
 }
+async function shopStockedVariantIds(db: SupabaseClient<Database>, shopId: string): Promise<string[]> {
+  const ids: string[] = [];
+  const batchSize = 1000;
+  for (let from = 0; ; from += batchSize) {
+    const { data, error } = await db
+      .from("inventory_levels")
+      .select("variant_id,on_hand,reserved,damaged")
+      .eq("location_id", shopId)
+      .order("variant_id")
+      .range(from, from + batchSize - 1);
+    if (error) throw new Error("Could not load Shop stock.");
+    for (const level of data ?? []) {
+      const available = Number(level.on_hand) - Number(level.reserved) - Number(level.damaged);
+      if (available > 0) ids.push(level.variant_id);
+    }
+    if ((data ?? []).length < batchSize) return ids;
+  }
+}
+
 export async function loadTillItems(
   db: SupabaseClient<Database>,
   shopId: string,
@@ -124,6 +143,11 @@ export async function loadTillItems(
     const clauses = [`sku.ilike.%${clean}%`, `barcode.ilike.%${clean}%`];
     if (names?.length) clauses.push(`product_id.in.(${names.map((p) => p.id).join(",")})`);
     q = q.or(clauses.join(","));
+  }
+  if (!options.ids) {
+    const stockedIds = await shopStockedVariantIds(db, shopId);
+    if (stockedIds.length === 0) return { items: [], total: 0 };
+    q = q.in("id", stockedIds);
   }
   const page = options.page ?? 0;
   const {

@@ -13,3 +13,5 @@
 - [x] VAT treatment approved by accountant
 - [x] Rounding: LKR 50, EUR 1, editable in Currencies
 - [x] Make variant stock editable directly in the product Inventory tab and verify saving
+- [x] Filter the till catalogue by available Shop stock before pagination and counting
+- [x] Allow checkout for scheduled products whose go-live time has passed

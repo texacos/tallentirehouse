@@ -57,7 +57,9 @@ export async function priceBasket(
   const { data, error } = await db
     .from("products")
     .select("id,slug,name,sku,price,weight_kg,stock,variants")
-    .eq("status", "published")
+    .or(
+      `status.eq.published,and(status.eq.scheduled,published_at.lte.${new Date().toISOString()})`,
+    )
     .eq("sell_online", true)
     .in("slug", slugs);
   if (error) throw new Error(error.message);
