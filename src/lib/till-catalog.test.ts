@@ -91,6 +91,10 @@ function catalogDb(): SupabaseClient<Database> {
         return query;
       }
 
+      if (table === "stock_holds") {
+        const q: any = { select: () => q, in: () => q, gt: () => q, limit: async () => ({ data: [], error: null }) };
+        return q;
+      }
       throw new Error(`Unexpected table: ${table}`);
     },
   } as unknown as SupabaseClient<Database>;
