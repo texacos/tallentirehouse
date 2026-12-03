@@ -11,6 +11,7 @@
 - [x] Studio fabric catalogue available at till; physical transfers required before sale
 - [x] Till payments (cash, card, bank transfer), VAT rules, receipts, Shop stock deduction
 - [x] Online orders deduct Shop first, then Studio
+- [x] 15-minute website checkout stock hold
 - [ ] Refunds, end-of-day closing and Zoho/Excel reports (later stages)
 - [x] VAT treatment approved by accountant
 - [x] Rounding: LKR 50, EUR 1, editable in Currencies

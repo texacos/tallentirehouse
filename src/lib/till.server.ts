@@ -166,6 +166,15 @@ export async function loadTillItems(
         .limit(1000)
     : { data: [], error: null };
   if (le) throw new Error("Could not load Shop stock.");
+  const { data: holds, error: he } = ids.length
+    ? await db
+        .from("stock_holds")
+        .select("variant_id,location_id,quantity")
+        .in("variant_id", ids)
+        .gt("expires_at", new Date().toISOString())
+        .limit(1000)
+    : { data: [], error: null };
+  if (he) throw new Error("Could not load Shop stock.");
   const items: TillItem[] = (rows ?? []).map((r) => {
     const product = r.products;
     const available = (location: string | null) =>
@@ -177,7 +186,17 @@ export async function loadTillItems(
               l.variant_id === r.id &&
               (location ? l.location_id === location : l.location_id !== shopId),
           )
-          .reduce((sum, l) => sum + Number(l.on_hand) - Number(l.reserved) - Number(l.damaged), 0),
+          .reduce(
+            (sum, l) =>
+              sum +
+              Number(l.on_hand) -
+              Number(l.reserved) -
+              Number(l.damaged) -
+              (holds ?? [])
+                .filter((h) => h.variant_id === l.variant_id && h.location_id === l.location_id)
+                .reduce((t, h) => t + Number(h.quantity), 0),
+            0,
+          ),
       );
     return {
       id: r.id,

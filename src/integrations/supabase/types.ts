@@ -1503,6 +1503,59 @@ export type Database = {
           },
         ]
       }
+      stock_holds: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          location_id: string
+          order_id: string
+          quantity: number
+          variant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at: string
+          id?: string
+          location_id: string
+          order_id: string
+          quantity: number
+          variant_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          location_id?: string
+          order_id?: string
+          quantity?: number
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_holds_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_holds_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_holds_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       till_held_baskets: {
         Row: {
           created_at: string
@@ -1725,8 +1778,17 @@ export type Database = {
         }
         Returns: string
       }
+      held_stock: {
+        Args: { p_except?: string; p_location: string; p_variant: string }
+        Returns: number
+      }
+      hold_order_stock: {
+        Args: { p_minutes?: number; p_order: string }
+        Returns: string
+      }
       post_online_order_stock: { Args: { p_order: string }; Returns: undefined }
       post_till_sale: { Args: { p_sale: Json }; Returns: string }
+      release_order_holds: { Args: { p_order: string }; Returns: undefined }
       transfer_product_stock: {
         Args: { p_from: string; p_quantity: number; p_variant: string }
         Returns: undefined

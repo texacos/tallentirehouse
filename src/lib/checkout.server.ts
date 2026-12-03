@@ -265,6 +265,9 @@ export async function settleOrder(
     })
     .eq("id", order.id);
 
+  if (status === "failed" || status === "cancelled") {
+    await db.rpc("release_order_holds", { p_order: order.id });
+  }
   if (status === "paid") {
     const fresh = { ...order, status, stock_applied: order.stock_applied };
     await applyStock(db, fresh);

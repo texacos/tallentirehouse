@@ -120,6 +120,20 @@
       "when": 1796303070617,
       "tag": "0016_online_order_stock_shop_first",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796303458736,
+      "tag": "0017_online_checkout_stock_holds",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796303498349,
+      "tag": "0018_admin_availability_ignores_checkout_holds",
+      "breakpoints": true
     }
   ]
 }

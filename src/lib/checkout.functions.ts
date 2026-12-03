@@ -153,6 +153,14 @@ export const createCheckout = createServerFn({ method: "POST" })
         lines.map((l) => ({ ...l, order_id: (order as never as { id: string }).id })) as never,
       );
 
+      const orderId = (order as never as { id: string }).id;
+      const { error: holdError } = await supabaseAdmin.rpc("hold_order_stock", { p_order: orderId });
+      if (holdError) {
+        await supabaseAdmin.from("orders").update({ status: "cancelled" } as never).eq("id", orderId);
+        const m = holdError.message.match(/HOLD:(.*)$/);
+        return { ok: false, error: m ? m[1] : "Some items in your basket are no longer in stock." };
+      }
+
       const base = originUrl();
       const token = (order as never as { access_token: string }).access_token;
       const returnUrl = `${base}/checkout/return?order=${encodeURIComponent(number)}&t=${encodeURIComponent(token)}`;
@@ -175,6 +183,7 @@ export const createCheckout = createServerFn({ method: "POST" })
         .eq("id", (order as never as { id: string }).id);
 
       if (!intent.redirect_url) {
+        await supabaseAdmin.rpc("release_order_holds", { p_order: orderId });
         return { ok: false, error: "The payment page could not be opened. Please try again." };
       }
       return { ok: true, redirectUrl: intent.redirect_url, orderNumber: number };
