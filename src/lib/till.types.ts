@@ -4,7 +4,20 @@ export const TILL_IDLE_MS = 5 * 60 * 1000;
 export const TILL_ROLES = ["admin", "owner", "manager", "assistant"];
 export const canUseTill = (roles: string[], active: boolean) =>
   active && roles.some((r) => TILL_ROLES.includes(r));
-export type TillCurrency = "LKR" | "USD" | "EUR";
+export const tillCurrencySchema = z.enum(["LKR", "USD", "EUR"]);
+export type TillCurrency = z.infer<typeof tillCurrencySchema>;
+export const discountSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("percent"),
+    value: z.number().finite().min(0).max(100),
+  }),
+  z.object({
+    type: z.literal("amount"),
+    value: z.number().finite().positive().max(1e9),
+    currency: tillCurrencySchema,
+  }),
+]);
+export type TillDiscount = z.infer<typeof discountSchema>;
 export type PriceRules = {
   lkr: number | null;
   eur: number | null;
@@ -54,14 +67,14 @@ export type TillItem = {
   shop: number;
   studio: number;
 };
-export type BasketLine = { variantId: string; quantity: number };
+export const basketLineSchema = z.object({
+  variantId: z.string().uuid(),
+  quantity: z.number().finite().positive().max(100000),
+  discount: discountSchema.nullable().optional(),
+});
+export type BasketLine = z.infer<typeof basketLineSchema>;
 export const basketSchema = z
-  .array(
-    z.object({
-      variantId: z.string().uuid(),
-      quantity: z.number().finite().positive().max(100000),
-    }),
-  )
+  .array(basketLineSchema)
   .min(1)
   .max(200)
   .refine(

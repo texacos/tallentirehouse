@@ -18,3 +18,4 @@
 - [x] Make variant stock editable directly in the product Inventory tab and verify saving
 - [x] Filter the till catalogue by available Shop stock before pagination and counting
 - [x] Allow checkout for scheduled products whose go-live time has passed
+- [x] Till item and whole-bill quick/custom discounts, with receipt and VAT integration

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { basketSchema, tokenSchema, canUseTill } from "./till.types";
+import { basketSchema, discountSchema, tokenSchema, canUseTill } from "./till.types";
 import { saleInput } from "./till-sale";
 const tokenInput = z.object({ token: tokenSchema });
 export const tillBootstrap = createServerFn({ method: "POST" })
@@ -157,7 +157,7 @@ export const heldTillBaskets = createServerFn({ method: "POST" })
     const t = await s.requireTill(context.userId, context.supabase, data.token);
     const { data: rows, error } = await t.db
       .from("till_held_baskets")
-      .select("id,name,created_at,lines")
+      .select("id,name,created_at,lines,bill_discount")
       .eq("register_id", t.register.id)
       .order("created_at", { ascending: false })
       .limit(100);
@@ -167,7 +167,13 @@ export const heldTillBaskets = createServerFn({ method: "POST" })
 export const holdTillBasket = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    tokenInput.extend({ name: z.string().trim().min(1).max(80), lines: basketSchema }).parse(d),
+    tokenInput
+      .extend({
+        name: z.string().trim().min(1).max(80),
+        lines: basketSchema,
+        billDiscount: discountSchema.nullable().default(null),
+      })
+      .parse(d),
   )
   .handler(async ({ context, data }) => {
     const s = await import("./till.server");
@@ -180,6 +186,7 @@ export const holdTillBasket = createServerFn({ method: "POST" })
         staff_user_id: t.session.staff_user_id,
         name: data.name,
         lines: data.lines,
+        bill_discount: data.billDiscount,
       });
     if (error) throw new Error("Could not hold this basket.");
     return { ok: true };

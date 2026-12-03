@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { basketSchema, tokenSchema } from "./till.types";
+import { basketSchema, discountSchema, tillCurrencySchema, tokenSchema, type TillDiscount } from "./till.types";
 export const VAT_RATE = 0.18;
 export const CARD_FEE_RATE = 0.0325;
 export type PaymentMethod = "cash" | "card" | "bank_transfer";
@@ -17,8 +17,9 @@ export const saleInput = z
     token: tokenSchema,
     saleId: z.string().uuid(),
     lines: basketSchema,
-    currency: z.enum(["LKR", "USD", "EUR"]),
+    currency: tillCurrencySchema,
     method: z.enum(["cash", "card", "bank_transfer"]),
+    billDiscount: discountSchema.nullable().default(null),
     cashVat: z.boolean().default(false),
     tendered: z.number().finite().nonnegative().max(1e9).nullable().default(null),
     reference: z.string().trim().max(80).default(""),
@@ -33,7 +34,23 @@ export type SaleReceipt = {
   staffName: string;
   method: PaymentMethod;
   currency: string;
-  lines: { name: string; detail: string; sku: string; quantity: number; unit: string; lineTotal: number }[];
+  lines: {
+    name: string;
+    detail: string;
+    sku: string;
+    quantity: number;
+    unit: string;
+    grossTotal: number;
+    discountTotal: number;
+    lineTotal: number;
+    discount: TillDiscount | null;
+  }[];
+  grossTotal: number;
+  subtotal: number;
+  itemDiscountTotal: number;
+  discountTotal: number;
+  basketDiscountTotal: number;
+  billDiscount: TillDiscount | null;
   total: number;
   cardFee: number;
   vatApplied: boolean;

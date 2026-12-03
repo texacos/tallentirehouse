@@ -14,4 +14,12 @@ describe("till sale VAT", () => {
     expect(saleVat(11800, "cash").vatAmount).toBe(0);
     expect(saleVat(11800, "cash", true).vatAmount).toBe(1800);
   });
+  it("calculates VAT on the discounted amount actually paid", () => {
+    expect(saleVat(8100, "bank_transfer")).toEqual({
+      cardFee: 0,
+      vatApplied: true,
+      vatBase: 8100,
+      vatAmount: 1235.59,
+    });
+  });
 });

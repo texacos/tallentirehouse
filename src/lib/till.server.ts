@@ -9,6 +9,7 @@ import {
   tillAvailable,
 } from "./till.types";
 import { digestToken } from "./till-pin.server";
+import { calculateTillBasket } from "./till-discount";
 
 export async function tillDb(userId: string, client: SupabaseClient<Database>) {
   const [{ data: roles, error }, { data: profile, error: pe }] = await Promise.all([
@@ -240,13 +241,19 @@ export async function postSale(
   data: import("zod").infer<typeof import("./till-sale").saleInput>,
 ): Promise<import("./till-sale").SaleReceipt> {
   const { saleVat } = await import("./till-sale");
-  const { tillPrice } = await import("./till.types");
   const items = await validateBasket(t.db, t.register.location_id, data.lines);
   const rules = await priceRules(t.db);
+  const summary = calculateTillBasket(
+    data.lines,
+    items,
+    data.currency,
+    rules,
+    data.billDiscount,
+  );
+  if (!summary) throw new Error(`No ${data.currency} exchange rate saved or basket item unavailable.`);
   const lines = data.lines.map((l) => {
     const item = items.find((i) => i.id === l.variantId)!;
-    const lineTotal = tillPrice(item.usd * l.quantity, data.currency, rules);
-    if (lineTotal === null) throw new Error(`No ${data.currency} exchange rate saved.`);
+    const priced = summary.lines.find((pricedLine) => pricedLine.variantId === item.id)!;
     return {
       variantId: item.id,
       name: item.name,
@@ -255,10 +262,13 @@ export async function postSale(
       unit: item.unit,
       quantity: l.quantity,
       usd: item.usd,
-      lineTotal,
+      grossTotal: priced.grossTotal,
+      discountTotal: priced.discountTotal,
+      lineTotal: priced.lineTotal,
+      discount: l.discount ?? null,
     };
   });
-  const total = Math.round(lines.reduce((s, l) => s + l.lineTotal, 0) * 100) / 100;
+  const { total } = summary;
   const vat = saleVat(total, data.method, data.cashVat);
   let change: number | null = null;
   if (data.method === "cash") {
@@ -275,6 +285,8 @@ export async function postSale(
       payment_method: data.method,
       currency: data.currency,
       total,
+      discount_total: summary.discountTotal,
+      bill_discount: data.billDiscount,
       card_fee: vat.cardFee,
       vat_applied: vat.vatApplied,
       vat_rate: 0.18,
@@ -298,7 +310,23 @@ export async function postSale(
     staffName: t.staffName,
     method: data.method,
     currency: data.currency,
-    lines: lines.map(({ name, detail, sku, quantity, unit, lineTotal }) => ({ name, detail, sku, quantity, unit, lineTotal })),
+    lines: lines.map(({ name, detail, sku, quantity, unit, grossTotal, discountTotal, lineTotal, discount }) => ({
+      name,
+      detail,
+      sku,
+      quantity,
+      unit,
+      grossTotal,
+      discountTotal,
+      lineTotal,
+      discount,
+    })),
+    grossTotal: summary.grossTotal,
+    subtotal: summary.subtotal,
+    itemDiscountTotal: summary.itemDiscountTotal,
+    discountTotal: summary.discountTotal,
+    basketDiscountTotal: summary.basketDiscountTotal,
+    billDiscount: data.billDiscount,
     total,
     ...vat,
     tendered: data.method === "cash" ? data.tendered : null,

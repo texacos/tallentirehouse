@@ -1558,6 +1558,7 @@ export type Database = {
       }
       till_held_baskets: {
         Row: {
+          bill_discount: Json | null
           created_at: string
           id: string
           lines: NonNullable<Json>
@@ -1567,6 +1568,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          bill_discount?: Json | null
           created_at?: string
           id?: string
           lines: NonNullable<Json>
@@ -1575,6 +1577,7 @@ export type Database = {
           staff_user_id: string
         }
         Update: {
+          bill_discount?: Json | null
           created_at?: string
           id?: string
           lines?: NonNullable<Json>
@@ -1601,11 +1604,13 @@ export type Database = {
       }
       till_sales: {
         Row: {
+          bill_discount: Json | null
           card_fee: number
           change_due: number | null
           created_at: string
           currency: string
           customer_name: string
+          discount_total: number
           id: string
           lines: NonNullable<Json>
           location_id: string
@@ -1624,11 +1629,13 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          bill_discount?: Json | null
           card_fee?: number
           change_due?: number | null
           created_at?: string
           currency: string
           customer_name?: string
+          discount_total?: number
           id: string
           lines: NonNullable<Json>
           location_id: string
@@ -1646,11 +1653,13 @@ export type Database = {
           vat_rate?: number
         }
         Update: {
+          bill_discount?: Json | null
           card_fee?: number
           change_due?: number | null
           created_at?: string
           currency?: string
           customer_name?: string
+          discount_total?: number
           id?: string
           lines?: NonNullable<Json>
           location_id?: string

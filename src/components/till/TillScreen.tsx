@@ -35,6 +35,7 @@ import {
 } from "@/lib/till.functions";
 import {
   basketSchema,
+  discountSchema,
   TILL_IDLE_MS,
   tillPrice,
   tillAvailable,
@@ -43,7 +44,9 @@ import {
   type TillCurrency,
   type TillItem,
   type PriceRules,
+  type TillDiscount,
 } from "@/lib/till.types";
+import { calculateTillBasket, priceTillLine } from "@/lib/till-discount";
 import { TillPayment, TillReceipt } from "./TillPayment";
 import type { SaleReceipt } from "@/lib/till-sale";
 const money = (n: number | null, currency: TillCurrency) =>
@@ -76,7 +79,8 @@ export function TillScreen() {
     [currency, setCurrency] = useState<TillCurrency>("LKR");
   const [lines, setLines] = useState<BasketLine[]>([]),
     [basketItems, setBasketItems] = useState<TillItem[]>([]),
-    [basketRules, setBasketRules] = useState<PriceRules | null>(null);
+    [basketRules, setBasketRules] = useState<PriceRules | null>(null),
+    [billDiscount, setBillDiscount] = useState<TillDiscount | null>(null);
   const [holdOpen, setHoldOpen] = useState(false),
     [heldOpen, setHeldOpen] = useState(false),
     [clearOpen, setClearOpen] = useState(false),
@@ -135,6 +139,7 @@ export function TillScreen() {
       setToken(null);
       setLines([]);
       setBasketItems([]);
+      setBillDiscount(null);
       restored.current = null;
       return;
     }
@@ -142,8 +147,17 @@ export function TillScreen() {
       try {
         const stored = localStorage.getItem(`till-basket:${user.id}`);
         if (stored) {
-          const parsed = basketSchema.safeParse(JSON.parse(stored));
-          if (parsed.success) setLines(parsed.data);
+          const raw: unknown = JSON.parse(stored);
+          const legacy = basketSchema.safeParse(raw);
+          if (legacy.success) {
+            setLines(legacy.data);
+          } else if (raw && typeof raw === "object") {
+            const state = raw as { lines?: unknown; billDiscount?: unknown };
+            const parsed = basketSchema.safeParse(state.lines);
+            const discount = discountSchema.nullable().safeParse(state.billDiscount ?? null);
+            if (parsed.success) setLines(parsed.data);
+            if (discount.success) setBillDiscount(discount.data);
+          }
         }
       } catch {}
       restored.current = user.id;
@@ -152,10 +166,17 @@ export function TillScreen() {
   useEffect(() => {
     if (user && restored.current === user.id) {
       try {
-        localStorage.setItem(`till-basket:${user.id}`, JSON.stringify(lines));
+        if (lines.length) {
+          localStorage.setItem(
+            `till-basket:${user.id}`,
+            JSON.stringify({ lines, billDiscount }),
+          );
+        } else {
+          localStorage.removeItem(`till-basket:${user.id}`);
+        }
       } catch {}
     }
-  }, [lines, user]);
+  }, [lines, billDiscount, user]);
   useEffect(() => {
     if (!token) return;
     activity.current = Date.now();
@@ -217,6 +238,7 @@ export function TillScreen() {
         } catch (e) {
           setLines([]);
           setBasketItems([]);
+          setBillDiscount(null);
           report(e);
         }
       }
@@ -229,7 +251,9 @@ export function TillScreen() {
   async function changeQuantity(item: TillItem, quantity: number) {
     if (!token || actionBusy.current) return;
     if (quantity <= 0) {
-      setLines((prev) => prev.filter((l) => l.variantId !== item.id));
+      const next = lines.filter((l) => l.variantId !== item.id);
+      setLines(next);
+      if (!next.length) setBillDiscount(null);
       return;
     }
     const next = lines.some((l) => l.variantId === item.id)
@@ -250,16 +274,23 @@ export function TillScreen() {
       setBusy(false);
     }
   }
+  function changeLineDiscount(variantId: string, discount: TillDiscount | null) {
+    setLines((prev) =>
+      prev.map((line) => (line.variantId === variantId ? { ...line, discount } : line)),
+    );
+    activity.current = Date.now();
+  }
   const clear = () => {
     setLines([]);
     setBasketItems([]);
+    setBillDiscount(null);
     setClearOpen(false);
   };
   async function hold() {
     if (!token) return;
     setBusy(true);
     try {
-      await holdFn({ data: { token, lines, name: holdName } });
+      await holdFn({ data: { token, lines, name: holdName, billDiscount } });
       clear();
       setHoldOpen(false);
       setHoldName("");
@@ -271,7 +302,7 @@ export function TillScreen() {
       setBusy(false);
     }
   }
-  async function resume(id: string, raw: unknown) {
+  async function resume(id: string, raw: unknown, rawBillDiscount: unknown) {
     if (!token) return;
     if (lines.length) {
       toast.error("Hold or clear the current basket first.");
@@ -282,9 +313,11 @@ export function TillScreen() {
       const saved = basketSchema.parse(raw);
       const result = await checkFn({ data: { token, lines: saved } });
       await removeFn({ data: { token, id } });
+      const discount = discountSchema.nullable().safeParse(rawBillDiscount ?? null);
       setLines(saved);
       setBasketItems(result.items);
       setBasketRules(result.rules);
+      setBillDiscount(discount.success ? discount.data : null);
       setHeldOpen(false);
       void qc.invalidateQueries({ queryKey: ["till-held"] });
     } catch (e) {
@@ -479,14 +512,13 @@ export function TillScreen() {
         </div>
       </div>
     );
-  const total = (c: TillCurrency) =>
-    !rules || lines.some((l) => !basketItems.find((i) => i.id === l.variantId))
-      ? null
-      : lines.reduce<number | null>((sum, l) => {
-          const item = basketItems.find((i) => i.id === l.variantId);
-          const price = item ? tillPrice(item.usd * l.quantity, c, rules) : null;
-          return sum === null || price === null ? null : sum + price;
-        }, 0);
+  const summary = (c: TillCurrency) =>
+    rules ? calculateTillBasket(lines, basketItems, c, rules, billDiscount) : null;
+  const total = (c: TillCurrency) => summary(c)?.total ?? null;
+  const billAmountCurrency = billDiscount?.type === "amount" ? billDiscount.currency : currency;
+  const billAmountMax = summary(billAmountCurrency)?.subtotal ?? null;
+  const visibleSummary = summary(currency);
+  const lkrSummary = summary("LKR");
   const selected = tree.getGroup(category);
   const visibleItems = stockedTillItems(catalog.data?.items ?? []);
   const children = selected
@@ -764,6 +796,12 @@ export function TillScreen() {
               lines.map((line) => {
                 const item = basketItems.find((i) => i.id === line.variantId);
                 if (!item) return null;
+                const linePrice = rules ? priceTillLine(item, line, currency, rules) : null;
+                const amountCurrency =
+                  line.discount?.type === "amount" ? line.discount.currency : currency;
+                const amountMax = rules
+                  ? tillPrice(item.usd * line.quantity, amountCurrency, rules)
+                  : null;
                 return (
                   <div key={line.variantId} className="border-b border-border pb-4">
                     <div className="flex justify-between gap-3">
@@ -837,12 +875,92 @@ export function TillScreen() {
                           <Plus />
                         </Button>
                       </div>
-                      <span className="text-sm font-medium tabular-nums">
-                        {money(
-                          rules ? tillPrice(item.usd * line.quantity, "LKR", rules) : null,
-                          "LKR",
+                      <div className="text-right">
+                        {linePrice && linePrice.discountTotal > 0 && (
+                          <p className="text-xs text-muted-foreground line-through tabular-nums">
+                            {money(linePrice.grossTotal, currency)}
+                          </p>
                         )}
-                      </span>
+                        <span className="text-sm font-medium tabular-nums">
+                          {money(linePrice?.lineTotal ?? null, currency)}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="mt-3 rounded-md bg-muted/50 p-2">
+                      <div className="flex items-center gap-1">
+                        <span className="mr-auto text-xs text-muted-foreground">Item discount</span>
+                        {[5, 10, 20].map((percent) => (
+                          <Button
+                            key={percent}
+                            type="button"
+                            size="sm"
+                            variant={
+                              line.discount?.type === "percent" && line.discount.value === percent
+                                ? "secondary"
+                                : "outline"
+                            }
+                            className="h-7 px-2 text-xs"
+                            aria-label={`${percent}% discount ${item.name}`}
+                            aria-pressed={
+                              line.discount?.type === "percent" && line.discount.value === percent
+                            }
+                            onClick={() =>
+                              changeLineDiscount(line.variantId, { type: "percent", value: percent })
+                            }
+                          >
+                            {percent}%
+                          </Button>
+                        ))}
+                        {line.discount && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-7"
+                            aria-label={`Clear discount ${item.name}`}
+                            onClick={() => changeLineDiscount(line.variantId, null)}
+                          >
+                            <X className="size-3.5" />
+                          </Button>
+                        )}
+                      </div>
+                      <div className="mt-2 flex items-center gap-2">
+                        <Input
+                          aria-label={`Discount amount ${item.name}`}
+                          type="number"
+                          inputMode="decimal"
+                          min="0"
+                          max={amountMax ?? undefined}
+                          step="0.01"
+                          placeholder="Amount"
+                          className="h-8 w-28 text-xs"
+                          value={line.discount?.type === "amount" ? line.discount.value : ""}
+                          onChange={(e) => {
+                            if (e.target.value === "") {
+                              changeLineDiscount(line.variantId, null);
+                              return;
+                            }
+                            const value = Number(e.target.value);
+                            if (!Number.isFinite(value) || value < 0) return;
+                            changeLineDiscount(
+                              line.variantId,
+                              value === 0
+                                ? null
+                                : {
+                                    type: "amount",
+                                    value: Math.min(value, amountMax ?? value),
+                                    currency: amountCurrency,
+                                  },
+                            );
+                          }}
+                        />
+                        <span className="text-xs text-muted-foreground">{amountCurrency}</span>
+                        {linePrice && linePrice.discountTotal > 0 && (
+                          <span className="ml-auto text-xs font-medium text-accent tabular-nums">
+                            −{money(linePrice.discountTotal, currency)}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
@@ -850,6 +968,93 @@ export function TillScreen() {
             )}
           </div>
           <div className="space-y-4 border-t border-border p-5">
+            {lines.length > 0 && (
+              <div className="rounded-md bg-muted/50 p-2">
+                <div className="flex items-center gap-1">
+                  <span className="mr-auto text-xs text-muted-foreground">Bill discount</span>
+                  {[5, 10, 20].map((percent) => (
+                    <Button
+                      key={percent}
+                      type="button"
+                      size="sm"
+                      variant={
+                        billDiscount?.type === "percent" && billDiscount.value === percent
+                          ? "secondary"
+                          : "outline"
+                      }
+                      className="h-7 px-2 text-xs"
+                      aria-label={`${percent}% discount on bill`}
+                      aria-pressed={
+                        billDiscount?.type === "percent" && billDiscount.value === percent
+                      }
+                      onClick={() => setBillDiscount({ type: "percent", value: percent })}
+                    >
+                      {percent}%
+                    </Button>
+                  ))}
+                  {billDiscount && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-7"
+                      aria-label="Clear bill discount"
+                      onClick={() => setBillDiscount(null)}
+                    >
+                      <X className="size-3.5" />
+                    </Button>
+                  )}
+                </div>
+                <div className="mt-2 flex items-center gap-2">
+                  <Input
+                    aria-label="Discount amount on bill"
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    max={billAmountMax ?? undefined}
+                    step="0.01"
+                    placeholder="Amount"
+                    className="h-8 w-28 text-xs"
+                    value={billDiscount?.type === "amount" ? billDiscount.value : ""}
+                    onChange={(e) => {
+                      if (e.target.value === "") {
+                        setBillDiscount(null);
+                        return;
+                      }
+                      const value = Number(e.target.value);
+                      if (!Number.isFinite(value) || value < 0) return;
+                      setBillDiscount(
+                        value === 0
+                          ? null
+                          : {
+                              type: "amount",
+                              value: Math.min(value, billAmountMax ?? value),
+                              currency: billAmountCurrency,
+                            },
+                      );
+                    }}
+                  />
+                  <span className="text-xs text-muted-foreground">{billAmountCurrency}</span>
+                  {visibleSummary && visibleSummary.basketDiscountTotal > 0 && (
+                    <span className="ml-auto text-xs font-medium text-accent tabular-nums">
+                      −{money(visibleSummary.basketDiscountTotal, currency)}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+            {lkrSummary && lkrSummary.discountTotal > 0 && (
+              <div className="space-y-1 text-xs text-muted-foreground">
+                <div className="flex justify-between gap-2">
+                  <span>Before discounts</span>
+                  <span className="tabular-nums">{money(lkrSummary.grossTotal, "LKR")}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span>Total discounts</span>
+                  <span className="tabular-nums">−{money(lkrSummary.discountTotal, "LKR")}</span>
+                </div>
+              </div>
+            )}
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-sm">Basket total</span>
               <span className="text-2xl font-medium tabular-nums">
@@ -888,12 +1093,14 @@ export function TillScreen() {
         onOpenChange={setPayOpen}
         token={token}
         lines={lines}
-        total={total}
+        summary={summary}
+        billDiscount={billDiscount}
         onPaid={(r) => {
           setPayOpen(false);
           setReceipt(r);
           setLines([]);
           setBasketItems([]);
+          setBillDiscount(null);
           void qc.invalidateQueries({ queryKey: ["till-catalog"] });
         }}
       />
@@ -954,7 +1161,7 @@ export function TillScreen() {
                   <Button
                     variant="outline"
                     disabled={busy}
-                    onClick={() => void resume(b.id, b.lines)}
+                    onClick={() => void resume(b.id, b.lines, b.bill_discount)}
                   >
                     Resume
                   </Button>

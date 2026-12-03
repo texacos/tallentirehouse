@@ -7,6 +7,9 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { completeTillSale } from "@/lib/till.functions";
 import { saleVat, type PaymentMethod, type SaleReceipt } from "@/lib/till-sale";
 import type { BasketLine, TillCurrency } from "@/lib/till.types";
+import type { calculateTillBasket } from "@/lib/till-discount";
+
+type BasketSummary = ReturnType<typeof calculateTillBasket>;
 
 const fmt = (n: number, c: string) =>
   `${c} ${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -21,7 +24,8 @@ export function TillPayment(props: {
   onOpenChange: (o: boolean) => void;
   token: string | null;
   lines: BasketLine[];
-  total: (c: TillCurrency) => number | null;
+  summary: (c: TillCurrency) => BasketSummary;
+  billDiscount: import("@/lib/till.types").TillDiscount | null;
   onPaid: (r: SaleReceipt) => void;
 }) {
   const completeFn = useServerFn(completeTillSale);
@@ -36,7 +40,8 @@ export function TillPayment(props: {
   const [error, setError] = useState("");
   const [saleId, setSaleId] = useState(() => crypto.randomUUID());
   const cur = method === "cash" ? currency : "LKR";
-  const total = props.total(cur);
+  const summary = props.summary(cur);
+  const total = summary?.total ?? null;
   const vat = total === null ? null : saleVat(total, method, cashVat);
   const cash = Number(tendered);
   const change = total !== null && tendered !== "" && cash >= total ? cash - total : null;
@@ -55,6 +60,7 @@ export function TillPayment(props: {
           lines: props.lines,
           currency: cur,
           method,
+          billDiscount: props.billDiscount,
           cashVat,
           tendered: method === "cash" ? cash : null,
           reference,
@@ -114,6 +120,18 @@ export function TillPayment(props: {
           </div>
         )}
         <div className="space-y-1 rounded-md border border-border p-3 text-sm">
+          {summary && summary.discountTotal > 0 && (
+            <>
+              <div className="flex justify-between text-muted-foreground">
+                <span>Before discounts</span>
+                <span className="tabular-nums">{fmt(summary.grossTotal, cur)}</span>
+              </div>
+              <div className="flex justify-between text-muted-foreground">
+                <span>Discounts</span>
+                <span className="tabular-nums">−{fmt(summary.discountTotal, cur)}</span>
+              </div>
+            </>
+          )}
           <div className="flex justify-between text-lg font-medium">
             <span>Total to pay</span>
             <span className="tabular-nums">{total === null ? "—" : fmt(total, cur)}</span>
@@ -236,11 +254,45 @@ export function TillReceipt({ receipt, onClose }: { receipt: SaleReceipt | null;
                   {l.detail && ` (${l.detail})`}
                   <br />
                   {l.quantity} {l.unit === "metre" ? "m" : "×"} · {l.sku}
+                  {l.discountTotal > 0 && (
+                    <>
+                      <br />
+                      {l.discount?.type === "percent"
+                        ? `Discount ${l.discount.value}%`
+                        : "Item discount"}{" "}
+                      −{fmt(l.discountTotal, c)}
+                    </>
+                  )}
                 </span>
                 <span className="shrink-0">{fmt(l.lineTotal, c)}</span>
               </div>
             ))}
           </div>
+          {receipt.discountTotal > 0 && (
+            <>
+              <div className="flex justify-between">
+                <span>Subtotal before discounts</span>
+                <span>{fmt(receipt.grossTotal, c)}</span>
+              </div>
+              {receipt.itemDiscountTotal > 0 && (
+                <div className="flex justify-between">
+                  <span>Item discounts</span>
+                  <span>−{fmt(receipt.itemDiscountTotal, c)}</span>
+                </div>
+              )}
+              {receipt.basketDiscountTotal > 0 && (
+                <div className="flex justify-between">
+                  <span>
+                    Bill discount
+                    {receipt.billDiscount?.type === "percent"
+                      ? ` ${receipt.billDiscount.value}%`
+                      : ""}
+                  </span>
+                  <span>−{fmt(receipt.basketDiscountTotal, c)}</span>
+                </div>
+              )}
+            </>
+          )}
           <div className="flex justify-between text-sm font-semibold">
             <span>TOTAL</span>
             <span>{fmt(receipt.total, c)}</span>
