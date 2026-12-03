@@ -786,7 +786,7 @@ export function TillScreen() {
               <Trash2 />
             </Button>
           </div>
-          <div className="flex-1 space-y-4 p-5 lg:min-h-0 lg:overflow-y-auto">
+          <div className="flex-1 space-y-3 p-5 lg:min-h-0 lg:overflow-y-auto">
             {!lines.length ? (
               <div className="py-20 text-center text-muted-foreground">
                 <ShoppingBag className="mx-auto mb-3 size-8" />
@@ -803,11 +803,11 @@ export function TillScreen() {
                   ? tillPrice(item.usd * line.quantity, amountCurrency, rules)
                   : null;
                 return (
-                  <div key={line.variantId} className="border-b border-border pb-4">
-                    <div className="flex justify-between gap-3">
+                  <div key={line.variantId} className="border-b border-border pb-2.5">
+                    <div className="flex justify-between gap-2">
                       <div className="min-w-0">
                         <p className="text-sm font-medium break-words">{item.name}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">
+                        <p className="mt-0.5 text-xs text-muted-foreground">
                           {description(item)} · {item.sku}
                         </p>
                       </div>
@@ -821,7 +821,7 @@ export function TillScreen() {
                         <Trash2 />
                       </Button>
                     </div>
-                    <div className="mt-3 flex items-center justify-between gap-2">
+                    <div className="mt-1.5 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1">
                         <Button
                           variant="outline"
@@ -849,7 +849,7 @@ export function TillScreen() {
                           min={item.unit === "metre" ? "0.01" : "1"}
                           step={item.unit === "metre" ? "0.01" : "1"}
                           defaultValue={line.quantity}
-                          className="w-20 text-center"
+                          className="w-16 text-center"
                           disabled={busy}
                           onBlur={(e) => {
                             const quantity = Number(e.target.value);
@@ -884,83 +884,81 @@ export function TillScreen() {
                         <span className="text-sm font-medium tabular-nums">
                           {money(linePrice?.lineTotal ?? null, currency)}
                         </span>
+                        {linePrice && linePrice.discountTotal > 0 && (
+                          <p className="text-[11px] font-medium text-accent tabular-nums">
+                            −{money(linePrice.discountTotal, currency)}
+                          </p>
+                        )}
                       </div>
                     </div>
-                    <div className="mt-3 rounded-md bg-muted/50 p-2">
-                      <div className="flex items-center gap-1">
-                        <span className="mr-auto text-xs text-muted-foreground">Item discount</span>
-                        {[5, 10, 20].map((percent) => (
-                          <Button
-                            key={percent}
-                            type="button"
-                            size="sm"
-                            variant={
-                              line.discount?.type === "percent" && line.discount.value === percent
-                                ? "secondary"
-                                : "outline"
-                            }
-                            className="h-7 px-2 text-xs"
-                            aria-label={`${percent}% discount ${item.name}`}
-                            aria-pressed={
-                              line.discount?.type === "percent" && line.discount.value === percent
-                            }
-                            onClick={() =>
-                              changeLineDiscount(line.variantId, { type: "percent", value: percent })
-                            }
-                          >
-                            {percent}%
-                          </Button>
-                        ))}
-                        {line.discount && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="size-7"
-                            aria-label={`Clear discount ${item.name}`}
-                            onClick={() => changeLineDiscount(line.variantId, null)}
-                          >
-                            <X className="size-3.5" />
-                          </Button>
-                        )}
-                      </div>
-                      <div className="mt-2 flex items-center gap-2">
-                        <Input
-                          aria-label={`Discount amount ${item.name}`}
-                          type="number"
-                          inputMode="decimal"
-                          min="0"
-                          max={amountMax ?? undefined}
-                          step="0.01"
-                          placeholder="Amount"
-                          className="h-8 w-28 text-xs"
-                          value={line.discount?.type === "amount" ? line.discount.value : ""}
-                          onChange={(e) => {
-                            if (e.target.value === "") {
-                              changeLineDiscount(line.variantId, null);
-                              return;
-                            }
-                            const value = Number(e.target.value);
-                            if (!Number.isFinite(value) || value < 0) return;
-                            changeLineDiscount(
-                              line.variantId,
-                              value === 0
-                                ? null
-                                : {
-                                    type: "amount",
-                                    value: Math.min(value, amountMax ?? value),
-                                    currency: amountCurrency,
-                                  },
-                            );
-                          }}
-                        />
-                        <span className="text-xs text-muted-foreground">{amountCurrency}</span>
-                        {linePrice && linePrice.discountTotal > 0 && (
-                          <span className="ml-auto text-xs font-medium text-accent tabular-nums">
-                            −{money(linePrice.discountTotal, currency)}
-                          </span>
-                        )}
-                      </div>
+                    <div className="mt-1.5 flex items-center gap-1 rounded-md bg-muted/50 px-1.5 py-1">
+                      <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                        Disc
+                      </span>
+                      {[5, 10, 20].map((percent) => (
+                        <Button
+                          key={percent}
+                          type="button"
+                          size="sm"
+                          variant={
+                            line.discount?.type === "percent" && line.discount.value === percent
+                              ? "secondary"
+                              : "outline"
+                          }
+                          className="h-6 min-w-9 px-1 text-[11px]"
+                          aria-label={`${percent}% discount ${item.name}`}
+                          aria-pressed={
+                            line.discount?.type === "percent" && line.discount.value === percent
+                          }
+                          onClick={() =>
+                            changeLineDiscount(line.variantId, { type: "percent", value: percent })
+                          }
+                        >
+                          {percent}%
+                        </Button>
+                      ))}
+                      <Input
+                        aria-label={`Discount amount ${item.name}`}
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        max={amountMax ?? undefined}
+                        step="0.01"
+                        placeholder="Amt"
+                        className="h-6 w-16 px-1.5 text-[11px]"
+                        value={line.discount?.type === "amount" ? line.discount.value : ""}
+                        onChange={(e) => {
+                          if (e.target.value === "") {
+                            changeLineDiscount(line.variantId, null);
+                            return;
+                          }
+                          const value = Number(e.target.value);
+                          if (!Number.isFinite(value) || value < 0) return;
+                          changeLineDiscount(
+                            line.variantId,
+                            value === 0
+                              ? null
+                              : {
+                                  type: "amount",
+                                  value: Math.min(value, amountMax ?? value),
+                                  currency: amountCurrency,
+                                },
+                          );
+                        }}
+                      />
+                      <span className="text-[10px] text-muted-foreground">{amountCurrency}</span>
+                      {line.discount && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="ml-auto size-6"
+                          aria-label={`Clear discount ${item.name}`}
+                          onClick={() => changeLineDiscount(line.variantId, null)}
+                        >
+                          <X className="size-3" />
+                        </Button>
+                      )}
                     </div>
                   </div>
                 );
@@ -969,78 +967,76 @@ export function TillScreen() {
           </div>
           <div className="space-y-4 border-t border-border p-5">
             {lines.length > 0 && (
-              <div className="rounded-md bg-muted/50 p-2">
-                <div className="flex items-center gap-1">
-                  <span className="mr-auto text-xs text-muted-foreground">Bill discount</span>
-                  {[5, 10, 20].map((percent) => (
-                    <Button
-                      key={percent}
-                      type="button"
-                      size="sm"
-                      variant={
-                        billDiscount?.type === "percent" && billDiscount.value === percent
-                          ? "secondary"
-                          : "outline"
-                      }
-                      className="h-7 px-2 text-xs"
-                      aria-label={`${percent}% discount on bill`}
-                      aria-pressed={
-                        billDiscount?.type === "percent" && billDiscount.value === percent
-                      }
-                      onClick={() => setBillDiscount({ type: "percent", value: percent })}
-                    >
-                      {percent}%
-                    </Button>
-                  ))}
-                  {billDiscount && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="size-7"
-                      aria-label="Clear bill discount"
-                      onClick={() => setBillDiscount(null)}
-                    >
-                      <X className="size-3.5" />
-                    </Button>
-                  )}
-                </div>
-                <div className="mt-2 flex items-center gap-2">
-                  <Input
-                    aria-label="Discount amount on bill"
-                    type="number"
-                    inputMode="decimal"
-                    min="0"
-                    max={billAmountMax ?? undefined}
-                    step="0.01"
-                    placeholder="Amount"
-                    className="h-8 w-28 text-xs"
-                    value={billDiscount?.type === "amount" ? billDiscount.value : ""}
-                    onChange={(e) => {
-                      if (e.target.value === "") {
-                        setBillDiscount(null);
-                        return;
-                      }
-                      const value = Number(e.target.value);
-                      if (!Number.isFinite(value) || value < 0) return;
-                      setBillDiscount(
-                        value === 0
-                          ? null
-                          : {
-                              type: "amount",
-                              value: Math.min(value, billAmountMax ?? value),
-                              currency: billAmountCurrency,
-                            },
-                      );
-                    }}
-                  />
-                  <span className="text-xs text-muted-foreground">{billAmountCurrency}</span>
-                  {visibleSummary && visibleSummary.basketDiscountTotal > 0 && (
-                    <span className="ml-auto text-xs font-medium text-accent tabular-nums">
-                      −{money(visibleSummary.basketDiscountTotal, currency)}
-                    </span>
-                  )}
-                </div>
+              <div className="flex items-center gap-1 rounded-md bg-muted/50 px-1.5 py-1">
+                <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                  Bill
+                </span>
+                {[5, 10, 20].map((percent) => (
+                  <Button
+                    key={percent}
+                    type="button"
+                    size="sm"
+                    variant={
+                      billDiscount?.type === "percent" && billDiscount.value === percent
+                        ? "secondary"
+                        : "outline"
+                    }
+                    className="h-6 min-w-9 px-1 text-[11px]"
+                    aria-label={`${percent}% discount on bill`}
+                    aria-pressed={
+                      billDiscount?.type === "percent" && billDiscount.value === percent
+                    }
+                    onClick={() => setBillDiscount({ type: "percent", value: percent })}
+                  >
+                    {percent}%
+                  </Button>
+                ))}
+                <Input
+                  aria-label="Discount amount on bill"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  max={billAmountMax ?? undefined}
+                  step="0.01"
+                  placeholder="Amt"
+                  className="h-6 w-16 px-1.5 text-[11px]"
+                  value={billDiscount?.type === "amount" ? billDiscount.value : ""}
+                  onChange={(e) => {
+                    if (e.target.value === "") {
+                      setBillDiscount(null);
+                      return;
+                    }
+                    const value = Number(e.target.value);
+                    if (!Number.isFinite(value) || value < 0) return;
+                    setBillDiscount(
+                      value === 0
+                        ? null
+                        : {
+                            type: "amount",
+                            value: Math.min(value, billAmountMax ?? value),
+                            currency: billAmountCurrency,
+                          },
+                    );
+                  }}
+                />
+                <span className="text-[10px] text-muted-foreground">{billAmountCurrency}</span>
+                {visibleSummary && visibleSummary.basketDiscountTotal > 0 && (
+                  <span className="ml-auto text-[11px] font-medium text-accent tabular-nums">
+                    −{money(visibleSummary.basketDiscountTotal, currency)}
+                  </span>
+                )}
+                {billDiscount && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-6"
+                    aria-label="Clear bill discount"
+                    onClick={() => setBillDiscount(null)}
+                  >
+                    <X className="size-3" />
+                  </Button>
+                )}
               </div>
             )}
             {lkrSummary && lkrSummary.discountTotal > 0 && (
