@@ -131,33 +131,11 @@ export async function shippingQuote(
 }
 
 
-/** Applies stock once, when a payment is confirmed. */
+/** Applies stock once per order: Shop first, then Studio (post_online_order_stock). */
 export async function applyStock(db: Db, order: any): Promise<void> {
   if (order.stock_applied) return;
-  const lines = (Array.isArray(order.items) ? order.items : []) as CheckoutLine[];
-  for (const line of lines) {
-    const { data: p } = await db
-      .from("products")
-      .select("id,stock,variants")
-      .eq("slug", line.product_slug)
-      .maybeSingle();
-    if (!p) continue;
-    const variants = Array.isArray((p as any).variants) ? [...(p as any).variants] : [];
-    if (line.size && variants.length > 0) {
-      const idx = variants.findIndex((v: any) => v?.size === line.size);
-      if (idx >= 0) {
-        variants[idx] = {
-          ...variants[idx],
-          stock: Math.max(0, Number(variants[idx].stock ?? 0) - line.qty),
-        };
-        await db.from("products").update({ variants }).eq("id", (p as any).id);
-      }
-    } else {
-      const next = Math.max(0, Number((p as any).stock ?? 0) - line.qty);
-      await db.from("products").update({ stock: next }).eq("id", (p as any).id);
-    }
-  }
-  await db.from("orders").update({ stock_applied: true }).eq("id", order.id);
+  const { error } = await db.rpc("post_online_order_stock", { p_order: order.id });
+  if (error) console.error("post_online_order_stock", error);
 }
 
 function addressHtml(a: CheckoutAddress | Record<string, unknown>): string {

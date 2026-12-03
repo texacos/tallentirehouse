@@ -1725,6 +1725,7 @@ export type Database = {
         }
         Returns: string
       }
+      post_online_order_stock: { Args: { p_order: string }; Returns: undefined }
       post_till_sale: { Args: { p_sale: Json }; Returns: string }
       transfer_product_stock: {
         Args: { p_from: string; p_quantity: number; p_variant: string }

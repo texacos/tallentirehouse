@@ -113,6 +113,13 @@
       "when": 1796302491276,
       "tag": "0015_sync_tolerates_part_metres",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796303070617,
+      "tag": "0016_online_order_stock_shop_first",
+      "breakpoints": true
     }
   ]
 }
