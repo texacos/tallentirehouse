@@ -1052,8 +1052,8 @@ export function TillScreen() {
               </div>
             )}
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-sm">Basket total</span>
-              <span className="text-2xl font-medium tabular-nums">
+              <span className="text-2xl font-bold">Basket total</span>
+              <span className="text-2xl font-bold tabular-nums">
                 {money(total("LKR"), "LKR")}
               </span>
             </div>
