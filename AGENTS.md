@@ -1,4 +1,5 @@
 # Architecture rules
+- Staff test setup and cleanup must target the exact test-user UUID or a uniquely scoped staff card, assert its identity before changing it, and verify real staff remain active afterward. Why: broad ancestor/text selectors can accidentally deactivate a real staff member.
 - Send contact notifications through the managed email template helper imported inside the server handler; keep the recipient fixed and persist enquiries before attempting delivery so failures do not lose messages.
 - Keep `/lovable/` service routes outside application redirects and guards because they authenticate their own callers.
 - POS/inventory: `product_variants` + per-location `inventory_levels` are stock truth; `products.location` is the default receiving location only and never relocates existing balances. Admin quantity transfers use authenticated `transfer_product_stock`, locking the product, variant and location balances and recording paired ledger entries. Why: split stock must persist and transfers must preserve totals without moving reserved or damaged quantities.
