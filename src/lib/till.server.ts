@@ -135,7 +135,7 @@ async function shopStockedVariantIds(db: SupabaseClient<Database>, shopId: strin
 export async function loadTillItems(
   db: SupabaseClient<Database>,
   shopId: string,
-  options: { search?: string; categories?: string[]; page?: number; ids?: string[] },
+  options: { search?: string; categories?: string[]; page?: number; ids?: string[]; includeUnstocked?: boolean },
 ) {
   let q = db
     .from("product_variants")
@@ -163,7 +163,7 @@ export async function loadTillItems(
     if (names?.length) clauses.push(`product_id.in.(${names.map((p) => p.id).join(",")})`);
     q = q.or(clauses.join(","));
   }
-  if (!options.ids) {
+  if (!options.ids && !options.includeUnstocked) {
     const stockedIds = await shopStockedVariantIds(db, shopId);
     if (stockedIds.length === 0) return { items: [], total: 0 };
     q = q.in("id", stockedIds);
@@ -364,6 +364,7 @@ export async function findTillItemByCode(
   db: SupabaseClient<Database>,
   shopId: string,
   raw: string,
+  forReturn = false,
 ): Promise<{ item: TillItem } | { error: string }> {
   const code = normalizeScannedCode(raw);
   if (!code) return { error: "No code was scanned." };
@@ -388,7 +389,7 @@ export async function findTillItemByCode(
   const { items } = await loadTillItems(db, shopId, { ids: [variantId] });
   const item = items[0];
   if (!item) return { error: `Code ${code} belongs to a product that is not on sale.` };
-  if (tillAvailable(item) <= 0) return { error: `${item.name} is out of stock at the Shop.` };
+  if (!forReturn && tillAvailable(item) <= 0) return { error: `${item.name} is out of stock at the Shop.` };
   return { item };
 }
 

@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import {
   approveTillRefund,
   completeTillRefund,
+  scanTillCode,
   tillCatalog,
   tillCustomers,
   tillRefundLookup,
@@ -37,7 +38,8 @@ export function TillRefund(props: {
     refundFn = useServerFn(completeTillRefund),
     approveFn = useServerFn(approveTillRefund),
     customersFn = useServerFn(tillCustomers),
-    catalogFn = useServerFn(tillCatalog);
+    catalogFn = useServerFn(tillCatalog),
+    scanFn = useServerFn(scanTillCode);
 
   const [mode, setMode] = useState<Mode>("receipt");
   const [receiptNo, setReceiptNo] = useState("");
@@ -128,10 +130,23 @@ export function TillRefund(props: {
     setBusy(true);
     setError("");
     try {
+      const term = search.trim();
+      if (!term) return;
+      if (!/\s/.test(term)) {
+        const scanned = await scanFn({ data: { token: props.token, code: term, forReturn: true } });
+        if ("item" in scanned) {
+          const item = scanned.item;
+          setItems((prev) => (prev.some((e) => e.item.id === item.id) ? prev : [...prev, { item, quantity: 1 }]));
+          setFound([]);
+          setSearch("");
+          return;
+        }
+      }
       const r = await catalogFn({
-        data: { token: props.token, search, categories: [], page: 0 },
+        data: { token: props.token, search: term, categories: [], page: 0, includeUnstocked: true },
       });
       setFound(r.items.slice(0, 12));
+      if (r.items.length === 0) setError(`No product found for "${term}".`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not search products.");
     } finally {

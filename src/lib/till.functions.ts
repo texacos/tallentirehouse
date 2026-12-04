@@ -126,6 +126,7 @@ export const tillCatalog = createServerFn({ method: "POST" })
         search: z.string().max(100).default(""),
         categories: z.array(z.string().max(100)).max(200).default([]),
         page: z.number().int().min(0).max(10000).default(0),
+        includeUnstocked: z.boolean().default(false),
       })
       .parse(d),
   )
@@ -140,11 +141,11 @@ export const tillCatalog = createServerFn({ method: "POST" })
   });
 export const scanTillCode = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => tokenInput.extend({ code: z.string().max(100) }).parse(d))
+  .inputValidator((d: unknown) => tokenInput.extend({ code: z.string().max(100), forReturn: z.boolean().default(false) }).parse(d))
   .handler(async ({ context, data }) => {
     const s = await import("./till.server");
     const t = await s.requireTill(context.userId, context.supabase, data.token);
-    return s.findTillItemByCode(t.db, t.register.location_id, data.code);
+    return s.findTillItemByCode(t.db, t.register.location_id, data.code, data.forReturn);
   });
 export const checkTillBasket = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
