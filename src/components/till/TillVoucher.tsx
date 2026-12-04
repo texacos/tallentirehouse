@@ -8,6 +8,7 @@ import { issueTillVoucher } from "@/lib/till.functions";
 import { settlePayments, type PaymentMethod } from "@/lib/till-sale";
 import type { PriceRules, TillCurrency } from "@/lib/till.types";
 import { convertTillMoney } from "@/lib/till-discount";
+import { roundToIncrement } from "@/lib/rounding";
 import { printSlip } from "./print-slip";
 import { formatAmountInput, formatAmountNumber, parseAmountInput, sanitizeAmountInput } from "@/lib/money-input";
 
@@ -49,7 +50,9 @@ export function TillVoucher(props: {
   const payCur = method === "cash" ? currency : "LKR";
   // Amount to collect in the paying currency, rounded up to the cent so it fully covers the voucher.
   const dueRaw = props.rules && target > 0 ? convertTillMoney(target, "LKR", payCur, props.rules) : null;
-  const due = dueRaw === null ? null : Math.ceil(dueRaw * 100 - 1e-6) / 100;
+  // Use the Currencies rounding increment, always rounding up so the voucher value is fully covered.
+  const dueInc = props.rules?.rounding.find((r) => r.currency === payCur)?.increment ?? 0.01;
+  const due = dueRaw === null ? null : roundToIncrement(dueRaw, dueInc > 0 ? dueInc : 0.01, "up");
   const settled =
     props.rules && target > 0 && tender > 0
       ? settlePayments(
