@@ -602,7 +602,7 @@ export async function alignVariantSkus(
 ): Promise<Array<Record<string, unknown>>> {
   const list = Array.isArray(variants) ? (variants as Array<Record<string, unknown>>) : [];
   if (!list.length || !productSku.trim()) return list;
-  const { variantSkus } = await import("./variant-sku");
+  const { variantSkus, TEMP_SKU_PREFIX } = await import("./variant-sku");
   const next = variantSkus(
     productSku,
     productColour,
@@ -614,7 +614,7 @@ export async function alignVariantSkus(
   if (productId && renames.length) {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as unknown as Db;
-    const tmp = (s: string) => `__RENAME__${productId}__${s}`;
+    const tmp = (s: string) => `${TEMP_SKU_PREFIX}${productId}__${s}`;
     for (const r of renames) {
       await admin.from("product_variants").update({ sku: tmp(r.from) }).eq("product_id", productId).eq("sku", r.from);
     }
@@ -622,6 +622,15 @@ export async function alignVariantSkus(
       const { error } = await admin.from("product_variants").update({ sku: r.to }).eq("product_id", productId).eq("sku", tmp(r.from));
       if (error) {
         console.error("[admin-products] variant SKU rename failed", error);
+        // Put the original codes back so a half-finished rename never leaves a
+        // throwaway code showing as this item's barcode.
+        for (const back of renames) {
+          await admin
+            .from("product_variants")
+            .update({ sku: back.from })
+            .eq("product_id", productId)
+            .eq("sku", tmp(back.from));
+        }
         throw new Error(isUniqueViolation(error) ? duplicateSkuMessage(r.to) : "Could not update variant SKUs");
       }
     }

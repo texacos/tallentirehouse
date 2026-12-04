@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { variantSkus } from "./variant-sku";
+import { TEMP_SKU_PREFIX, isTempSku, variantSkus } from "./variant-sku";
 
 describe("variantSkus", () => {
   it("adds the size initial to the product SKU", () => {
@@ -18,5 +18,10 @@ describe("variantSkus", () => {
         { size: "Standard", colour: "Blue" },
       ]),
     ).toEqual(["C-X-B-2-SR", "C-X-B-2-S", "C-X-B-2-S2"]);
+  });
+
+  it("marks a throwaway rename code so it is never kept as an old code", () => {
+    expect(isTempSku(`${TEMP_SKU_PREFIX}396ec02a-c51a-407b-9149-4e0d6b5905d9__PSA-SS-V-1-S`)).toBe(true);
+    expect(isTempSku("TP-SS-V-1-S")).toBe(false);
   });
 });
