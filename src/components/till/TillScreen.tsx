@@ -22,7 +22,20 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useAuth } from "@/lib/auth";
 import { useCategoryTree } from "@/lib/categories";
-import { responsiveSources } from "@/lib/product-images";
+import { responsiveSources, type ResponsiveSources } from "@/lib/product-images";
+
+/** Till tiles are small: offer only the small derivatives (never the 1200px original). */
+function thumbSet(set: string): string {
+  return set
+    .split(", ")
+    .filter((entry) => /\s(160|400)w$/.test(entry))
+    .join(", ");
+}
+
+function thumbSrc(source: ResponsiveSources, fallback: string): string {
+  const small = source ? thumbSet(source.jpeg).split(", ").pop()?.split(" ")[0] : undefined;
+  return small || fallback;
+}
 import {
   tillBootstrap,
   unlockTill,
@@ -735,14 +748,20 @@ export function TillScreen() {
                   >
                     <div className="aspect-square w-full overflow-hidden bg-muted">
                       {item.image ? (
-                        <img
-                          src={source?.src ?? item.image}
-                          srcSet={source?.jpeg}
-                          sizes="(min-width:1280px) 210px, (min-width:640px) 200px, 45vw"
-                          className="h-full w-full object-cover"
-                          alt={item.name}
-                          loading="lazy"
-                        />
+                        <picture className="block h-full w-full">
+                          {source?.webp ? (
+                            <source type="image/webp" srcSet={thumbSet(source.webp)} sizes="210px" />
+                          ) : null}
+                          <img
+                            src={thumbSrc(source, item.image)}
+                            srcSet={source ? thumbSet(source.jpeg) : undefined}
+                            sizes="210px"
+                            className="h-full w-full object-cover"
+                            alt={item.name}
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        </picture>
                       ) : (
                         <Package className="m-auto h-full w-10 text-muted-foreground" />
                       )}
