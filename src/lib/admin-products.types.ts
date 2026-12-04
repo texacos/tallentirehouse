@@ -29,8 +29,6 @@ export const adminVariantSchema = z.object({
   price: z.coerce.number().min(0).max(1_000_000),
   stock: z.coerce.number().int().min(0).max(10_000_000),
   weight_kg: z.coerce.number().min(0).max(1000).default(0),
-  volume: z.string().trim().max(40).default(""),
-  length: z.string().trim().max(40).default(""),
   image: z.string().trim().max(500).default(""),
   attributes: z.record(z.string(), z.string().max(200)).default({}),
 });

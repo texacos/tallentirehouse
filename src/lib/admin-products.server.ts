@@ -57,8 +57,6 @@ function normaliseVariant(raw: unknown): AdminVariant {
     price: num(v["price"]),
     stock: Math.max(0, Math.trunc(num(v["stock"]))),
     weight_kg: num(v["weight_kg"]),
-    volume: str(v["volume"]),
-    length: str(v["length"]),
     image: str(v["image"]),
     attributes:
       v["attributes"] && typeof v["attributes"] === "object" && !Array.isArray(v["attributes"])

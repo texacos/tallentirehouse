@@ -762,20 +762,6 @@ export function ProductEditor({
                   onChange={(e) => updateVariant(i, { weight_kg: Number(e.target.value) })}
                 />
               </Field>
-              <Field label="Volume" htmlFor={`v-volume-${i}`}>
-                <Input
-                  id={`v-volume-${i}`}
-                  value={v.volume}
-                  onChange={(e) => updateVariant(i, { volume: e.target.value })}
-                />
-              </Field>
-              <Field label="Length" htmlFor={`v-length-${i}`}>
-                <Input
-                  id={`v-length-${i}`}
-                  value={v.length}
-                  onChange={(e) => updateVariant(i, { length: e.target.value })}
-                />
-              </Field>
               <div className="sm:col-span-2 lg:col-span-3">
                 <Label>Variant image</Label>
                 <div className="mt-1.5">
