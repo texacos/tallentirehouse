@@ -16,6 +16,7 @@ import {
   Package,
   X,
   ChevronRight,
+  AlertTriangle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -297,15 +298,24 @@ export function TillScreen() {
       const result = await scanFn({ data: { token, code } });
       if ("error" in result) {
         setScanError(result.error);
-        toast.error(result.error, { duration: 8000 });
+        searchRef.current?.select();
+        return;
+      }
+      const item = result.item;
+      const inBasket = lines.find((l) => l.variantId === item.id)?.quantity ?? 0;
+      if (inBasket + 1 > tillAvailable(item)) {
+        setScanError(
+          inBasket > 0
+            ? `${item.name}: no more stock at the Shop. All ${tillAvailable(item)} are already in the basket.`
+            : `${item.name} is out of stock at the Shop.`,
+        );
         searchRef.current?.select();
         return;
       }
       setScanError(null);
-      const item = result.item;
       setSearch("");
       setDebounced("");
-      await changeQuantity(item, (lines.find((l) => l.variantId === item.id)?.quantity ?? 0) + 1);
+      await changeQuantity(item, inBasket + 1);
       searchRef.current?.focus();
     } catch (e) {
       report(e);
@@ -667,9 +677,18 @@ export function TillScreen() {
           {scanError && (
             <p
               role="alert"
-              className="mt-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive"
+              className="mt-3 flex items-center gap-3 rounded-md border-2 border-destructive bg-destructive px-4 py-3 text-base font-semibold text-destructive-foreground shadow-md"
             >
-              {scanError}
+              <AlertTriangle className="size-5 shrink-0" />
+              <span className="min-w-0 flex-1">{scanError}</span>
+              <button
+                type="button"
+                aria-label="Dismiss"
+                className="shrink-0 rounded p-1 hover:bg-black/10"
+                onClick={() => setScanError(null)}
+              >
+                <X className="size-4" />
+              </button>
             </p>
           )}
           {rules && !rules.lkr && (
