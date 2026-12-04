@@ -8,6 +8,7 @@ import { issueTillVoucher } from "@/lib/till.functions";
 import { settlePayments, type PaymentMethod } from "@/lib/till-sale";
 import type { PriceRules, TillCurrency } from "@/lib/till.types";
 import { printSlip } from "./print-slip";
+import { formatAmountInput, formatAmountNumber, parseAmountInput, sanitizeAmountInput } from "@/lib/money-input";
 
 const fmt = (n: number, c: string) =>
   `${c} ${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -42,8 +43,8 @@ export function TillVoucher(props: {
     change: number | null;
   } | null>(null);
 
-  const target = Number(amount);
-  const tender = Number(received);
+  const target = parseAmountInput(amount);
+  const tender = parseAmountInput(received);
   const payCur = method === "cash" ? currency : "LKR";
   const settled =
     props.rules && target > 0 && tender > 0
@@ -157,11 +158,10 @@ export function TillVoucher(props: {
               <Input
                 autoFocus
                 inputMode="decimal"
-                type="number"
-                min={0}
-                step="0.01"
+                type="text"
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                onChange={(e) => setAmount(sanitizeAmountInput(e.target.value))}
+                onBlur={() => setAmount(formatAmountInput(amount))}
               />
             </label>
 
@@ -205,17 +205,16 @@ export function TillVoucher(props: {
               <div className="flex gap-2">
                 <Input
                   inputMode="decimal"
-                  type="number"
-                  min={0}
-                  step="0.01"
+                  type="text"
                   value={received}
-                  onChange={(e) => setReceived(e.target.value)}
+                  onChange={(e) => setReceived(sanitizeAmountInput(e.target.value))}
+                  onBlur={() => setReceived(formatAmountInput(received))}
                 />
                 <Button
                   type="button"
                   variant="outline"
                   disabled={!Number.isFinite(target) || target <= 0}
-                  onClick={() => setReceived(String(target))}
+                  onClick={() => setReceived(formatAmountNumber(target))}
                 >
                   Exact
                 </Button>
