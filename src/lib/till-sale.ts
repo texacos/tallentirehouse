@@ -61,7 +61,7 @@ export const paymentSchema = z
     /** Gift voucher code, required for voucher payments. */
     code: z.string().trim().max(40).default(""),
   })
-  .refine((p) => p.method === "cash" || p.confirmed, "Confirm each card or bank payment was received.")
+  .refine((p) => (p.method !== "card" && p.method !== "bank_transfer") || p.confirmed, "Confirm each card or bank payment was received.")
   .refine(
     (p) => p.method === "cash" || p.currency === "LKR",
     "Card, bank, voucher and store credit payments are in LKR.",

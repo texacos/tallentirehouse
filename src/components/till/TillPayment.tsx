@@ -214,7 +214,10 @@ export function TillPayment(props: {
       setShowCustomerErrors(false);
       props.onPaid(r);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not complete the sale.");
+      const msg = e instanceof Error ? e.message : "";
+      let nice = msg;
+      try { const j = JSON.parse(msg); if (Array.isArray(j) && j[0]?.message) nice = j.map((x: { message?: string }) => x.message).join(" "); } catch { /* plain text */ }
+      setError(nice || "Could not complete the sale.");
     } finally {
       setBusy(false);
     }
