@@ -13,7 +13,7 @@ A category move changes the SKU, so labels already printed would stop scanning. 
 
 ## Inventory tab
 - The barcode field shows the SKU, can't be edited, and the Generate button goes away.
-- A small Code 128 preview of the bars is shown under it.
+- A small Code 128 preview of the bars is shown under it. It is for display only: drawn on screen from the stored code, never saved, and it changes nothing about scanning. If it ever fails to draw, only the picture is missing.
 - Old codes are listed underneath, if there are any.
 
 ## Till scanning
