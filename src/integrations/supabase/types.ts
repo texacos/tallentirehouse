@@ -2199,6 +2199,7 @@ export type Database = {
           note: string
           sale_id: string | null
           voucher_id: string
+          voucher_sale_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -2211,6 +2212,7 @@ export type Database = {
           note?: string
           sale_id?: string | null
           voucher_id: string
+          voucher_sale_id?: string | null
         }
         Update: {
           actor_id?: string | null
@@ -2222,6 +2224,7 @@ export type Database = {
           note?: string
           sale_id?: string | null
           voucher_id?: string
+          voucher_sale_id?: string | null
         }
         Relationships: [
           {
@@ -2236,6 +2239,13 @@ export type Database = {
             columns: ["voucher_id"]
             isOneToOne: false
             referencedRelation: "gift_vouchers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "voucher_movements_voucher_sale_id_fkey"
+            columns: ["voucher_sale_id"]
+            isOneToOne: false
+            referencedRelation: "till_voucher_sales"
             referencedColumns: ["id"]
           },
         ]
