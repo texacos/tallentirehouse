@@ -183,3 +183,21 @@ export type SaleReceipt = {
   customer: string;
   customerId: string | null;
 };
+
+/**
+ * VAT is printed on a receipt only when the whole bill was paid one way:
+ * all by card, all by bank transfer, or all in cash with a VAT invoice requested.
+ * Mixed payments never print VAT (it is still recorded on the sale).
+ */
+export function receiptShowsVat(methods: string[], vatApplied: boolean): boolean {
+  if (!vatApplied || methods.length === 0) return false;
+  const kinds = new Set(methods);
+  if (kinds.size !== 1) return false;
+  const [only] = [...kinds];
+  return only === "card" || only === "bank_transfer" || only === "cash";
+}
+
+/** The cash VAT invoice option is offered only when the whole bill is paid in cash. */
+export function offersCashVatInvoice(methods: string[]): boolean {
+  return methods.length > 0 && methods.every((m) => m === "cash");
+}

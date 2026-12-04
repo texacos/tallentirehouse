@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { completeTillSale, saveTillCustomer, tillCustomers, tillVoucherLookup } from "@/lib/till.functions";
 import {
+  offersCashVatInvoice,
+  receiptShowsVat,
   settlePayments,
   splitVat,
   type PaymentMethod,
@@ -52,7 +54,7 @@ export function TillPayment(props: {
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
   const [confirmed, setConfirmed] = useState(false);
-  const [cashVat, setCashVat] = useState(false);
+  const [cashVatTicked, setCashVat] = useState(false);
   const [customer, setCustomer] = useState("");
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [customerTerm, setCustomerTerm] = useState("");
@@ -71,6 +73,8 @@ export function TillPayment(props: {
   const payCur = method === "cash" ? currency : "LKR";
   const customerCredit = customerList.find((c) => c.id === customerId)?.credit ?? 0;
 
+  const cashVatOffered = offersCashVatInvoice([...payments.map((p) => p.method), method]);
+  const cashVat = cashVatOffered && cashVatTicked;
   const settledSoFar =
     total !== null && rules ? settlePayments(total, billCurrency, payments, rules, cashVat) : null;
   const remaining = settledSoFar && !("error" in settledSoFar) ? settledSoFar.remaining : total;
@@ -429,10 +433,12 @@ export function TillPayment(props: {
           <p className="-mt-2 text-xs text-muted-foreground">Change is always given in LKR.</p>
         )}
 
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={cashVat} onChange={(e) => setCashVat(e.target.checked)} />
-          Customer requests a VAT invoice (cash part)
-        </label>
+        {cashVatOffered && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={cashVatTicked} onChange={(e) => setCashVat(e.target.checked)} />
+            Customer requests a VAT invoice
+          </label>
+        )}
         <div className="space-y-2 rounded-md border border-border p-3">
           <div className="flex items-center justify-between">
             <p className="text-sm font-medium">Customer</p>
@@ -538,6 +544,7 @@ function printReceipt() {
 export function TillReceipt({ receipt, onClose }: { receipt: SaleReceipt | null; onClose: () => void }) {
   if (!receipt) return null;
   const c = receipt.currency;
+  const showVat = receiptShowsVat((receipt.payments ?? []).map((p) => p.method), receipt.vatApplied);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
@@ -546,7 +553,7 @@ export function TillReceipt({ receipt, onClose }: { receipt: SaleReceipt | null;
           <div className="text-center">
             <p className="text-sm font-semibold">Tallentire House</p>
             <p>Shop, Galle Fort</p>
-            <p>{receipt.vatApplied ? "TAX INVOICE" : "RECEIPT"} {receipt.receiptNo}</p>
+            <p>{showVat ? "TAX INVOICE" : "RECEIPT"} {receipt.receiptNo}</p>
             <p>{new Date(receipt.createdAt).toLocaleString("en-GB")}</p>
             <p>Served by {receipt.staffName}</p>
             {receipt.customer && <p>Customer: {receipt.customer}</p>}
@@ -602,7 +609,7 @@ export function TillReceipt({ receipt, onClose }: { receipt: SaleReceipt | null;
             <span>TOTAL</span>
             <span>{fmt(receipt.total, c)}</span>
           </div>
-          {receipt.vatApplied && (
+          {showVat && (
             <div className="flex justify-between">
               <span>incl. VAT 18%</span>
               <span>{fmt(receipt.vatAmount, c)}</span>
