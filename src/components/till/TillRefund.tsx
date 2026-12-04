@@ -20,6 +20,12 @@ import {
   type SaleForRefund,
 } from "@/lib/till-refund";
 import { printSlip } from "./print-slip";
+import {
+  formatAmountInput,
+  formatAmountNumber,
+  parseAmountInput,
+  sanitizeAmountInput,
+} from "@/lib/money-input";
 import type { RefundReceipt, TillCustomer } from "@/lib/till.server";
 import { tillPrice, type PriceRules, type TillItem } from "@/lib/till.types";
 
@@ -77,7 +83,7 @@ export function TillRefund(props: {
     return Math.round(sum * 100) / 100;
   }, [items, props.rules]);
   useEffect(() => {
-    setAmount(tillValue === null ? "" : String(tillValue));
+    setAmount(tillValue === null ? "" : formatAmountNumber(tillValue));
   }, [tillValue]);
 
   const quote = useMemo(() => {
@@ -217,7 +223,7 @@ export function TillRefund(props: {
                   .filter(([, q]) => q > 0)
                   .map(([variantId, quantity]) => ({ variantId, quantity }))
               : items.map((entry) => ({ variantId: entry.item.id, quantity: entry.quantity })),
-          goodwillAmount: mode === "none" ? Number(amount || 0) : null,
+          goodwillAmount: mode === "none" ? parseAmountInput(amount) : null,
           destination,
           restock,
           customerId,
@@ -244,7 +250,7 @@ export function TillRefund(props: {
       : Boolean(
           approvalToken &&
             items.length &&
-            Number(amount) > 0 &&
+            parseAmountInput(amount) > 0 &&
             (destination === "original" || customerId),
         )) &&
     (destination === "original" || Boolean(customerId));
@@ -556,11 +562,9 @@ export function TillRefund(props: {
                   Amount to refund (LKR)
                   <Input
                     inputMode="decimal"
-                    type="number"
-                    min={0}
-                    step="0.01"
                     value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
+                    onChange={(e) => setAmount(sanitizeAmountInput(e.target.value))}
+                    onBlur={() => setAmount((prev) => formatAmountInput(prev))}
                   />
                 </label>
               </div>
