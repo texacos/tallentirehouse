@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Printer, Search, X } from "lucide-react";
+import { Printer, Search, UserPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -8,6 +8,7 @@ import {
   approveTillRefund,
   completeTillRefund,
   scanTillCode,
+  saveTillCustomer,
   tillCatalog,
   tillCustomers,
   tillRefundLookup,
@@ -45,6 +46,7 @@ export function TillRefund(props: {
     refundFn = useServerFn(completeTillRefund),
     approveFn = useServerFn(approveTillRefund),
     customersFn = useServerFn(tillCustomers),
+    saveCustomerFn = useServerFn(saveTillCustomer),
     catalogFn = useServerFn(tillCatalog),
     scanFn = useServerFn(scanTillCode);
 
@@ -65,6 +67,8 @@ export function TillRefund(props: {
   const [customerName, setCustomerName] = useState("");
   const [customerTerm, setCustomerTerm] = useState("");
   const [customerList, setCustomerList] = useState<TillCustomer[]>([]);
+  const [newCustomerName, setNewCustomerName] = useState("");
+  const [newCustomerPhone, setNewCustomerPhone] = useState("");
   const [approverId, setApproverId] = useState("");
   const [pin, setPin] = useState("");
   const [reviewing, setReviewing] = useState(false);
@@ -112,6 +116,8 @@ export function TillRefund(props: {
     setCustomerName("");
     setCustomerTerm("");
     setCustomerList([]);
+    setNewCustomerName("");
+    setNewCustomerPhone("");
     setApproverId("");
     setPin("");
     setReviewing(false);
@@ -183,6 +189,34 @@ export function TillRefund(props: {
       setCustomerList(await customersFn({ data: { token: props.token, search: customerTerm } }));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load saved customers.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveNewCustomer = async () => {
+    if (!props.token || !newCustomerName.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      const saved = await saveCustomerFn({
+        data: {
+          token: props.token,
+          id: null,
+          name: newCustomerName.trim(),
+          phone: newCustomerPhone.trim(),
+          email: "",
+          notes: "",
+        },
+      });
+      setCustomerId(saved.id);
+      setCustomerName(saved.name);
+      setCustomerList([]);
+      setCustomerTerm("");
+      setNewCustomerName("");
+      setNewCustomerPhone("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save the customer.");
     } finally {
       setBusy(false);
     }
@@ -590,6 +624,15 @@ export function TillRefund(props: {
               </div>
               {destination === "store_credit" && (
                 <div className="space-y-2">
+                  {customerId ? (
+                    <div className="flex items-center justify-between gap-2 text-sm">
+                      <p className="min-w-0 break-words">For {customerName}</p>
+                      <Button size="sm" variant="outline" disabled={busy} onClick={() => { setCustomerId(null); setCustomerName(""); }}>
+                        Change customer
+                      </Button>
+                    </div>
+                  ) : (
+                    <>
                   <div className="flex gap-2">
                     <Input
                       placeholder="Find a saved customer"
@@ -606,7 +649,6 @@ export function TillRefund(props: {
                       Find
                     </Button>
                   </div>
-                  {customerName && <p className="text-sm">For {customerName}</p>}
                   {customerList.map((c) => (
                     <div key={c.id} className="flex items-center justify-between gap-2 text-sm">
                       <span className="min-w-0 truncate">
@@ -615,6 +657,7 @@ export function TillRefund(props: {
                       <Button
                         size="sm"
                         variant="outline"
+                        disabled={busy}
                         onClick={() => {
                           setCustomerId(c.id);
                           setCustomerName(c.name);
@@ -624,6 +667,22 @@ export function TillRefund(props: {
                       </Button>
                     </div>
                   ))}
+                  <div className="space-y-2 border-t border-border pt-3">
+                    <p className="text-sm font-medium">New customer</p>
+                    <label className="block text-sm">
+                      Name
+                      <Input aria-label="New customer name" autoComplete="name" maxLength={80} value={newCustomerName} disabled={busy} onChange={(e) => setNewCustomerName(e.target.value)} />
+                    </label>
+                    <label className="block text-sm">
+                      Phone (optional)
+                      <Input aria-label="New customer phone" type="tel" autoComplete="tel" maxLength={40} value={newCustomerPhone} disabled={busy} onChange={(e) => setNewCustomerPhone(e.target.value)} />
+                    </label>
+                    <Button variant="outline" disabled={busy || !newCustomerName.trim()} onClick={() => void saveNewCustomer()}>
+                      <UserPlus /> Save customer
+                    </Button>
+                  </div>
+                    </>
+                  )}
                 </div>
               )}
             </div>

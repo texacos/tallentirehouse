@@ -1,4 +1,5 @@
 # Roadmap — POS
+- [x] Add and verify new customer entry when choosing refund store credit
 - [x] Split inventory display and quantity transfers on product Inventory page
 - [x] Restrict Shop till stock and basket validation to Shop inventory only
 - [x] Product storage dropdown with Studio fabric-category defaults and Shop defaults for other products

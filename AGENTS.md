@@ -1,4 +1,5 @@
 # Architecture rules
+- Refund customer creation uses the existing authenticated till customer-saving function and selects the returned customer ID before posting or manager review. Why: store credit must belong to a persisted customer, including on retries.
 - No-receipt refund entry precedes a read-only manager review; PIN approval posts the reviewed refund immediately, while returning to edit clears PIN entry. Why: managers must approve the final details, not an editable draft.
 - Staff test setup and cleanup must target the exact test-user UUID or a uniquely scoped staff card, assert its identity before changing it, and verify real staff remain active afterward. Why: broad ancestor/text selectors can accidentally deactivate a real staff member.
 - Send contact notifications through the managed email template helper imported inside the server handler; keep the recipient fixed and persist enquiries before attempting delivery so failures do not lose messages.
