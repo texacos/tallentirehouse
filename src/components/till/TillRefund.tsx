@@ -69,6 +69,7 @@ export function TillRefund(props: {
   const [customerList, setCustomerList] = useState<TillCustomer[]>([]);
   const [newCustomerName, setNewCustomerName] = useState("");
   const [newCustomerPhone, setNewCustomerPhone] = useState("");
+  const [newCustomerEmail, setNewCustomerEmail] = useState("");
   const [approverId, setApproverId] = useState("");
   const [pin, setPin] = useState("");
   const [reviewing, setReviewing] = useState(false);
@@ -118,6 +119,7 @@ export function TillRefund(props: {
     setCustomerList([]);
     setNewCustomerName("");
     setNewCustomerPhone("");
+    setNewCustomerEmail("");
     setApproverId("");
     setPin("");
     setReviewing(false);
@@ -205,7 +207,7 @@ export function TillRefund(props: {
           id: null,
           name: newCustomerName.trim(),
           phone: newCustomerPhone.trim(),
-          email: "",
+          email: newCustomerEmail.trim(),
           notes: "",
         },
       });
@@ -215,6 +217,7 @@ export function TillRefund(props: {
       setCustomerTerm("");
       setNewCustomerName("");
       setNewCustomerPhone("");
+      setNewCustomerEmail("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save the customer.");
     } finally {
@@ -676,6 +679,10 @@ export function TillRefund(props: {
                     <label className="block text-sm">
                       Phone (optional)
                       <Input aria-label="New customer phone" type="tel" autoComplete="tel" maxLength={40} value={newCustomerPhone} disabled={busy} onChange={(e) => setNewCustomerPhone(e.target.value)} />
+                    </label>
+                    <label className="block text-sm">
+                      Email (optional)
+                      <Input aria-label="New customer email" type="email" autoComplete="email" maxLength={80} value={newCustomerEmail} disabled={busy} onChange={(e) => setNewCustomerEmail(e.target.value)} />
                     </label>
                     <Button variant="outline" disabled={busy || !newCustomerName.trim()} onClick={() => void saveNewCustomer()}>
                       <UserPlus /> Save customer
