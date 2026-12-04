@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { issueTillVoucher } from "@/lib/till.functions";
 import { settlePayments, type PaymentMethod } from "@/lib/till-sale";
 import type { PriceRules, TillCurrency } from "@/lib/till.types";
+import { convertTillMoney } from "@/lib/till-discount";
 import { printSlip } from "./print-slip";
 import { formatAmountInput, formatAmountNumber, parseAmountInput, sanitizeAmountInput } from "@/lib/money-input";
 
@@ -46,6 +47,9 @@ export function TillVoucher(props: {
   const target = parseAmountInput(amount);
   const tender = parseAmountInput(received);
   const payCur = method === "cash" ? currency : "LKR";
+  // Amount to collect in the paying currency, rounded up to the cent so it fully covers the voucher.
+  const dueRaw = props.rules && target > 0 ? convertTillMoney(target, "LKR", payCur, props.rules) : null;
+  const due = dueRaw === null ? null : Math.ceil(dueRaw * 100 - 1e-6) / 100;
   const settled =
     props.rules && target > 0 && tender > 0
       ? settlePayments(
@@ -192,11 +196,24 @@ export function TillVoucher(props: {
                     role="radio"
                     aria-checked={currency === c}
                     variant={currency === c ? "secondary" : "ghost"}
-                    onClick={() => setCurrency(c)}
+                    onClick={() => { setCurrency(c); setReceived(""); }}
                   >
                     {c}
                   </Button>
                 ))}
+              </div>
+            )}
+
+            {target > 0 && payCur !== "LKR" && (
+              <div className="rounded-md border border-border bg-muted/50 px-3 py-2 text-sm" data-testid="voucher-due">
+                {due === null ? (
+                  <span className="text-destructive">No exchange rate saved for {payCur}.</span>
+                ) : (
+                  <>
+                    Collect <span className="font-semibold">{fmt(due, payCur)}</span>
+                    <span className="text-muted-foreground"> for {fmt(target, "LKR")}</span>
+                  </>
+                )}
               </div>
             )}
 
@@ -213,8 +230,8 @@ export function TillVoucher(props: {
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={!Number.isFinite(target) || target <= 0}
-                  onClick={() => setReceived(formatAmountNumber(target))}
+                  disabled={due === null || due <= 0}
+                  onClick={() => due !== null && setReceived(formatAmountNumber(due))}
                 >
                   Exact
                 </Button>
