@@ -29,6 +29,8 @@ import {
 } from "@/lib/money-input";
 import type { RefundReceipt, TillCustomer } from "@/lib/till.server";
 import { tillPrice, type PriceRules, type TillItem } from "@/lib/till.types";
+import { customerDetailsSchema, emptyCustomerDetails } from "@/lib/till-customer";
+import { CustomerDetailsFields } from "./CustomerDetailsFields";
 
 const fmt = (n: number, c: string) =>
   `${c} ${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -67,9 +69,7 @@ export function TillRefund(props: {
   const [customerName, setCustomerName] = useState("");
   const [customerTerm, setCustomerTerm] = useState("");
   const [customerList, setCustomerList] = useState<TillCustomer[]>([]);
-  const [newCustomerName, setNewCustomerName] = useState("");
-  const [newCustomerPhone, setNewCustomerPhone] = useState("");
-  const [newCustomerEmail, setNewCustomerEmail] = useState("");
+  const [newCustomer, setNewCustomer] = useState(emptyCustomerDetails);
   const [approverId, setApproverId] = useState("");
   const [pin, setPin] = useState("");
   const [reviewing, setReviewing] = useState(false);
@@ -117,9 +117,7 @@ export function TillRefund(props: {
     setCustomerName("");
     setCustomerTerm("");
     setCustomerList([]);
-    setNewCustomerName("");
-    setNewCustomerPhone("");
-    setNewCustomerEmail("");
+    setNewCustomer(emptyCustomerDetails);
     setApproverId("");
     setPin("");
     setReviewing(false);
@@ -197,7 +195,12 @@ export function TillRefund(props: {
   };
 
   const saveNewCustomer = async () => {
-    if (!props.token || !newCustomerName.trim()) return;
+    if (!props.token) return;
+    const validated = customerDetailsSchema.safeParse(newCustomer);
+    if (!validated.success) {
+      setError(validated.error.issues[0]?.message ?? "Check the customer details.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -205,9 +208,7 @@ export function TillRefund(props: {
         data: {
           token: props.token,
           id: null,
-          name: newCustomerName.trim(),
-          phone: newCustomerPhone.trim(),
-          email: newCustomerEmail.trim(),
+          ...validated.data,
           notes: "",
         },
       });
@@ -215,9 +216,7 @@ export function TillRefund(props: {
       setCustomerName(saved.name);
       setCustomerList([]);
       setCustomerTerm("");
-      setNewCustomerName("");
-      setNewCustomerPhone("");
-      setNewCustomerEmail("");
+      setNewCustomer(emptyCustomerDetails);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save the customer.");
     } finally {
@@ -583,12 +582,6 @@ export function TillRefund(props: {
                       </div>
                     </div>
                   ))}
-                  {items.length > 0 && (
-                    <p className="text-xs text-muted-foreground">
-                      The refund cannot be more than what these items cost at the till today
-                    {tillValue !== null ? ` (${fmt(tillValue, "LKR")})` : ""}.
-                    </p>
-                  )}
                 </div>
 
                 <label className="block text-sm">
@@ -600,6 +593,12 @@ export function TillRefund(props: {
                     onBlur={() => setAmount((prev) => formatAmountInput(prev))}
                   />
                 </label>
+                {items.length > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    The refund cannot be more than what these items cost at the till today
+                    {tillValue !== null ? ` (${fmt(tillValue, "LKR")})` : ""}.
+                  </p>
+                )}
               </div>
             )}
 
@@ -672,19 +671,8 @@ export function TillRefund(props: {
                   ))}
                   <div className="space-y-2 border-t border-border pt-3">
                     <p className="text-sm font-medium">New customer</p>
-                    <label className="block text-sm">
-                      Name
-                      <Input aria-label="New customer name" autoComplete="name" maxLength={80} value={newCustomerName} disabled={busy} onChange={(e) => setNewCustomerName(e.target.value)} />
-                    </label>
-                    <label className="block text-sm">
-                      Phone (optional)
-                      <Input aria-label="New customer phone" type="tel" autoComplete="tel" maxLength={40} value={newCustomerPhone} disabled={busy} onChange={(e) => setNewCustomerPhone(e.target.value)} />
-                    </label>
-                    <label className="block text-sm">
-                      Email (optional)
-                      <Input aria-label="New customer email" type="email" autoComplete="email" maxLength={80} value={newCustomerEmail} disabled={busy} onChange={(e) => setNewCustomerEmail(e.target.value)} />
-                    </label>
-                    <Button variant="outline" disabled={busy || !newCustomerName.trim()} onClick={() => void saveNewCustomer()}>
+                    <CustomerDetailsFields value={newCustomer} onChange={setNewCustomer} disabled={busy} />
+                    <Button variant="outline" disabled={busy} onClick={() => void saveNewCustomer()}>
                       <UserPlus /> Save customer
                     </Button>
                   </div>

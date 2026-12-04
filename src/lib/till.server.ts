@@ -28,6 +28,8 @@ import {
 } from "./till-refund";
 import { isVoucherCode, newVoucherCode, normalizeVoucherCode } from "./till-voucher";
 import type { SaleReceipt, SettledPayment, TillPaymentInput } from "./till-sale";
+import { saveCustomerSchema, customerDisplayName } from "./till-customer";
+import type { z } from "zod";
 
 export async function tillDb(userId: string, client: SupabaseClient<Database>) {
   const [{ data: roles, error }, { data: profile, error: pe }] = await Promise.all([
@@ -398,17 +400,23 @@ export async function findTillItemByCode(
 export type TillCustomer = {
   id: string;
   name: string;
+  firstName: string;
+  familyName: string;
+  companyName: string;
   phone: string;
   email: string;
   notes: string;
   credit: number;
 };
 
-const CUSTOMER_FIELDS = "id,name,phone,email,notes,credit_lkr";
+const CUSTOMER_FIELDS = "id,name,first_name,family_name,company_name,phone,email,notes,credit_lkr";
 
 const toCustomer = (row: {
   id: string;
   name: string;
+  first_name: string;
+  family_name: string;
+  company_name: string;
   phone: string;
   email: string;
   notes: string;
@@ -416,6 +424,9 @@ const toCustomer = (row: {
 }): TillCustomer => ({
   id: row.id,
   name: row.name,
+  firstName: row.first_name,
+  familyName: row.family_name,
+  companyName: row.company_name,
   phone: row.phone,
   email: row.email,
   notes: row.notes,
@@ -433,17 +444,20 @@ export async function searchCustomers(db: SupabaseClient<Database>, term: string
 
 export async function saveCustomer(
   db: SupabaseClient<Database>,
-  input: { id: string | null; name: string; phone: string; email: string; notes: string },
+  input: z.input<typeof saveCustomerSchema>,
 ): Promise<TillCustomer> {
+  const details = saveCustomerSchema.parse(input);
   const values = {
-    name: input.name.trim().slice(0, 80),
-    phone: input.phone.trim().slice(0, 40),
-    email: input.email.trim().slice(0, 80),
-    notes: input.notes.trim().slice(0, 300),
+    name: customerDisplayName(details),
+    first_name: details.firstName,
+    family_name: details.familyName,
+    company_name: details.companyName,
+    phone: details.phone,
+    email: details.email,
+    notes: details.notes,
   };
-  if (!values.name) throw new Error("A customer needs a name.");
-  const q = input.id
-    ? db.from("customers").update(values).eq("id", input.id)
+  const q = details.id
+    ? db.from("customers").update(values).eq("id", details.id)
     : db.from("customers").insert(values);
   const { data, error } = await q.select(CUSTOMER_FIELDS).maybeSingle();
   if (error || !data) throw new Error("Could not save the customer.");

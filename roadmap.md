@@ -1,4 +1,6 @@
 # Roadmap — POS
+- [x] Structured personal/company customer details with shared phone/email validation and saved fields
+- [x] Move refund limit directly beneath refund amount and verify customer entry
 - [x] Add and verify new customer entry when choosing refund store credit
 - [x] Split inventory display and quantity transfers on product Inventory page
 - [x] Restrict Shop till stock and basket validation to Shop inventory only

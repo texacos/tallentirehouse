@@ -16,6 +16,8 @@ import { convertTillMoney } from "@/lib/till-discount";
 import type { TillCustomer } from "@/lib/till.server";
 import type { BasketLine, PriceRules, TillCurrency } from "@/lib/till.types";
 import type { calculateTillBasket } from "@/lib/till-discount";
+import { customerDetailsSchema, customerDisplayName, emptyCustomerDetails } from "@/lib/till-customer";
+import { CustomerDetailsFields } from "./CustomerDetailsFields";
 
 type BasketSummary = ReturnType<typeof calculateTillBasket>;
 
@@ -56,7 +58,7 @@ export function TillPayment(props: {
   const [customerTerm, setCustomerTerm] = useState("");
   const [customerList, setCustomerList] = useState<TillCustomer[]>([]);
   const [saveNewCustomer, setSaveNewCustomer] = useState(false);
-  const [newCustomerPhone, setNewCustomerPhone] = useState("");
+  const [newCustomer, setNewCustomer] = useState(emptyCustomerDetails);
   const [voucherCode, setVoucherCode] = useState("");
   const [voucherInfo, setVoucherInfo] = useState<{ code: string; balance: number } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -162,18 +164,25 @@ export function TillPayment(props: {
     setError("");
     try {
       let paidCustomerId = customerId;
-      if (!paidCustomerId && saveNewCustomer && customer.trim()) {
+      let receiptCustomer = customer;
+      if (!paidCustomerId && saveNewCustomer) {
+        const validated = customerDetailsSchema.safeParse(newCustomer);
+        if (!validated.success) {
+          setError(validated.error.issues[0]?.message ?? "Check the customer details.");
+          return;
+        }
         const saved = await saveCustomerFn({
           data: {
             token: props.token,
             id: null,
-            name: customer.trim(),
-            phone: newCustomerPhone.trim(),
-            email: "",
+            ...validated.data,
             notes: "",
           },
         });
         paidCustomerId = saved.id;
+        receiptCustomer = customerDisplayName(validated.data);
+        setCustomerId(saved.id);
+        setCustomer(saved.name);
       }
       const r = await completeFn({
         data: {
@@ -184,7 +193,7 @@ export function TillPayment(props: {
           payments: all,
           billDiscount: props.billDiscount,
           cashVat,
-          customer,
+          customer: receiptCustomer,
           customerId: paidCustomerId,
         },
       });
@@ -199,7 +208,7 @@ export function TillPayment(props: {
       setVoucherCode("");
       setVoucherInfo(null);
       setSaveNewCustomer(false);
-      setNewCustomerPhone("");
+      setNewCustomer(emptyCustomerDetails);
       props.onPaid(r);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not complete the sale.");
@@ -469,7 +478,7 @@ export function TillPayment(props: {
             Name on the receipt (optional)
             <Input maxLength={80} value={customer} onChange={(e) => setCustomer(e.target.value)} />
           </label>
-          {!customerId && customer.trim() && (
+          {!customerId && (
             <div className="space-y-1">
               <label className="flex items-center gap-2 text-sm">
                 <input
@@ -480,12 +489,7 @@ export function TillPayment(props: {
                 Save this customer
               </label>
               {saveNewCustomer && (
-                <Input
-                  placeholder="Phone (optional)"
-                  maxLength={40}
-                  value={newCustomerPhone}
-                  onChange={(e) => setNewCustomerPhone(e.target.value)}
-                />
+                <CustomerDetailsFields value={newCustomer} onChange={setNewCustomer} disabled={busy} />
               )}
             </div>
           )}

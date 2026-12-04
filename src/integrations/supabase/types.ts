@@ -496,9 +496,12 @@ export type Database = {
       }
       customers: {
         Row: {
+          company_name: string
           created_at: string
           credit_lkr: number
           email: string
+          family_name: string
+          first_name: string
           id: string
           name: string
           notes: string
@@ -507,9 +510,12 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          company_name?: string
           created_at?: string
           credit_lkr?: number
           email?: string
+          family_name?: string
+          first_name?: string
           id?: string
           name: string
           notes?: string
@@ -517,9 +523,12 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          company_name?: string
           created_at?: string
           credit_lkr?: number
           email?: string
+          family_name?: string
+          first_name?: string
           id?: string
           name?: string
           notes?: string

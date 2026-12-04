@@ -3,6 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { basketSchema, discountSchema, tokenSchema, canUseTill } from "./till.types";
 import { paymentSchema, saleInput } from "./till-sale";
+import { saveCustomerSchema } from "./till-customer";
 const tokenInput = z.object({ token: tokenSchema });
 export const tillBootstrap = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -239,22 +240,16 @@ export const tillCustomers = createServerFn({ method: "POST" })
 export const saveTillCustomer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    tokenInput
-      .extend({
-        id: z.string().uuid().nullable().default(null),
-        name: z.string().trim().min(1).max(80),
-        phone: z.string().trim().max(40).default(""),
-        email: z.string().trim().max(80).default(""),
-        notes: z.string().trim().max(300).default(""),
-      })
-      .parse(d),
+    tokenInput.and(saveCustomerSchema).parse(d),
   )
   .handler(async ({ context, data }) => {
     const s = await import("./till.server");
     const t = await s.requireTill(context.userId, context.supabase, data.token);
     return s.saveCustomer(t.db, {
       id: data.id,
-      name: data.name,
+      firstName: data.firstName,
+      familyName: data.familyName,
+      companyName: data.companyName,
       phone: data.phone,
       email: data.email,
       notes: data.notes,
