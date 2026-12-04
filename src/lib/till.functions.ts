@@ -138,6 +138,14 @@ export const tillCatalog = createServerFn({ method: "POST" })
       staffName: t.staffName,
     };
   });
+export const scanTillCode = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => tokenInput.extend({ code: z.string().max(100) }).parse(d))
+  .handler(async ({ context, data }) => {
+    const s = await import("./till.server");
+    const t = await s.requireTill(context.userId, context.supabase, data.token);
+    return s.findTillItemByCode(t.db, t.register.location_id, data.code);
+  });
 export const checkTillBasket = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => tokenInput.extend({ lines: basketSchema }).parse(d))

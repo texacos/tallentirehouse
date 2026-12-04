@@ -28,6 +28,7 @@ import {
   unlockTill,
   lockTill,
   tillCatalog,
+  scanTillCode,
   checkTillBasket,
   heldTillBaskets,
   holdTillBasket,
@@ -59,6 +60,7 @@ export function TillScreen() {
     unlockFn = useServerFn(unlockTill),
     lockFn = useServerFn(lockTill),
     catalogFn = useServerFn(tillCatalog),
+    scanFn = useServerFn(scanTillCode),
     checkFn = useServerFn(checkTillBasket),
     heldFn = useServerFn(heldTillBaskets),
     holdFn = useServerFn(holdTillBasket),
@@ -272,6 +274,23 @@ export function TillScreen() {
     } finally {
       actionBusy.current = false;
       setBusy(false);
+    }
+  }
+  async function scan(code: string) {
+    if (!token || actionBusy.current || !code.trim()) return;
+    try {
+      const result = await scanFn({ data: { token, code } });
+      if ("error" in result) {
+        toast.error(result.error);
+        return;
+      }
+      const item = result.item;
+      setSearch("");
+      setDebounced("");
+      await changeQuantity(item, (lines.find((l) => l.variantId === item.id)?.quantity ?? 0) + 1);
+      searchRef.current?.focus();
+    } catch (e) {
+      report(e);
     }
   }
   function changeLineDiscount(variantId: string, discount: TillDiscount | null) {
@@ -566,6 +585,12 @@ export function TillScreen() {
                 className="h-11 pl-10 pr-10"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void scan(search);
+                  }
+                }}
               />
               {search && (
                 <Button

@@ -7,6 +7,7 @@ import {
   type BasketLine,
   validTillQuantity,
   tillAvailable,
+  normalizeScannedCode,
 } from "./till.types";
 import { digestToken } from "./till-pin.server";
 import { calculateTillBasket } from "./till-discount";
@@ -334,4 +335,37 @@ export async function postSale(
     reference: data.reference,
     customer: data.customer,
   };
+}
+
+/** Exact barcode lookup for scanners: current code first, then a retired code kept for old labels. */
+export async function findTillItemByCode(
+  db: SupabaseClient<Database>,
+  shopId: string,
+  raw: string,
+): Promise<{ item: TillItem } | { error: string }> {
+  const code = normalizeScannedCode(raw);
+  if (!code) return { error: "No code was scanned." };
+  const { data: direct, error } = await db
+    .from("product_variants")
+    .select("id")
+    .eq("barcode", code)
+    .eq("is_active", true)
+    .limit(1);
+  if (error) throw new Error("Could not look up the code.");
+  let variantId = direct?.[0]?.id;
+  if (!variantId) {
+    const { data: alias, error: ae } = await db
+      .from("variant_barcode_aliases")
+      .select("variant_id")
+      .eq("code", code)
+      .limit(1);
+    if (ae) throw new Error("Could not look up the code.");
+    variantId = alias?.[0]?.variant_id;
+  }
+  if (!variantId) return { error: `No product found for code ${code}.` };
+  const { items } = await loadTillItems(db, shopId, { ids: [variantId] });
+  const item = items[0];
+  if (!item) return { error: `Code ${code} belongs to a product that is not on sale.` };
+  if (tillAvailable(item) <= 0) return { error: `${item.name} is out of stock at the Shop.` };
+  return { item };
 }

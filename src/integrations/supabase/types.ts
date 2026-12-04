@@ -844,6 +844,7 @@ export type Database = {
           image: string
           is_active: boolean
           is_default: boolean
+          label_reprint_needed: boolean
           material: string
           price_usd: number
           product_id: string
@@ -864,6 +865,7 @@ export type Database = {
           image?: string
           is_active?: boolean
           is_default?: boolean
+          label_reprint_needed?: boolean
           material?: string
           price_usd: number
           product_id: string
@@ -883,6 +885,7 @@ export type Database = {
           image?: string
           is_active?: boolean
           is_default?: boolean
+          label_reprint_needed?: boolean
           material?: string
           price_usd?: number
           product_id?: string
@@ -1757,6 +1760,33 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      variant_barcode_aliases: {
+        Row: {
+          code: string
+          retired_at: string
+          variant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          retired_at?: string
+          variant_id: string
+        }
+        Update: {
+          code?: string
+          retired_at?: string
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "variant_barcode_aliases_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {

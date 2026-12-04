@@ -46,6 +46,10 @@ export function validTillQuantity(quantity: number, unit: string, available: num
       : Number.isInteger(quantity))
   );
 }
+/** Scanners type the stored code verbatim; tolerate stray whitespace and lower-case keyboard layouts. */
+export function normalizeScannedCode(raw: string): string {
+  return raw.replace(/\s+/g, "").toUpperCase().slice(0, 100);
+}
 export function tillAvailable(item: { unit: string; shop: number; studio: number }): number {
   return item.shop;
 }

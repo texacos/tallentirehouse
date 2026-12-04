@@ -85,3 +85,10 @@ describe("till PIN verification", () => {
     expect(await digestToken(token)).not.toBe(token);
   });
 });
+
+import { normalizeScannedCode } from "./till.types";
+describe("scanned barcodes", () => {
+  it("matches the stored SKU-based code exactly, ignoring stray spaces and case", () => {
+    expect(normalizeScannedCode(" cc-p-v-8\n")).toBe("CC-P-V-8");
+  });
+});

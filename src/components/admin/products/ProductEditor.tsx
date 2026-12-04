@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { BarcodePreview } from "./BarcodePreview";
 import { toast } from "sonner";
 import {
   Loader2,
@@ -508,31 +509,9 @@ export function ProductEditor({
               placeholder={initial ? "" : "Generated on save"}
                 className="bg-muted/50 text-muted-foreground"
             />
+            {variants.length === 0 && <BarcodePreview code={values.sku ?? ""} />}
           </Field>
 
-          <Field label="Barcode (GTIN/EAN)" htmlFor="p-barcode">
-            <div className="flex gap-2">
-              <Input
-                id="p-barcode"
-                value={values.barcode ?? ""}
-                maxLength={60}
-                onChange={(e) => patch({ barcode: e.target.value })}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() =>
-                  patch({
-                    barcode: `THB${Math.floor(Math.random() * 1_000_000_000)
-                      .toString()
-                      .padStart(9, "0")}`,
-                  })
-                }
-              >
-                Generate
-              </Button>
-            </div>
-          </Field>
           {variants.length > 0 ? (
             <div className="space-y-3">
               {variants.map((variant, i) => (
@@ -751,13 +730,7 @@ export function ProductEditor({
                   value={v.sku}
                   onChange={(e) => updateVariant(i, { sku: e.target.value })}
                 />
-              </Field>
-              <Field label="Barcode" htmlFor={`v-barcode-${i}`}>
-                <Input
-                  id={`v-barcode-${i}`}
-                  value={v.barcode}
-                  onChange={(e) => updateVariant(i, { barcode: e.target.value })}
-                />
+                <BarcodePreview code={v.sku} />
               </Field>
               <Field label="Price (USD)" htmlFor={`v-price-${i}`}>
                 <Input

@@ -141,6 +141,13 @@
       "when": 1796307475570,
       "tag": "0019_add_till_sale_discounts",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796355393455,
+      "tag": "0020_barcodes_follow_sku",
+      "breakpoints": true
     }
   ]
 }
