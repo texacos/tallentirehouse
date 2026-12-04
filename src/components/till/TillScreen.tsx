@@ -848,10 +848,6 @@ export function TillScreen() {
               </Button>
             </div>
           )}
-          <p className="mt-6 text-xs text-muted-foreground">
-            USD/LKR · {rules?.lkr?.toFixed(4) ?? "—"} · {rules?.lkrDate ?? "No rate"}
-            {rules?.eur ? ` · USD/EUR ${rules.eur.toFixed(4)} · ${rules.eurDate}` : ""}
-          </p>
         </section>
         <aside className="flex min-w-0 flex-col border-t border-border bg-card lg:min-h-0 lg:border-l lg:border-t-0">
           <div className="flex items-center justify-between border-b border-border p-5">
@@ -1164,6 +1160,10 @@ export function TillScreen() {
               <span>Unpaid · stock not reserved</span>
               <span>Shop stock deducted on payment</span>
             </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              USD/LKR · {rules?.lkr?.toFixed(4) ?? "—"} · {rules?.lkrDate ?? "No rate"}
+              {rules?.eur ? ` · USD/EUR ${rules.eur.toFixed(4)} · ${rules.eurDate}` : ""}
+            </p>
           </div>
         </aside>
       </div>
