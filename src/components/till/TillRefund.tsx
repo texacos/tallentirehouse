@@ -70,6 +70,7 @@ export function TillRefund(props: {
   const [customerTerm, setCustomerTerm] = useState("");
   const [customerList, setCustomerList] = useState<TillCustomer[]>([]);
   const [newCustomer, setNewCustomer] = useState(emptyCustomerDetails);
+  const [showCustomerErrors, setShowCustomerErrors] = useState(false);
   const [approverId, setApproverId] = useState("");
   const [pin, setPin] = useState("");
   const [reviewing, setReviewing] = useState(false);
@@ -118,6 +119,7 @@ export function TillRefund(props: {
     setCustomerTerm("");
     setCustomerList([]);
     setNewCustomer(emptyCustomerDetails);
+      setShowCustomerErrors(false);
     setApproverId("");
     setPin("");
     setReviewing(false);
@@ -198,7 +200,8 @@ export function TillRefund(props: {
     if (!props.token) return;
     const validated = customerDetailsSchema.safeParse(newCustomer);
     if (!validated.success) {
-      setError(validated.error.issues[0]?.message ?? "Check the customer details.");
+      setShowCustomerErrors(true);
+        setError("Check the customer details above.");
       return;
     }
     setBusy(true);
@@ -217,6 +220,7 @@ export function TillRefund(props: {
       setCustomerList([]);
       setCustomerTerm("");
       setNewCustomer(emptyCustomerDetails);
+      setShowCustomerErrors(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save the customer.");
     } finally {
@@ -671,7 +675,7 @@ export function TillRefund(props: {
                   ))}
                   <div className="space-y-2 border-t border-border pt-3">
                     <p className="text-sm font-medium">New customer</p>
-                    <CustomerDetailsFields value={newCustomer} onChange={setNewCustomer} disabled={busy} />
+                    <CustomerDetailsFields value={newCustomer} onChange={setNewCustomer} disabled={busy} showErrors={showCustomerErrors} />
                     <Button variant="outline" disabled={busy} onClick={() => void saveNewCustomer()}>
                       <UserPlus /> Save customer
                     </Button>

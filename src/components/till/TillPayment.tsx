@@ -59,6 +59,7 @@ export function TillPayment(props: {
   const [customerList, setCustomerList] = useState<TillCustomer[]>([]);
   const [saveNewCustomer, setSaveNewCustomer] = useState(false);
   const [newCustomer, setNewCustomer] = useState(emptyCustomerDetails);
+  const [showCustomerErrors, setShowCustomerErrors] = useState(false);
   const [voucherCode, setVoucherCode] = useState("");
   const [voucherInfo, setVoucherInfo] = useState<{ code: string; balance: number } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -168,7 +169,8 @@ export function TillPayment(props: {
       if (!paidCustomerId && saveNewCustomer) {
         const validated = customerDetailsSchema.safeParse(newCustomer);
         if (!validated.success) {
-          setError(validated.error.issues[0]?.message ?? "Check the customer details.");
+          setShowCustomerErrors(true);
+        setError("Check the customer details above.");
           return;
         }
         const saved = await saveCustomerFn({
@@ -209,6 +211,7 @@ export function TillPayment(props: {
       setVoucherInfo(null);
       setSaveNewCustomer(false);
       setNewCustomer(emptyCustomerDetails);
+      setShowCustomerErrors(false);
       props.onPaid(r);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not complete the sale.");
@@ -489,7 +492,7 @@ export function TillPayment(props: {
                 Save this customer
               </label>
               {saveNewCustomer && (
-                <CustomerDetailsFields value={newCustomer} onChange={setNewCustomer} disabled={busy} />
+                <CustomerDetailsFields value={newCustomer} onChange={setNewCustomer} disabled={busy} showErrors={showCustomerErrors} />
               )}
             </div>
           )}
