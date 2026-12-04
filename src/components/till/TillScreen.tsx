@@ -290,14 +290,18 @@ export function TillScreen() {
       setBusy(false);
     }
   }
+  const [scanError, setScanError] = useState<string | null>(null);
   async function scan(code: string) {
     if (!token || actionBusy.current || !code.trim()) return;
     try {
       const result = await scanFn({ data: { token, code } });
       if ("error" in result) {
-        toast.error(result.error);
+        setScanError(result.error);
+        toast.error(result.error, { duration: 8000 });
+        searchRef.current?.select();
         return;
       }
+      setScanError(null);
       const item = result.item;
       setSearch("");
       setDebounced("");
@@ -601,7 +605,10 @@ export function TillScreen() {
                 placeholder="Product name, SKU or barcode"
                 className="h-11 pl-10 pr-10"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setScanError(null);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
@@ -619,6 +626,7 @@ export function TillScreen() {
                   className="absolute right-1.5 top-1.5 size-8 text-muted-foreground hover:text-foreground"
                   onClick={() => {
                     setSearch("");
+                    setScanError(null);
                     searchRef.current?.focus();
                   }}
                 >
@@ -656,6 +664,14 @@ export function TillScreen() {
               <RefreshCw className={catalog.isFetching ? "animate-spin" : ""} />
             </Button>
           </div>
+          {scanError && (
+            <p
+              role="alert"
+              className="mt-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive"
+            >
+              {scanError}
+            </p>
+          )}
           {rules && !rules.lkr && (
             <p role="alert" className="mt-4 text-destructive">
               No USD/LKR rate saved. Refresh it in Currencies.
