@@ -318,6 +318,22 @@ export const tillRefundLookup = createServerFn({ method: "POST" })
     return s.loadSaleForRefund(t.db, data.receiptNo);
   });
 
+export const tillRefundSaleSearch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    tokenInput
+      .extend({
+        query: z.string().trim().max(80).default(""),
+        day: z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]).default(""),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const s = await import("./till.server");
+    const t = await s.requireTill(context.userId, context.supabase, data.token);
+    return s.searchSalesForRefund(t.db, data.query, data.day);
+  });
+
 export const completeTillRefund = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>

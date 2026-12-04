@@ -905,3 +905,66 @@ export async function postRefund(
     lines,
   };
 }
+
+export type RefundSaleMatch = {
+  receiptNo: string;
+  createdAt: string;
+  total: number;
+  currency: string;
+  customerName: string;
+  staffName: string;
+  items: string;
+};
+
+/**
+ * Helps staff find a receipt that is only partly readable: matches any words against
+ * the receipt number, customer, staff, products, SKUs and total, within the 14-day return window.
+ */
+export async function searchSalesForRefund(
+  db: SupabaseClient<Database>,
+  query: string,
+  day: string,
+): Promise<RefundSaleMatch[]> {
+  const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
+  let q = db
+    .from("till_sales")
+    .select("receipt_no,created_at,total,currency,customer_name,staff_name,lines")
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(1000);
+  if (day) {
+    const start = new Date(`${day}T00:00:00+05:30`);
+    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+    q = q.gte("created_at", start.toISOString()).lt("created_at", end.toISOString());
+  }
+  const { data, error } = await q;
+  if (error) throw new Error("Could not search the sales.");
+  const words = query.toLowerCase().replace(/,/g, "").split(/\s+/).filter(Boolean);
+  return (data ?? [])
+    .map((row) => {
+      const lines = saleLineFrom(row.lines);
+      const total = Number(row.total);
+      const hay = [
+        row.receipt_no,
+        row.customer_name,
+        row.staff_name,
+        total.toFixed(2),
+        String(Math.round(total)),
+        ...lines.flatMap((l) => [l.name, l.sku, l.detail]),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return { row, lines, total, hay };
+    })
+    .filter((r) => words.every((w) => r.hay.includes(w)))
+    .slice(0, 20)
+    .map(({ row, lines, total }) => ({
+      receiptNo: row.receipt_no,
+      createdAt: row.created_at,
+      total,
+      currency: row.currency,
+      customerName: row.customer_name,
+      staffName: row.staff_name,
+      items: lines.map((l) => `${l.quantity}× ${l.name}`).join(", "),
+    }));
+}

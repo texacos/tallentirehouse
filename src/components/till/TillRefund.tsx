@@ -12,6 +12,7 @@ import {
   tillCatalog,
   tillCustomers,
   tillRefundLookup,
+  tillRefundSaleSearch,
 } from "@/lib/till.functions";
 import {
   REFUND_WINDOW_DAYS,
@@ -27,7 +28,7 @@ import {
   parseAmountInput,
   sanitizeAmountInput,
 } from "@/lib/money-input";
-import type { RefundReceipt, TillCustomer } from "@/lib/till.server";
+import type { RefundReceipt, RefundSaleMatch, TillCustomer } from "@/lib/till.server";
 import { tillPrice, type PriceRules, type TillItem } from "@/lib/till.types";
 import { customerDetailsSchema, emptyCustomerDetails } from "@/lib/till-customer";
 import { CustomerDetailsFields } from "./CustomerDetailsFields";
@@ -54,6 +55,11 @@ export function TillRefund(props: {
 
   const [mode, setMode] = useState<Mode>("receipt");
   const [receiptNo, setReceiptNo] = useState("");
+  const searchSalesFn = useServerFn(tillRefundSaleSearch);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [helpQuery, setHelpQuery] = useState("");
+  const [helpDay, setHelpDay] = useState("");
+  const [matches, setMatches] = useState<RefundSaleMatch[] | null>(null);
   const [sale, setSale] = useState<SaleForRefund | null>(null);
   const [already, setAlready] = useState<Record<string, number>>({});
   const [alreadyTotal, setAlreadyTotal] = useState(0);
@@ -132,13 +138,28 @@ export function TillRefund(props: {
     props.onOpenChange(false);
   };
 
-  const findSale = async () => {
-    if (!props.token || !receiptNo.trim()) return;
+  const searchSales = async () => {
+    if (!props.token) return;
+    setBusy(true);
+    setError("");
+    try {
+      setMatches(await searchSalesFn({ data: { token: props.token, query: helpQuery, day: helpDay } }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not search the sales.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const findSale = async (no?: string) => {
+    if (typeof no === "string") setReceiptNo(no);
+    const wanted = typeof no === "string" ? no : receiptNo;
+    if (!props.token || !wanted.trim()) return;
     setBusy(true);
     setError("");
     setSale(null);
     try {
-      const r = await lookupFn({ data: { token: props.token, receiptNo } });
+      const r = await lookupFn({ data: { token: props.token, receiptNo: wanted } });
       if ("error" in r) {
         setError(r.error);
         return;
@@ -464,6 +485,80 @@ export function TillRefund(props: {
                     </Button>
                   </div>
                 </label>
+
+                {!sale && (
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      className="text-sm underline underline-offset-2 text-muted-foreground hover:text-foreground"
+                      onClick={() => setHelpOpen((o) => !o)}
+                    >
+                      {helpOpen ? "Hide receipt search" : "Can't read the receipt number? Search for the sale"}
+                    </button>
+                    {helpOpen && (
+                      <div className="space-y-2 rounded-md border border-border p-3">
+                        <p className="text-xs text-muted-foreground">
+                          Type anything readable: part of the number (e.g. 104), the customer, a product, a SKU or the total. Sales from the last 14 days.
+                        </p>
+                        <div className="flex gap-2">
+                          <Input
+                            placeholder="e.g. 104 vetiver purse"
+                            value={helpQuery}
+                            onChange={(e) => setHelpQuery(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                void searchSales();
+                              }
+                            }}
+                          />
+                          <Input
+                            type="date"
+                            aria-label="Sale date"
+                            className="w-40"
+                            value={helpDay}
+                            onChange={(e) => setHelpDay(e.target.value)}
+                          />
+                          <Button variant="outline" disabled={busy} onClick={() => void searchSales()}>
+                            <Search className="h-4 w-4" /> Search
+                          </Button>
+                        </div>
+                        {matches && matches.length === 0 && (
+                          <p className="text-sm text-muted-foreground">No matching sales in the last 14 days.</p>
+                        )}
+                        {matches && matches.length > 0 && (
+                          <ul className="max-h-64 divide-y divide-border overflow-y-auto text-sm">
+                            {matches.map((m) => (
+                              <li key={m.receiptNo}>
+                                <button
+                                  type="button"
+                                  className="w-full px-1 py-2 text-left hover:bg-muted"
+                                  onClick={() => {
+                                    setHelpOpen(false);
+                                    setMatches(null);
+                                    void findSale(m.receiptNo);
+                                  }}
+                                >
+                                  <span className="flex justify-between gap-2 font-medium">
+                                    <span>{m.receiptNo}</span>
+                                    <span className="tabular-nums">
+                                      {m.currency} {m.total.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                    </span>
+                                  </span>
+                                  <span className="block text-xs text-muted-foreground">
+                                    {new Date(m.createdAt).toLocaleString("en-GB")}
+                                    {m.customerName ? ` · ${m.customerName}` : ""} · {m.staffName}
+                                  </span>
+                                  <span className="block truncate text-xs text-muted-foreground">{m.items}</span>
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {sale && (
                   <div className="space-y-2 rounded-md border border-border p-3 text-sm">
