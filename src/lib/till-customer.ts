@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parsePhoneNumberFromString } from "libphonenumber-js/max";
 
 const nameField = z.string().trim().max(80, "Names must be 80 characters or fewer.").default("");
 
@@ -6,8 +7,10 @@ export const customerDetailsSchema = z.object({
   firstName: nameField,
   familyName: nameField,
   companyName: nameField,
-  phone: z.string().trim().max(40).default("").transform((value) => value.replace(/[\s()-]/g, ""))
-    .refine((value) => value === "" || /^\+[1-9]\d{6,14}$/.test(value), "Enter an international phone number with + and country code, for example +94771234567."),
+  phone: z.string().trim().max(40).default("").transform((value) => value.replace(/[\s().-]/g, ""))
+    .refine((value) => value === "" || (/^\+[1-9]\d{6,14}$/.test(value) && Boolean(parsePhoneNumberFromString(value)?.isValid())), "Enter a valid phone number with + and country code, for example +94771234567.")
+    // Store numbers in one consistent international form.
+    .transform((value) => (value ? parsePhoneNumberFromString(value)?.number ?? value : value)),
   email: z.string().trim().max(254, "Email must be 254 characters or fewer.").default("")
     .refine((value) => value === "" || z.string().email().safeParse(value).success, "Enter a valid email address."),
 }).superRefine((value, ctx) => {

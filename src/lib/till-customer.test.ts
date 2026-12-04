@@ -18,6 +18,10 @@ describe("till customer details", () => {
     const base = { companyName: "Tallentire House" };
     expect(customerDetailsSchema.safeParse({ ...base, phone: "0771234567" }).success).toBe(false);
     expect(customerDetailsSchema.safeParse({ ...base, phone: "+" }).success).toBe(false);
+    expect(customerDetailsSchema.safeParse({ ...base, phone: "+941234567" }).success).toBe(false);
+    expect(customerDetailsSchema.safeParse({ ...base, phone: "+4915" }).success).toBe(false);
+    expect(customerDetailsSchema.safeParse({ ...base, phone: "+11234567890" }).success).toBe(false);
+    expect(customerDetailsSchema.parse({ ...base, phone: "+49 30 1234 5678" }).phone).toBe("+493012345678");
     expect(customerDetailsSchema.parse({ ...base, phone: "+94 77 123 4567" }).phone).toBe("+94771234567");
   });
   it("validates email when provided on both save and entry schemas", () => {

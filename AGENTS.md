@@ -1,5 +1,5 @@
 # Architecture rules
-- Till customer entry and saving share `till-customer.ts` validation; structured names are stored separately with a derived display name for existing receipts and credit records. Why: customer identity stays reusable without breaking historical sales.
+- Till customer entry and saving share `till-customer.ts` validation (phones checked per country with libphonenumber-js and stored in E.164); structured names are stored separately with a derived display name for existing receipts and credit records. Why: customer identity stays reusable without breaking historical sales.
 - Refund customer creation uses the existing authenticated till customer-saving function and selects the returned customer ID before posting or manager review. Why: store credit must belong to a persisted customer, including on retries.
 - No-receipt refund entry precedes a read-only manager review; PIN approval posts the reviewed refund immediately, while returning to edit clears PIN entry. Why: managers must approve the final details, not an editable draft.
 - Staff test setup and cleanup must target the exact test-user UUID or a uniquely scoped staff card, assert its identity before changing it, and verify real staff remain active afterward. Why: broad ancestor/text selectors can accidentally deactivate a real staff member.
