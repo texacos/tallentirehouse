@@ -962,7 +962,7 @@ export function TillScreen() {
                               Math.max(
                                 0,
                                 Math.round(
-                                  (line.quantity - (item.unit === "metre" ? 0.25 : 1)) * 100,
+                                  (line.quantity - (item.unit === "metre" ? 0.1 : 1)) * 100,
                                 ) / 100,
                               ),
                             )
@@ -974,8 +974,8 @@ export function TillScreen() {
                           key={`${line.variantId}:${line.quantity}`}
                           aria-label={`Quantity ${item.name}`}
                           type="number"
-                          min={item.unit === "metre" ? "0.01" : "1"}
-                          step={item.unit === "metre" ? "0.01" : "1"}
+                          min={item.unit === "metre" ? "0.1" : "1"}
+                          step={item.unit === "metre" ? "0.1" : "1"}
                           defaultValue={line.quantity}
                           className="w-16 text-center"
                           disabled={busy}
@@ -995,7 +995,7 @@ export function TillScreen() {
                             void changeQuantity(
                               item,
                               Math.round(
-                                (line.quantity + (item.unit === "metre" ? 0.25 : 1)) * 100,
+                                (line.quantity + (item.unit === "metre" ? 0.1 : 1)) * 100,
                               ) / 100,
                             )
                           }

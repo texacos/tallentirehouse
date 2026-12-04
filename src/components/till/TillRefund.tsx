@@ -587,7 +587,7 @@ export function TillRefund(props: {
                             type="number"
                             min={0}
                             max={left}
-                            step={line.unit === "metre" ? "0.01" : "1"}
+                            step={line.unit === "metre" ? "0.1" : "1"}
                             defaultValue={0}
                             className="w-20 text-center"
                             disabled={busy || left <= 0}
@@ -659,8 +659,8 @@ export function TillRefund(props: {
                         <Input
                           aria-label={`Quantity of ${entry.item.name}`}
                           type="number"
-                          min={0.01}
-                          step={entry.item.unit === "metre" ? "0.01" : "1"}
+                          min={entry.item.unit === "metre" ? 0.1 : 1}
+                          step={entry.item.unit === "metre" ? "0.1" : "1"}
                           defaultValue={entry.quantity}
                           className="w-16 text-center"
                           onBlur={(e) => {
