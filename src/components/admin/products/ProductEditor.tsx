@@ -702,7 +702,8 @@ export function ProductEditor({
           </div>
 
           {variants.map((v, i) => (
-            <div key={i} className="grid gap-3 rounded-md border border-border p-4 md:grid-cols-4">
+            <div key={i} className="space-y-3 rounded-md border border-border p-4">
+              <div className="grid gap-3 md:grid-cols-4">
               <Field label="Size / label" htmlFor={`v-size-${i}`}>
                 <Input
                   id={`v-size-${i}`}
@@ -730,7 +731,6 @@ export function ProductEditor({
                   value={v.sku}
                   onChange={(e) => updateVariant(i, { sku: e.target.value })}
                 />
-                <BarcodePreview code={v.sku} />
               </Field>
               <Field label="Price (USD)" htmlFor={`v-price-${i}`}>
                 <Input
@@ -762,7 +762,9 @@ export function ProductEditor({
                   onChange={(e) => updateVariant(i, { weight_kg: Number(e.target.value) })}
                 />
               </Field>
-              <div className="sm:col-span-2 lg:col-span-3">
+              </div>
+              <div className="grid gap-4 border-t border-border pt-3 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)_auto] md:items-start">
+              <div className="min-w-0">
                 <Label>Variant image</Label>
                 <div className="mt-1.5">
                   <ImageUploader
@@ -775,7 +777,11 @@ export function ProductEditor({
                   />
                 </div>
               </div>
-              <div className="flex items-end gap-2">
+              <div className="min-w-0">
+                <Label>Barcode</Label>
+                <BarcodePreview code={v.sku} />
+              </div>
+              <div className="flex gap-2 md:flex-col md:items-stretch">
                 <Button
                   type="button"
                   variant="outline"
@@ -799,6 +805,7 @@ export function ProductEditor({
                 >
                   <Trash2 /> Remove
                 </Button>
+              </div>
               </div>
             </div>
           ))}

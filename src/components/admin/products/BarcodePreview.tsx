@@ -43,15 +43,24 @@ export function BarcodePreview({ code }: { code: string }) {
   });
   if (!code) return null;
   return (
-    <div className="mt-2 space-y-1" data-testid="barcode-preview">
-      <svg ref={ref} role="img" aria-label={`Barcode ${code}`} className="max-w-full bg-white" />
-      {aliases.data?.reprint && (
-        <p className="text-xs font-medium text-amber-700">Label needs reprinting</p>
-      )}
-      {aliases.data && aliases.data.codes.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          Old codes (still scan): {aliases.data.codes.join(", ")}
-        </p>
+    <div className="mt-2 min-w-0 space-y-1" data-testid="barcode-preview">
+      <svg ref={ref} role="img" aria-label={`Barcode ${code}`} className="h-14 max-w-full bg-white" />
+      {(aliases.data?.reprint || (aliases.data?.codes.length ?? 0) > 0) && (
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs">
+          {aliases.data?.reprint && (
+            <span className="shrink-0 rounded-sm bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800">
+              Reprint label
+            </span>
+          )}
+          {aliases.data && aliases.data.codes.length > 0 && (
+            <span
+              className="min-w-0 truncate text-muted-foreground"
+              title={`Old codes (still scan): ${aliases.data.codes.join(", ")}`}
+            >
+              Old: {aliases.data.codes.join(", ")}
+            </span>
+          )}
+        </div>
       )}
     </div>
   );
