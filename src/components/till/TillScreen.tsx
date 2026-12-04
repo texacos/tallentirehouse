@@ -1239,6 +1239,7 @@ export function TillScreen() {
         onOpenChange={setRefundOpen}
         token={token}
         staff={(boot.data?.staff ?? []).map((s) => ({ id: s.id, name: s.name, hasPin: s.hasPin }))}
+        rules={rules ?? null}
       />
       <TillVoucher
         open={voucherOpen}

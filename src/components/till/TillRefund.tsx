@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Printer, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ import {
 } from "@/lib/till-refund";
 import { printSlip } from "./print-slip";
 import type { RefundReceipt, TillCustomer } from "@/lib/till.server";
-import type { TillItem } from "@/lib/till.types";
+import { tillPrice, type PriceRules, type TillItem } from "@/lib/till.types";
 
 const fmt = (n: number, c: string) =>
   `${c} ${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -33,6 +33,7 @@ export function TillRefund(props: {
   onOpenChange: (open: boolean) => void;
   token: string | null;
   staff: { id: string; name: string; hasPin: boolean }[];
+  rules?: PriceRules | null;
 }) {
   const lookupFn = useServerFn(tillRefundLookup),
     refundFn = useServerFn(completeTillRefund),
@@ -64,6 +65,20 @@ export function TillRefund(props: {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<RefundReceipt | null>(null);
+
+  const tillValue = useMemo(() => {
+    if (!props.rules || items.length === 0) return null;
+    let sum = 0;
+    for (const e of items) {
+      const p = tillPrice(e.item.usd, "LKR", props.rules);
+      if (p === null) return null;
+      sum += p * e.quantity;
+    }
+    return Math.round(sum * 100) / 100;
+  }, [items, props.rules]);
+  useEffect(() => {
+    setAmount(tillValue === null ? "" : String(tillValue));
+  }, [tillValue]);
 
   const quote = useMemo(() => {
     if (mode !== "receipt" || !sale) return null;
@@ -531,7 +546,8 @@ export function TillRefund(props: {
                   ))}
                   {items.length > 0 && (
                     <p className="text-xs text-muted-foreground">
-                      The refund cannot be more than what these items cost at the till today.
+                      The refund cannot be more than what these items cost at the till today
+                    {tillValue !== null ? ` (${fmt(tillValue, "LKR")})` : ""}.
                     </p>
                   )}
                 </div>
