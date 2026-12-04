@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -92,18 +92,6 @@ function CurrenciesAdmin() {
         The indicative USD/LKR spot rate published by the Central Bank of Sri
         Lanka. Fetched automatically every Monday at 10:00 Sri Lanka time.
       </p>
-      <div className="mt-4 flex gap-4 text-sm">
-        <Link to="/admin/products" className="underline underline-offset-4">
-          Products dashboard
-        </Link>
-        <Link to="/admin/orders" className="underline underline-offset-4">
-          Web Orders
-        </Link>
-        <Link to="/admin/shipping" className="underline underline-offset-4">
-          Shipping dashboard
-        </Link>
-      </div>
-
       <div className="mt-8 rounded-md border border-border bg-muted/30 px-6 py-6">
         <div className="flex flex-wrap items-start justify-between gap-6">
           <div>

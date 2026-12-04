@@ -184,15 +184,6 @@ function AdminHeroPage() {
         section.
       </p>
 
-      <div className="mt-4 flex flex-wrap gap-4 text-sm">
-        <Link to="/admin/products" className="underline underline-offset-4">
-          Products dashboard
-        </Link>
-        <Link to="/admin/shipping" className="underline underline-offset-4">
-          Shipping dashboard
-        </Link>
-      </div>
-
       <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-secondary/30 px-5 py-4">
         <div className="flex items-center gap-2 text-sm">
           <span

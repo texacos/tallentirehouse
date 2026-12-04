@@ -190,15 +190,6 @@ function OrdersAdmin() {
         Every order placed through the shop, with its payment status, fulfilment
         progress and whether it was taken in test or live mode.
       </p>
-      <div className="mt-4 flex gap-4 text-sm">
-        <Link to="/admin/products" className="underline underline-offset-4">
-          Products dashboard
-        </Link>
-        <Link to="/admin/shipping" className="underline underline-offset-4">
-          Shipping dashboard
-        </Link>
-      </div>
-
       {/* Payment mode */}
       <div className="mt-8 flex flex-wrap items-center gap-4 rounded-md border border-border bg-muted/30 px-4 py-3">
         <div className="flex items-center gap-3">

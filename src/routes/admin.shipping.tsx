@@ -76,12 +76,6 @@ function ShippingAdmin() {
         Carriers, rate tables, country rules, surcharges and messages — all
         carrier-agnostic, so a second courier can be added at any time.
       </p>
-      <div className="mt-4">
-        <Link to="/admin/products" className="text-sm underline underline-offset-4">
-          Go to products dashboard
-        </Link>
-      </div>
-
       <div className="mt-8 max-w-2xl space-y-2 rounded-md border border-border bg-muted/30 px-4 py-3">
         <Label htmlFor="shipping-note" className="text-sm">
           Shipping note shown on every in-stock product page
