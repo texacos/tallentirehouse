@@ -12,7 +12,8 @@
 - [x] Till payments (cash, card, bank transfer), VAT rules, receipts, Shop stock deduction
 - [x] Online orders deduct Shop first, then Studio
 - [x] 15-minute website checkout stock hold
-- [ ] Refunds, end-of-day closing and Zoho/Excel reports (later stages)
+- [x] Till refunds and returns (14-day window, restock to Shop, original method or store credit, manager PIN for no-receipt), gift vouchers and store credit (never expire), saved customers
+- [ ] End-of-day closing and Zoho/Excel reports (later stages)
 - [x] VAT treatment approved by accountant
 - [x] Rounding: LKR 50, EUR 1, editable in Currencies
 - [x] Make variant stock editable directly in the product Inventory tab and verify saving

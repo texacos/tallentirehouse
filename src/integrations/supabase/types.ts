@@ -370,6 +370,68 @@ export type Database = {
         }
         Relationships: []
       }
+      credit_movements: {
+        Row: {
+          actor_id: string | null
+          amount: number
+          balance_after: number
+          created_at: string
+          customer_id: string
+          id: string
+          kind: string
+          note: string
+          refund_id: string | null
+          sale_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          amount: number
+          balance_after: number
+          created_at?: string
+          customer_id: string
+          id?: string
+          kind: string
+          note?: string
+          refund_id?: string | null
+          sale_id?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          amount?: number
+          balance_after?: number
+          created_at?: string
+          customer_id?: string
+          id?: string
+          kind?: string
+          note?: string
+          refund_id?: string | null
+          sale_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "credit_movements_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "credit_movements_refund_id_fkey"
+            columns: ["refund_id"]
+            isOneToOne: false
+            referencedRelation: "till_refunds"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "credit_movements_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "till_sales"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       currency_rates: {
         Row: {
           base: string
@@ -431,6 +493,88 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      customers: {
+        Row: {
+          created_at: string
+          credit_lkr: number
+          email: string
+          id: string
+          name: string
+          notes: string
+          phone: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          credit_lkr?: number
+          email?: string
+          id?: string
+          name: string
+          notes?: string
+          phone?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          credit_lkr?: number
+          email?: string
+          id?: string
+          name?: string
+          notes?: string
+          phone?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      gift_vouchers: {
+        Row: {
+          amount_lkr: number
+          balance_lkr: number
+          code: string
+          created_at: string
+          customer_id: string | null
+          id: string
+          issued_by: string | null
+          note: string
+          sale_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_lkr: number
+          balance_lkr: number
+          code: string
+          created_at?: string
+          customer_id?: string | null
+          id?: string
+          issued_by?: string | null
+          note?: string
+          sale_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          amount_lkr?: number
+          balance_lkr?: number
+          code?: string
+          created_at?: string
+          customer_id?: string | null
+          id?: string
+          issued_by?: string | null
+          note?: string
+          sale_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gift_vouchers_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       hero_slides: {
         Row: {
@@ -1559,6 +1703,34 @@ export type Database = {
           },
         ]
       }
+      till_approvals: {
+        Row: {
+          action: string
+          created_at: string
+          expires_at: string
+          host_user_id: string
+          staff_user_id: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          created_at?: string
+          expires_at: string
+          host_user_id: string
+          staff_user_id: string
+          token_hash: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          expires_at?: string
+          host_user_id?: string
+          staff_user_id?: string
+          token_hash?: string
+        }
+        Relationships: []
+      }
       till_held_baskets: {
         Row: {
           bill_discount: Json | null
@@ -1605,6 +1777,117 @@ export type Database = {
           },
         ]
       }
+      till_refunds: {
+        Row: {
+          approver_name: string
+          approver_user_id: string | null
+          card_fee: number
+          created_at: string
+          credit_lkr: number
+          currency: string
+          customer_id: string | null
+          destination: string
+          id: string
+          lines: NonNullable<Json>
+          location_id: string
+          method: string
+          note: string
+          receipt_no: string
+          refund_no: string
+          register_id: string
+          restock: string
+          sale_id: string | null
+          staff_name: string
+          staff_user_id: string
+          total: number
+          vat_amount: number
+          vat_applied: boolean
+          vat_base: number
+        }
+        ComputedFields: never
+        Insert: {
+          approver_name?: string
+          approver_user_id?: string | null
+          card_fee?: number
+          created_at?: string
+          credit_lkr?: number
+          currency: string
+          customer_id?: string | null
+          destination: string
+          id: string
+          lines: NonNullable<Json>
+          location_id: string
+          method: string
+          note?: string
+          receipt_no?: string
+          refund_no: string
+          register_id: string
+          restock?: string
+          sale_id?: string | null
+          staff_name?: string
+          staff_user_id: string
+          total: number
+          vat_amount?: number
+          vat_applied?: boolean
+          vat_base?: number
+        }
+        Update: {
+          approver_name?: string
+          approver_user_id?: string | null
+          card_fee?: number
+          created_at?: string
+          credit_lkr?: number
+          currency?: string
+          customer_id?: string | null
+          destination?: string
+          id?: string
+          lines?: NonNullable<Json>
+          location_id?: string
+          method?: string
+          note?: string
+          receipt_no?: string
+          refund_no?: string
+          register_id?: string
+          restock?: string
+          sale_id?: string | null
+          staff_name?: string
+          staff_user_id?: string
+          total?: number
+          vat_amount?: number
+          vat_applied?: boolean
+          vat_base?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "till_refunds_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "till_refunds_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "till_refunds_register_id_fkey"
+            columns: ["register_id"]
+            isOneToOne: false
+            referencedRelation: "registers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "till_refunds_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "till_sales"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       till_sales: {
         Row: {
           bill_discount: Json | null
@@ -1613,6 +1896,7 @@ export type Database = {
           change_due: number | null
           created_at: string
           currency: string
+          customer_id: string | null
           customer_name: string
           discount_total: number
           id: string
@@ -1640,6 +1924,7 @@ export type Database = {
           change_due?: number | null
           created_at?: string
           currency: string
+          customer_id?: string | null
           customer_name?: string
           discount_total?: number
           id: string
@@ -1666,6 +1951,7 @@ export type Database = {
           change_due?: number | null
           created_at?: string
           currency?: string
+          customer_id?: string | null
           customer_name?: string
           discount_total?: number
           id?: string
@@ -1686,6 +1972,13 @@ export type Database = {
           vat_rate?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "till_sales_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "till_sales_location_id_fkey"
             columns: ["location_id"]
@@ -1745,6 +2038,98 @@ export type Database = {
           },
         ]
       }
+      till_voucher_sales: {
+        Row: {
+          amount_lkr: number
+          card_fee: number
+          change_currency: string | null
+          change_due: number | null
+          code: string
+          created_at: string
+          currency: string
+          customer_id: string | null
+          id: string
+          location_id: string
+          payment_method: string
+          payments: NonNullable<Json>
+          receipt_no: string
+          register_id: string
+          staff_name: string
+          staff_user_id: string
+          tendered: number | null
+          vat_amount: number
+          vat_applied: boolean
+          vat_base: number
+        }
+        ComputedFields: never
+        Insert: {
+          amount_lkr: number
+          card_fee?: number
+          change_currency?: string | null
+          change_due?: number | null
+          code: string
+          created_at?: string
+          currency: string
+          customer_id?: string | null
+          id: string
+          location_id: string
+          payment_method: string
+          payments?: NonNullable<Json>
+          receipt_no: string
+          register_id: string
+          staff_name?: string
+          staff_user_id: string
+          tendered?: number | null
+          vat_amount?: number
+          vat_applied?: boolean
+          vat_base?: number
+        }
+        Update: {
+          amount_lkr?: number
+          card_fee?: number
+          change_currency?: string | null
+          change_due?: number | null
+          code?: string
+          created_at?: string
+          currency?: string
+          customer_id?: string | null
+          id?: string
+          location_id?: string
+          payment_method?: string
+          payments?: NonNullable<Json>
+          receipt_no?: string
+          register_id?: string
+          staff_name?: string
+          staff_user_id?: string
+          tendered?: number | null
+          vat_amount?: number
+          vat_applied?: boolean
+          vat_base?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "till_voucher_sales_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "till_voucher_sales_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "till_voucher_sales_register_id_fkey"
+            columns: ["register_id"]
+            isOneToOne: false
+            referencedRelation: "registers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -1794,6 +2179,58 @@ export type Database = {
           },
         ]
       }
+      voucher_movements: {
+        Row: {
+          actor_id: string | null
+          amount: number
+          balance_after: number
+          created_at: string
+          id: string
+          kind: string
+          note: string
+          sale_id: string | null
+          voucher_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          amount: number
+          balance_after: number
+          created_at?: string
+          id?: string
+          kind: string
+          note?: string
+          sale_id?: string | null
+          voucher_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          amount?: number
+          balance_after?: number
+          created_at?: string
+          id?: string
+          kind?: string
+          note?: string
+          sale_id?: string | null
+          voucher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "voucher_movements_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "till_sales"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "voucher_movements_voucher_id_fkey"
+            columns: ["voucher_id"]
+            isOneToOne: false
+            referencedRelation: "gift_vouchers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -1811,6 +2248,17 @@ export type Database = {
           product_id: string
           sku: string
         }[]
+      }
+      finish_till_approval_attempt: {
+        Args: {
+          p_action: string
+          p_expected_hash: string
+          p_host: string
+          p_staff: string
+          p_token_hash: string
+          p_verified: boolean
+        }
+        Returns: string
       }
       finish_till_pin_attempt: {
         Args: {
@@ -1831,7 +2279,9 @@ export type Database = {
         Args: { p_minutes?: number; p_order: string }
         Returns: string
       }
+      post_gift_voucher_sale: { Args: { p_sale: Json }; Returns: Json }
       post_online_order_stock: { Args: { p_order: string }; Returns: undefined }
+      post_till_refund: { Args: { p_refund: Json }; Returns: string }
       post_till_sale: { Args: { p_sale: Json }; Returns: string }
       release_order_holds: { Args: { p_order: string }; Returns: undefined }
       transfer_product_stock: {

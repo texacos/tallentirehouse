@@ -169,6 +169,20 @@
       "when": 1796372382660,
       "tag": "0023_till_split_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796373630616,
+      "tag": "0024_till_refunds_vouchers_credit_customers",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796374055633,
+      "tag": "0025_index_till_refund_credit_columns",
+      "breakpoints": true
     }
   ]
 }

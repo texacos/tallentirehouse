@@ -17,6 +17,8 @@ import {
   X,
   ChevronRight,
   AlertTriangle,
+  Ticket,
+  Undo2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -64,6 +66,8 @@ import {
 } from "@/lib/till.types";
 import { calculateTillBasket, priceTillLine } from "@/lib/till-discount";
 import { TillPayment, TillReceipt } from "./TillPayment";
+import { TillRefund } from "./TillRefund";
+import { TillVoucher } from "./TillVoucher";
 import type { SaleReceipt } from "@/lib/till-sale";
 const money = (n: number | null, currency: TillCurrency) =>
   n === null ? "—" : `${currency} ${n.toLocaleString("en-GB", { maximumFractionDigits: 2 })}`;
@@ -103,6 +107,8 @@ export function TillScreen() {
     [clearOpen, setClearOpen] = useState(false),
     [holdName, setHoldName] = useState("");
   const [payOpen, setPayOpen] = useState(false),
+    [refundOpen, setRefundOpen] = useState(false),
+    [voucherOpen, setVoucherOpen] = useState(false),
     [receipt, setReceipt] = useState<SaleReceipt | null>(null);
   const activity = useRef(Date.now()),
     lastTouch = useRef(Date.now()),
@@ -594,6 +600,14 @@ export function TillScreen() {
           <span className="text-sm">
             {catalog.data?.staffName ?? boot.data?.staff.find((s) => s.id === staffId)?.name}
           </span>
+          <Button variant="outline" onClick={() => setVoucherOpen(true)}>
+            <Ticket />
+            Voucher
+          </Button>
+          <Button variant="outline" onClick={() => setRefundOpen(true)}>
+            <Undo2 />
+            Refund
+          </Button>
           <Button variant="outline" onClick={() => setHeldOpen(true)}>
             <Pause />
             Held baskets
@@ -1220,6 +1234,18 @@ export function TillScreen() {
         }}
       />
       <TillReceipt receipt={receipt} onClose={() => setReceipt(null)} />
+      <TillRefund
+        open={refundOpen}
+        onOpenChange={setRefundOpen}
+        token={token}
+        staff={(boot.data?.staff ?? []).map((s) => ({ id: s.id, name: s.name, hasPin: s.hasPin }))}
+      />
+      <TillVoucher
+        open={voucherOpen}
+        onOpenChange={setVoucherOpen}
+        token={token}
+        rules={rules ?? null}
+      />
       <Dialog open={holdOpen} onOpenChange={setHoldOpen}>
         <DialogContent>
           <DialogTitle>Hold basket</DialogTitle>

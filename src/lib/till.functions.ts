@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { basketSchema, discountSchema, tokenSchema, canUseTill } from "./till.types";
-import { saleInput } from "./till-sale";
+import { paymentSchema, saleInput } from "./till-sale";
 const tokenInput = z.object({ token: tokenSchema });
 export const tillBootstrap = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -220,4 +220,135 @@ export const completeTillSale = createServerFn({ method: "POST" })
     const s = await import("./till.server");
     const t = await s.requireTill(context.userId, context.supabase, data.token);
     return s.postSale(t, data);
+  });
+
+/* ── Saved customers ─────────────────────────────────────────────────────── */
+
+export const tillCustomers = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    tokenInput.extend({ search: z.string().max(80).default("") }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const s = await import("./till.server");
+    const t = await s.requireTill(context.userId, context.supabase, data.token);
+    return s.searchCustomers(t.db, data.search);
+  });
+
+export const saveTillCustomer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    tokenInput
+      .extend({
+        id: z.string().uuid().nullable().default(null),
+        name: z.string().trim().min(1).max(80),
+        phone: z.string().trim().max(40).default(""),
+        email: z.string().trim().max(80).default(""),
+        notes: z.string().trim().max(300).default(""),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const s = await import("./till.server");
+    const t = await s.requireTill(context.userId, context.supabase, data.token);
+    return s.saveCustomer(t.db, {
+      id: data.id,
+      name: data.name,
+      phone: data.phone,
+      email: data.email,
+      notes: data.notes,
+    });
+  });
+
+/* ── Gift vouchers ───────────────────────────────────────────────────────── */
+
+export const tillVoucherLookup = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => tokenInput.extend({ code: z.string().max(60) }).parse(d))
+  .handler(async ({ context, data }) => {
+    const s = await import("./till.server");
+    const t = await s.requireTill(context.userId, context.supabase, data.token);
+    return s.voucherBalance(t.db, data.code);
+  });
+
+export const issueTillVoucher = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    tokenInput
+      .extend({
+        amountLkr: z.number().finite().positive().max(1e7),
+        payments: z.array(paymentSchema).min(1, "Add a payment.").max(8),
+        note: z.string().trim().max(120).default(""),
+        customerId: z.string().uuid().nullable().default(null),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const s = await import("./till.server");
+    const t = await s.requireTill(context.userId, context.supabase, data.token);
+    return s.issueVoucher(t, data);
+  });
+
+/* ── Refunds, returns and manager approval ───────────────────────────────── */
+
+export const approveTillRefund = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    tokenInput
+      .extend({
+        staffId: z.string().uuid(),
+        pin: z.string().regex(/^\d{4,6}$/),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const s = await import("./till.server");
+    const t = await s.requireTill(context.userId, context.supabase, data.token);
+    return s.approveTillAction(
+      t.db,
+      t.session.host_user_id,
+      data.staffId,
+      data.pin,
+      s.REFUND_NO_RECEIPT_ACTION,
+    );
+  });
+
+export const tillRefundLookup = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => tokenInput.extend({ receiptNo: z.string().max(40) }).parse(d))
+  .handler(async ({ context, data }) => {
+    const s = await import("./till.server");
+    const t = await s.requireTill(context.userId, context.supabase, data.token);
+    return s.loadSaleForRefund(t.db, data.receiptNo);
+  });
+
+export const completeTillRefund = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    tokenInput
+      .extend({
+        refundId: z.string().uuid(),
+        receiptNo: z.string().trim().max(40).default(""),
+        requests: z
+          .array(
+            z.object({
+              variantId: z.string().uuid(),
+              quantity: z.number().finite().positive().max(100000),
+            }),
+          )
+          .min(1)
+          .max(200),
+        goodwillAmount: z.number().finite().min(0).max(1e7).nullable().default(null),
+        destination: z.enum(["original", "store_credit"]),
+        restock: z.enum(["sellable", "damaged", "none"]).default("sellable"),
+        customerId: z.string().uuid().nullable().default(null),
+        note: z.string().trim().max(200).default(""),
+        approvalToken: z.string().nullable().default(null),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const s = await import("./till.server");
+    const t = await s.requireTill(context.userId, context.supabase, data.token);
+    return s.postRefund(t, data);
   });

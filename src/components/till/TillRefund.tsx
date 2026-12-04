@@ -1,0 +1,642 @@
+import { useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { Printer, Search, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  approveTillRefund,
+  completeTillRefund,
+  tillCatalog,
+  tillCustomers,
+  tillRefundLookup,
+} from "@/lib/till.functions";
+import {
+  REFUND_WINDOW_DAYS,
+  refundQuote,
+  type RefundDestination,
+  type RestockChoice,
+  type SaleForRefund,
+} from "@/lib/till-refund";
+import { printSlip } from "./print-slip";
+import type { RefundReceipt, TillCustomer } from "@/lib/till.server";
+import type { TillItem } from "@/lib/till.types";
+
+const fmt = (n: number, c: string) =>
+  `${c} ${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+type Mode = "receipt" | "none";
+
+export function TillRefund(props: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  token: string | null;
+  staff: { id: string; name: string; hasPin: boolean }[];
+}) {
+  const lookupFn = useServerFn(tillRefundLookup),
+    refundFn = useServerFn(completeTillRefund),
+    approveFn = useServerFn(approveTillRefund),
+    customersFn = useServerFn(tillCustomers),
+    catalogFn = useServerFn(tillCatalog);
+
+  const [mode, setMode] = useState<Mode>("receipt");
+  const [receiptNo, setReceiptNo] = useState("");
+  const [sale, setSale] = useState<SaleForRefund | null>(null);
+  const [already, setAlready] = useState<Record<string, number>>({});
+  const [alreadyTotal, setAlreadyTotal] = useState(0);
+  const [requests, setRequests] = useState<Record<string, number>>({});
+  const [items, setItems] = useState<{ item: TillItem; quantity: number }[]>([]);
+  const [search, setSearch] = useState("");
+  const [found, setFound] = useState<TillItem[]>([]);
+  const [amount, setAmount] = useState("");
+  const [destination, setDestination] = useState<RefundDestination>("original");
+  const [restock, setRestock] = useState<RestockChoice>("sellable");
+  const [note, setNote] = useState("");
+  const [customerId, setCustomerId] = useState<string | null>(null);
+  const [customerName, setCustomerName] = useState("");
+  const [customerTerm, setCustomerTerm] = useState("");
+  const [customerList, setCustomerList] = useState<TillCustomer[]>([]);
+  const [approverId, setApproverId] = useState("");
+  const [pin, setPin] = useState("");
+  const [approvalToken, setApprovalToken] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<RefundReceipt | null>(null);
+
+  const quote = useMemo(() => {
+    if (mode !== "receipt" || !sale) return null;
+    const list = Object.entries(requests)
+      .filter(([, q]) => q > 0)
+      .map(([variantId, quantity]) => ({ variantId, quantity }));
+    return list.length ? refundQuote(sale, list, already, alreadyTotal) : null;
+  }, [mode, sale, requests, already, alreadyTotal]);
+
+  const reset = () => {
+    setMode("receipt");
+    setReceiptNo("");
+    setSale(null);
+    setAlready({});
+    setAlreadyTotal(0);
+    setRequests({});
+    setItems([]);
+    setSearch("");
+    setFound([]);
+    setAmount("");
+    setDestination("original");
+    setRestock("sellable");
+    setNote("");
+    setCustomerId(null);
+    setCustomerName("");
+    setCustomerTerm("");
+    setCustomerList([]);
+    setApproverId("");
+    setPin("");
+    setApprovalToken(null);
+    setError("");
+    setResult(null);
+  };
+
+  const close = () => {
+    reset();
+    props.onOpenChange(false);
+  };
+
+  const findSale = async () => {
+    if (!props.token || !receiptNo.trim()) return;
+    setBusy(true);
+    setError("");
+    setSale(null);
+    try {
+      const r = await lookupFn({ data: { token: props.token, receiptNo } });
+      if ("error" in r) {
+        setError(r.error);
+        return;
+      }
+      setSale(r.sale);
+      setAlready(r.already);
+      setAlreadyTotal(r.alreadyTotal);
+      setRequests({});
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not look up that receipt.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const searchProducts = async () => {
+    if (!props.token) return;
+    setBusy(true);
+    setError("");
+    try {
+      const r = await catalogFn({
+        data: { token: props.token, search, categories: [], page: 0 },
+      });
+      setFound(r.items.slice(0, 12));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not search products.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const searchCustomer = async () => {
+    if (!props.token) return;
+    setBusy(true);
+    setError("");
+    try {
+      setCustomerList(await customersFn({ data: { token: props.token, search: customerTerm } }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load saved customers.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const approve = async () => {
+    if (!props.token || !approverId || pin.length < 4) return;
+    setBusy(true);
+    setError("");
+    try {
+      const r = await approveFn({ data: { token: props.token, staffId: approverId, pin } });
+      if ("error" in r) {
+        setError(r.error);
+        return;
+      }
+      setApprovalToken(r.token);
+      setPin("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not record the approval.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submit = async () => {
+    if (!props.token) return;
+    setBusy(true);
+    setError("");
+    try {
+      const r = await refundFn({
+        data: {
+          token: props.token,
+          refundId: crypto.randomUUID(),
+          receiptNo: mode === "receipt" ? receiptNo : "",
+          requests:
+            mode === "receipt"
+              ? Object.entries(requests)
+                  .filter(([, q]) => q > 0)
+                  .map(([variantId, quantity]) => ({ variantId, quantity }))
+              : items.map((entry) => ({ variantId: entry.item.id, quantity: entry.quantity })),
+          goodwillAmount: mode === "none" ? Number(amount || 0) : null,
+          destination,
+          restock,
+          customerId,
+          note,
+          approvalToken: mode === "none" ? approvalToken : null,
+        },
+      });
+      if ("error" in r) {
+        setError(r.error);
+        return;
+      }
+      setResult(r);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not post the refund.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const ready =
+    !busy &&
+    (mode === "receipt"
+      ? Boolean(sale && quote && !("error" in quote))
+      : Boolean(
+          approvalToken &&
+            items.length &&
+            Number(amount) > 0 &&
+            (destination === "original" || customerId),
+        )) &&
+    (destination === "original" || Boolean(customerId));
+
+  return (
+    <Dialog
+      open={props.open}
+      onOpenChange={(o) => {
+        if (!o) close();
+      }}
+    >
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogTitle>Refund and return</DialogTitle>
+        <DialogDescription>
+          Returns are accepted for {REFUND_WINDOW_DAYS} days from the sale.
+        </DialogDescription>
+
+        {result ? (
+          <div className="space-y-4">
+            <div id="till-refund-slip" className="space-y-3 font-mono text-xs">
+              <div className="text-center">
+                <p className="text-sm font-semibold">Tallentire House</p>
+                <p>Shop, Galle Fort</p>
+                <p>REFUND {result.refundNo}</p>
+                <p>{new Date(result.createdAt).toLocaleString("en-GB")}</p>
+                <p>Served by {result.staffName}</p>
+                {result.receiptNo && <p>Against receipt {result.receiptNo}</p>}
+                {result.approverName && <p>Approved by {result.approverName}</p>}
+                {result.customerName && <p>Customer: {result.customerName}</p>}
+              </div>
+              <div className="border-y border-dashed border-border py-2">
+                {result.lines.map((line) => (
+                  <div key={`${line.sku}-${line.quantity}`} className="flex justify-between gap-2">
+                    <span className="min-w-0">
+                      {line.name}
+                      {line.detail && ` (${line.detail})`}
+                      <br />
+                      {line.quantity} {line.unit === "metre" ? "m" : "×"} · {line.sku}
+                    </span>
+                    <span className="shrink-0">{fmt(line.refund, result.currency)}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-between font-semibold">
+                <span>Refunded</span>
+                <span>{fmt(result.total, result.currency)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>
+                  {result.destination === "store_credit" ? "Added as store credit" : "Paid back by"}{" "}
+                  {result.method.replace("_", " ")}
+                </span>
+                <span>
+                  {result.destination === "store_credit"
+                    ? fmt(result.credit, "LKR")
+                    : fmt(result.total, result.currency)}
+                </span>
+              </div>
+              <p>
+                Stock returned:{" "}
+                {result.restock === "sellable"
+                  ? "back on the shelf"
+                  : result.restock === "damaged"
+                    ? "set aside as damaged"
+                    : "not put back"}
+              </p>
+              {result.note && <p>Note: {result.note}</p>}
+            </div>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={() => printSlip("till-refund-slip")}
+              >
+                <Printer />
+                Print refund slip
+              </Button>
+              <Button className="flex-1" onClick={reset}>
+                Another refund
+              </Button>
+              <Button variant="ghost" onClick={close}>
+                Done
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex gap-2" role="radiogroup" aria-label="Refund type">
+              <Button
+                size="sm"
+                role="radio"
+                aria-checked={mode === "receipt"}
+                variant={mode === "receipt" ? "default" : "outline"}
+                onClick={() => {
+                  setMode("receipt");
+                  setError("");
+                }}
+              >
+                With a receipt
+              </Button>
+              <Button
+                size="sm"
+                role="radio"
+                aria-checked={mode === "none"}
+                variant={mode === "none" ? "default" : "outline"}
+                onClick={() => {
+                  setMode("none");
+                  setError("");
+                }}
+              >
+                No receipt
+              </Button>
+            </div>
+
+            {mode === "receipt" ? (
+              <div className="space-y-3">
+                <label className="block text-sm">
+                  Receipt number
+                  <div className="flex gap-2">
+                    <Input
+                      autoFocus
+                      placeholder="S-001001"
+                      maxLength={20}
+                      value={receiptNo}
+                      onChange={(e) => setReceiptNo(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void findSale();
+                        }
+                      }}
+                    />
+                    <Button variant="outline" disabled={busy || !receiptNo.trim()} onClick={() => void findSale()}>
+                      Find
+                    </Button>
+                  </div>
+                </label>
+
+                {sale && (
+                  <div className="space-y-2 rounded-md border border-border p-3 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">{sale.receiptNo}</span>
+                      <span>{new Date(sale.createdAt).toLocaleString("en-GB")}</span>
+                    </div>
+                    <div className="flex justify-between font-medium">
+                      <span>Sale total</span>
+                      <span className="tabular-nums">{fmt(sale.total, sale.currency)}</span>
+                    </div>
+                    {sale.lines.map((line) => {
+                      const left = line.quantity - (already[line.variantId] ?? 0);
+                      return (
+                        <div key={line.variantId} className="flex items-center justify-between gap-2 border-t border-border pt-2">
+                          <div className="min-w-0">
+                            <p className="truncate">{line.name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {line.detail ? `${line.detail} · ` : ""}
+                              {line.sku} · {left}
+                              {line.unit === "metre" ? " m" : ""} left to return
+                            </p>
+                          </div>
+                          <Input
+                            aria-label={`Quantity to return of ${line.name}`}
+                            type="number"
+                            min={0}
+                            max={left}
+                            step={line.unit === "metre" ? "0.01" : "1"}
+                            defaultValue={0}
+                            className="w-20 text-center"
+                            disabled={busy || left <= 0}
+                            onBlur={(e) => {
+                              const quantity = Math.min(left, Math.max(0, Number(e.target.value)));
+                              setRequests((prev) => ({ ...prev, [line.variantId]: quantity }));
+                            }}
+                          />
+                        </div>
+                      );
+                    })}
+                    {quote && !("error" in quote) && (
+                      <div className="flex justify-between border-t border-border pt-2 font-medium">
+                        <span>To refund</span>
+                        <span className="tabular-nums">{fmt(quote.total, sale.currency)}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  A manager's PIN is needed for a refund without a receipt, and the amount cannot
+                  be more than what these items cost at the till today.
+                </p>
+                <div className="rounded-md border border-border p-3 space-y-2">
+                  <p className="text-sm font-medium">Manager approval</p>
+                  {approvalToken ? (
+                    <p className="text-sm text-accent">Approved — you can post the refund.</p>
+                  ) : (
+                    <div className="flex gap-2">
+                      <select
+                        aria-label="Approving manager"
+                        className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm"
+                        value={approverId}
+                        onChange={(e) => setApproverId(e.target.value)}
+                      >
+                        <option value="">Select manager</option>
+                        {props.staff
+                          .filter((s) => s.hasPin)
+                          .map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}
+                            </option>
+                          ))}
+                      </select>
+                      <Input
+                        aria-label="Manager PIN"
+                        className="w-24 text-center"
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={pin}
+                        onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+                      />
+                      <Button variant="outline" disabled={busy || !approverId || pin.length < 4} onClick={() => void approve()}>
+                        Approve
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-md border border-border p-3 space-y-2">
+                  <p className="text-sm font-medium">Items being returned</p>
+                  <div className="flex gap-2">
+                    <Input
+                      placeholder="Search a product"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void searchProducts();
+                        }
+                      }}
+                    />
+                    <Button variant="outline" disabled={busy} onClick={() => void searchProducts()}>
+                      <Search />
+                      Search
+                    </Button>
+                  </div>
+                  {found.map((item) => (
+                    <div key={item.id} className="flex items-center justify-between gap-2 text-sm">
+                      <span className="min-w-0 truncate">
+                        {item.name}
+                        {item.size ? ` · ${item.size}` : ""} · {item.sku}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => {
+                          setItems((prev) =>
+                            prev.some((e) => e.item.id === item.id)
+                              ? prev
+                              : [...prev, { item, quantity: item.unit === "metre" ? 1 : 1 }],
+                          );
+                          setFound([]);
+                        }}
+                      >
+                        Add
+                      </Button>
+                    </div>
+                  ))}
+                  {items.map((entry) => (
+                    <div key={entry.item.id} className="flex items-center justify-between gap-2 text-sm">
+                      <span className="min-w-0 truncate">{entry.item.name}</span>
+                      <div className="flex items-center gap-1">
+                        <Input
+                          aria-label={`Quantity of ${entry.item.name}`}
+                          type="number"
+                          min={0.01}
+                          step={entry.item.unit === "metre" ? "0.01" : "1"}
+                          defaultValue={entry.quantity}
+                          className="w-16 text-center"
+                          onBlur={(e) => {
+                            const quantity = Math.max(0.01, Number(e.target.value));
+                            setItems((prev) =>
+                              prev.map((en) => (en.item.id === entry.item.id ? { ...en, quantity } : en)),
+                            );
+                          }}
+                        />
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label={`Remove ${entry.item.name}`}
+                          onClick={() => setItems((prev) => prev.filter((en) => en.item.id !== entry.item.id))}
+                        >
+                          <X className="size-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                  {items.length > 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      The refund cannot be more than what these items cost at the till today.
+                    </p>
+                  )}
+                </div>
+
+                <label className="block text-sm">
+                  Amount to refund (LKR)
+                  <Input
+                    inputMode="decimal"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                  />
+                </label>
+              </div>
+            )}
+
+            <div className="space-y-2 rounded-md border border-border p-3">
+              <p className="text-sm font-medium">Where the money goes</p>
+              <div className="flex gap-2" role="radiogroup" aria-label="Refund destination">
+                <Button
+                  size="sm"
+                  role="radio"
+                  aria-checked={destination === "original"}
+                  variant={destination === "original" ? "default" : "outline"}
+                  onClick={() => setDestination("original")}
+                >
+                  Back the way they paid
+                </Button>
+                <Button
+                  size="sm"
+                  role="radio"
+                  aria-checked={destination === "store_credit"}
+                  variant={destination === "store_credit" ? "default" : "outline"}
+                  onClick={() => setDestination("store_credit")}
+                >
+                  Store credit
+                </Button>
+              </div>
+              {destination === "store_credit" && (
+                <div className="space-y-2">
+                  <div className="flex gap-2">
+                    <Input
+                      placeholder="Find a saved customer"
+                      value={customerTerm}
+                      onChange={(e) => setCustomerTerm(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void searchCustomer();
+                        }
+                      }}
+                    />
+                    <Button variant="outline" disabled={busy} onClick={() => void searchCustomer()}>
+                      Find
+                    </Button>
+                  </div>
+                  {customerName && <p className="text-sm">For {customerName}</p>}
+                  {customerList.map((c) => (
+                    <div key={c.id} className="flex items-center justify-between gap-2 text-sm">
+                      <span className="min-w-0 truncate">
+                        {c.name} · credit {fmt(c.credit, "LKR")}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setCustomerId(c.id);
+                          setCustomerName(c.name);
+                        }}
+                      >
+                        Choose
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2 rounded-md border border-border p-3">
+              <p className="text-sm font-medium">What happens to the items</p>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Restock choice">
+                {(
+                  [
+                    ["sellable", "Back on the shelf"],
+                    ["damaged", "Set aside as damaged"],
+                    ["none", "Not put back"],
+                  ] as [RestockChoice, string][]
+                ).map(([value, label]) => (
+                  <Button
+                    key={value}
+                    size="sm"
+                    role="radio"
+                    aria-checked={restock === value}
+                    variant={restock === value ? "default" : "outline"}
+                    onClick={() => setRestock(value)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <label className="block text-sm">
+              Note (optional)
+              <Input maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
+            </label>
+
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <Button className="h-11 w-full" disabled={!ready} onClick={() => void submit()}>
+              {busy ? "Posting…" : "Post refund"}
+            </Button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

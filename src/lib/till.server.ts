@@ -3,14 +3,31 @@ import type { Database } from "@/integrations/supabase/types";
 import {
   canUseTill,
   type PriceRules,
+  type TillCurrency,
   type TillItem,
   type BasketLine,
+  tillPrice,
   validTillQuantity,
   tillAvailable,
   normalizeScannedCode,
 } from "./till.types";
-import { digestToken } from "./till-pin.server";
+import { digestToken, newTillToken, verifyTillPin } from "./till-pin.server";
 import { calculateTillBasket } from "./till-discount";
+import {
+  daysSince,
+  refundMethodFor,
+  refundQuote,
+  refundedQuantities,
+  withinReturnWindow,
+  type RefundDestination,
+  type RefundMethod,
+  type RefundRequest,
+  type RestockChoice,
+  type SaleForRefund,
+  type SaleLineForRefund,
+} from "./till-refund";
+import { isVoucherCode, newVoucherCode, normalizeVoucherCode } from "./till-voucher";
+import type { SaleReceipt, SettledPayment, TillPaymentInput } from "./till-sale";
 
 export async function tillDb(userId: string, client: SupabaseClient<Database>) {
   const [{ data: roles, error }, { data: profile, error: pe }] = await Promise.all([
@@ -300,6 +317,7 @@ export async function postSale(
       payments,
       payment_reference: reference,
       customer_name: data.customer,
+      customer_id: data.customerId,
       lines,
     },
   });
@@ -337,6 +355,7 @@ export async function postSale(
     paid,
     change,
     customer: data.customer,
+    customerId: data.customerId,
   };
 }
 
@@ -371,4 +390,503 @@ export async function findTillItemByCode(
   if (!item) return { error: `Code ${code} belongs to a product that is not on sale.` };
   if (tillAvailable(item) <= 0) return { error: `${item.name} is out of stock at the Shop.` };
   return { item };
+}
+
+/* ── Saved customers ─────────────────────────────────────────────────────── */
+
+export type TillCustomer = {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  notes: string;
+  credit: number;
+};
+
+const CUSTOMER_FIELDS = "id,name,phone,email,notes,credit_lkr";
+
+const toCustomer = (row: {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  notes: string;
+  credit_lkr: number;
+}): TillCustomer => ({
+  id: row.id,
+  name: row.name,
+  phone: row.phone,
+  email: row.email,
+  notes: row.notes,
+  credit: Number(row.credit_lkr),
+});
+
+export async function searchCustomers(db: SupabaseClient<Database>, term: string): Promise<TillCustomer[]> {
+  const clean = term.trim().replace(/[^\p{L}\p{N}\s+@.-]/gu, " ").trim();
+  let q = db.from("customers").select(CUSTOMER_FIELDS).order("name").limit(20);
+  if (clean) q = q.or(`name.ilike.%${clean}%,phone.ilike.%${clean}%,email.ilike.%${clean}%`);
+  const { data, error } = await q;
+  if (error) throw new Error("Could not load saved customers.");
+  return (data ?? []).map(toCustomer);
+}
+
+export async function saveCustomer(
+  db: SupabaseClient<Database>,
+  input: { id: string | null; name: string; phone: string; email: string; notes: string },
+): Promise<TillCustomer> {
+  const values = {
+    name: input.name.trim().slice(0, 80),
+    phone: input.phone.trim().slice(0, 40),
+    email: input.email.trim().slice(0, 80),
+    notes: input.notes.trim().slice(0, 300),
+  };
+  if (!values.name) throw new Error("A customer needs a name.");
+  const q = input.id
+    ? db.from("customers").update(values).eq("id", input.id)
+    : db.from("customers").insert(values);
+  const { data, error } = await q.select(CUSTOMER_FIELDS).maybeSingle();
+  if (error || !data) throw new Error("Could not save the customer.");
+  return toCustomer(data);
+}
+
+/** Store credit a customer is holding, from the customer's own balance. */
+export async function customerCredit(
+  db: SupabaseClient<Database>,
+  customerId: string,
+): Promise<{ credit: number; name: string } | { error: string }> {
+  const { data, error } = await db
+    .from("customers")
+    .select("name,credit_lkr")
+    .eq("id", customerId)
+    .maybeSingle();
+  if (error) throw new Error("Could not load the customer's store credit.");
+  if (!data) return { error: "The saved customer was not found." };
+  return { credit: Number(data.credit_lkr), name: data.name };
+}
+
+/* ── Gift vouchers ───────────────────────────────────────────────────────── */
+
+export type TillVoucher = {
+  code: string;
+  amount: number;
+  balance: number;
+  note: string;
+  customerId: string | null;
+};
+
+export async function voucherBalance(
+  db: SupabaseClient<Database>,
+  rawCode: string,
+): Promise<{ voucher: TillVoucher } | { error: string }> {
+  const code = normalizeVoucherCode(rawCode);
+  if (!isVoucherCode(code)) return { error: "That is not a gift voucher code." };
+  const { data, error } = await db
+    .from("gift_vouchers")
+    .select("code,amount_lkr,balance_lkr,note,customer_id")
+    .eq("code", code)
+    .maybeSingle();
+  if (error) throw new Error("Could not look up the gift voucher.");
+  if (!data) return { error: `No gift voucher found for code ${code}.` };
+  return {
+    voucher: {
+      code: data.code,
+      amount: Number(data.amount_lkr),
+      balance: Number(data.balance_lkr),
+      note: data.note,
+      customerId: data.customer_id,
+    },
+  };
+}
+
+/** Sells a gift voucher: takes the money, then opens a voucher with a fresh code. */
+export async function issueVoucher(
+  t: Awaited<ReturnType<typeof requireTill>>,
+  data: { amountLkr: number; payments: TillPaymentInput[]; note: string; customerId: string | null },
+): Promise<{ receiptNo: string; code: string; amount: number; change: number | null; payments: SettledPayment[] }> {
+  const { settlePayments } = await import("./till-sale");
+  const rules = await priceRules(t.db);
+  const amount = Math.round(data.amountLkr * 100) / 100;
+  if (!Number.isFinite(amount) || amount <= 0) throw new Error("Enter the voucher amount.");
+  const settled = settlePayments(amount, "LKR", data.payments, rules, false);
+  if ("error" in settled) throw new Error(settled.error);
+  if (settled.remaining > 0) throw new Error("The payments do not cover the voucher amount yet.");
+  const methods = [...new Set(settled.payments.map((p) => p.method))];
+  const method = methods.length === 1 ? methods[0]! : "split";
+  const reference = settled.payments.map((p) => p.reference).filter(Boolean).join(", ").slice(0, 80);
+
+  // Codes are unique; draw a fresh one and try again if it has somehow been used.
+  let code = "";
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const candidate = newVoucherCode();
+    const { data: taken, error } = await t.db
+      .from("gift_vouchers")
+      .select("code")
+      .eq("code", candidate)
+      .maybeSingle();
+    if (error) throw new Error("Could not reserve a voucher code.");
+    if (!taken) {
+      code = candidate;
+      break;
+    }
+  }
+  if (!code) throw new Error("Could not create a voucher code. Please try again.");
+
+  const { data: result, error } = await t.db.rpc("post_gift_voucher_sale", {
+    p_sale: {
+      id: crypto.randomUUID(),
+      register_id: t.register.id,
+      location_id: t.register.location_id,
+      staff_user_id: t.session.staff_user_id,
+      staff_name: t.staffName,
+      payment_method: method,
+      currency: "LKR",
+      amount_lkr: amount,
+      code,
+      payments: settled.payments,
+      tendered: settled.paid,
+      change_due: settled.change,
+      change_currency: settled.change === null ? null : "LKR",
+      card_fee: settled.cardFee,
+      vat_applied: settled.vatApplied,
+      vat_base: settled.vatBase,
+      vat_amount: settled.vatAmount,
+      customer_id: data.customerId,
+      note: data.note.trim().slice(0, 120),
+    },
+  });
+  const issued = result as { receipt_no: string; code: string } | null;
+  if (error || !issued) {
+    console.error("post_gift_voucher_sale", error);
+    throw new Error("Could not create the gift voucher.");
+  }
+  return {
+    receiptNo: issued.receipt_no,
+    code: issued.code,
+    amount,
+    change: settled.change,
+    payments: settled.payments,
+  };
+}
+
+/* ── Manager approval by PIN ─────────────────────────────────────────────── */
+
+export const REFUND_NO_RECEIPT_ACTION = "refund_no_receipt";
+
+export async function approveTillAction(
+  db: SupabaseClient<Database>,
+  hostUserId: string,
+  staffId: string,
+  pin: string,
+  action: string,
+): Promise<{ token: string } | { error: string }> {
+  const { data: staff, error } = await db
+    .from("staff_profiles")
+    .select("pin_hash")
+    .eq("user_id", staffId)
+    .maybeSingle();
+  if (error) throw new Error("Could not check the manager's PIN.");
+  if (!staff?.pin_hash) return { error: "That staff member has no till PIN set." };
+  const token = newTillToken();
+  const { data: result, error: rpcError } = await db.rpc("finish_till_approval_attempt", {
+    p_staff: staffId,
+    p_host: hostUserId,
+    p_action: action,
+    p_expected_hash: staff.pin_hash,
+    p_verified: await verifyTillPin(pin, staff.pin_hash),
+    p_token_hash: await digestToken(token),
+  });
+  if (rpcError) throw new Error("Could not record the approval.");
+  if (result !== "ok")
+    return {
+      error:
+        result === "locked"
+          ? "PIN locked after five attempts. Try again in 15 minutes."
+          : "Incorrect PIN, or that staff member cannot approve refunds.",
+    };
+  return { token };
+}
+
+/** A approval token is single use: it is removed the moment it is spent. */
+async function consumeApproval(
+  db: SupabaseClient<Database>,
+  hostUserId: string,
+  token: string,
+  action: string,
+): Promise<{ staffUserId: string } | null> {
+  const hash = await digestToken(token);
+  const { data, error } = await db
+    .from("till_approvals")
+    .delete()
+    .eq("token_hash", hash)
+    .eq("host_user_id", hostUserId)
+    .eq("action", action)
+    .gt("expires_at", new Date().toISOString())
+    .select("staff_user_id")
+    .maybeSingle();
+  if (error) throw new Error("Could not check the manager approval.");
+  return data ? { staffUserId: data.staff_user_id } : null;
+}
+
+/* ── Refunds and returns ─────────────────────────────────────────────────── */
+
+const saleLineFrom = (raw: unknown): SaleLineForRefund[] => {
+  const rows = Array.isArray(raw) ? raw : [];
+  return rows
+    .map((entry) => {
+      const line = (entry ?? {}) as Record<string, unknown>;
+      return {
+        variantId: String(line.variantId ?? ""),
+        sku: String(line.sku ?? ""),
+        name: String(line.name ?? "Product"),
+        detail: String(line.detail ?? ""),
+        unit: String(line.unit ?? "piece"),
+        quantity: Number(line.quantity ?? 0),
+        lineTotal: Number(line.lineTotal ?? 0),
+      };
+    })
+    .filter((line) => line.variantId && line.quantity > 0);
+};
+
+export async function loadSaleForRefund(
+  db: SupabaseClient<Database>,
+  receiptNo: string,
+): Promise<
+  | { sale: SaleForRefund; already: Record<string, number>; alreadyTotal: number }
+  | { error: string }
+> {
+  const clean = receiptNo.trim().toUpperCase();
+  if (!clean) return { error: "Enter the receipt number." };
+  const { data: row, error } = await db
+    .from("till_sales")
+    .select(
+      "id,receipt_no,created_at,total,currency,payment_method,staff_name,customer_name,customer_id,vat_applied,lines",
+    )
+    .ilike("receipt_no", clean)
+    .maybeSingle();
+  if (error) throw new Error("Could not look up the receipt.");
+  if (!row) return { error: `No sale found for receipt ${clean}.` };
+  const { data: refunds, error: refundError } = await db
+    .from("till_refunds")
+    .select("lines,total")
+    .eq("sale_id", row.id)
+    .limit(200);
+  if (refundError) throw new Error("Could not load this sale's refunds.");
+  return {
+    sale: {
+      id: row.id,
+      receiptNo: row.receipt_no,
+      createdAt: row.created_at,
+      total: Number(row.total),
+      currency: row.currency as SaleForRefund["currency"],
+      paymentMethod: row.payment_method,
+      staffName: row.staff_name,
+      customerName: row.customer_name,
+      customerId: row.customer_id,
+      vatApplied: row.vat_applied,
+      lines: saleLineFrom(row.lines),
+    },
+    already: refundedQuantities(
+      (refunds ?? []).map((r) => ({
+        lines: saleLineFrom(r.lines).map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
+      })),
+    ),
+    alreadyTotal: (refunds ?? []).reduce((sum, r) => sum + Number(r.total), 0),
+  };
+}
+
+export type RefundReceipt = {
+  refundNo: string;
+  createdAt: string;
+  receiptNo: string;
+  staffName: string;
+  approverName: string;
+  destination: RefundDestination;
+  method: RefundMethod;
+  currency: TillCurrency;
+  total: number;
+  credit: number;
+  restock: RestockChoice;
+  customerName: string;
+  note: string;
+  lines: {
+    variantId: string;
+    name: string;
+    detail: string;
+    sku: string;
+    quantity: number;
+    unit: string;
+    refund: number;
+  }[];
+};
+
+export type RefundInput = {
+  refundId: string;
+  receiptNo: string;
+  requests: RefundRequest[];
+  /** Only used when there is no receipt: the amount staff are refunding. */
+  goodwillAmount: number | null;
+  destination: RefundDestination;
+  restock: RestockChoice;
+  customerId: string | null;
+  note: string;
+  approvalToken: string | null;
+};
+
+/**
+ * Posts a return. With a receipt the amount is worked out here from the sale, never
+ * taken from the screen. Without one, a manager's PIN is required and the refund can
+ * never exceed what the same items cost at the till today.
+ */
+export async function postRefund(
+  t: Awaited<ReturnType<typeof requireTill>>,
+  data: RefundInput,
+): Promise<RefundReceipt | { error: string }> {
+  const { convertTillMoney } = await import("./till-discount");
+  const db = t.db;
+  const rules = await priceRules(db);
+  const receiptNo = data.receiptNo.trim().toUpperCase();
+  let sale: SaleForRefund | null = null;
+  let lines: RefundReceipt["lines"] = [];
+  let total = 0;
+  let currency: TillCurrency = "LKR";
+  let approverId: string | null = null;
+  let approverName = "";
+
+  if (receiptNo) {
+    const found = await loadSaleForRefund(db, receiptNo);
+    if ("error" in found) return { error: found.error };
+    sale = found.sale;
+    if (!withinReturnWindow(sale.createdAt))
+      return {
+        error: `This sale is ${daysSince(sale.createdAt)} days old — returns are accepted for 14 days.`,
+      };
+    const quote = refundQuote(sale, data.requests, found.already, found.alreadyTotal);
+    if ("error" in quote) return { error: quote.error };
+    lines = quote.lines.map((line) => ({
+      variantId: line.variantId,
+      name: line.name,
+      detail: line.detail,
+      sku: line.sku,
+      quantity: line.quantity,
+      unit: line.unit,
+      refund: line.refund,
+    }));
+    total = quote.total;
+    currency = sale.currency;
+  } else {
+    if (!data.approvalToken)
+      return { error: "A refund without a receipt needs a manager's PIN." };
+    const approved = await consumeApproval(
+      db,
+      t.session.host_user_id,
+      data.approvalToken,
+      REFUND_NO_RECEIPT_ACTION,
+    );
+    if (!approved)
+      return { error: "The manager approval has expired. Ask for the PIN again." };
+    approverId = approved.staffUserId;
+    const { data: approver } = await db
+      .from("staff_profiles")
+      .select("display_name")
+      .eq("user_id", approverId)
+      .maybeSingle();
+    approverName = approver?.display_name ?? "Manager";
+
+    const items = await loadTillItems(db, t.register.location_id, {
+      ids: data.requests.map((r) => r.variantId),
+    });
+    for (const request of data.requests) {
+      const item = items.items.find((i) => i.id === request.variantId);
+      if (!item) return { error: "One of the returned products is no longer on sale." };
+      if (!(request.quantity > 0)) continue;
+      const worth = tillPrice(item.usd * request.quantity, "LKR", rules);
+      if (worth === null) return { error: "No LKR exchange rate saved for this product." };
+      lines.push({
+        variantId: item.id,
+        name: item.name,
+        detail: [item.size, item.colour].filter(Boolean).join(" · "),
+        sku: item.sku,
+        quantity: request.quantity,
+        unit: item.unit,
+        refund: worth,
+      });
+    }
+    if (!lines.length) return { error: "Choose the items being returned." };
+    const amount = Math.round(Number(data.goodwillAmount ?? 0) * 100) / 100;
+    if (!Number.isFinite(amount) || amount <= 0) return { error: "Enter the amount to refund." };
+    const ceiling = Math.round(lines.reduce((sum, line) => sum + line.refund, 0) * 100) / 100;
+    if (amount > ceiling + 0.01)
+      return {
+        error: `The refund cannot be more than LKR ${ceiling.toLocaleString("en-GB")}, what these items cost at the till today.`,
+      };
+    total = amount;
+  }
+
+  let credit = 0;
+  if (data.destination === "store_credit") {
+    if (!data.customerId) return { error: "Choose a saved customer for store credit." };
+    const held = await customerCredit(db, data.customerId);
+    if ("error" in held) return { error: held.error };
+    const converted = convertTillMoney(total, currency, "LKR", rules);
+    if (converted === null) return { error: "No LKR exchange rate saved." };
+    credit = converted;
+  }
+  if (data.restock !== "none" && !lines.length)
+    return { error: "Choose the items going back into stock." };
+
+  const { data: refundNo, error } = await db.rpc("post_till_refund", {
+    p_refund: {
+      id: data.refundId,
+      sale_id: sale?.id ?? null,
+      receipt_no: sale?.receiptNo ?? "",
+      register_id: t.register.id,
+      location_id: t.register.location_id,
+      staff_user_id: t.session.staff_user_id,
+      staff_name: t.staffName,
+      approver_user_id: approverId,
+      approver_name: approverName,
+      customer_id: data.customerId,
+      destination: data.destination,
+      method: refundMethodFor(sale, data.destination),
+      currency,
+      total,
+      credit_lkr: credit,
+      restock: data.restock,
+      lines,
+      note: data.note.trim().slice(0, 200),
+    },
+  });
+  if (error || !refundNo) {
+    console.error("post_till_refund", error);
+    return {
+      error:
+        error?.message && /returned|older than|add up|needs/i.test(error.message)
+          ? error.message
+          : "Could not post the refund.",
+    };
+  }
+  const { data: row } = await db
+    .from("till_refunds")
+    .select("created_at")
+    .eq("id", data.refundId)
+    .maybeSingle();
+  const { data: customer } = data.customerId
+    ? await db.from("customers").select("name").eq("id", data.customerId).maybeSingle()
+    : { data: null };
+  return {
+    refundNo,
+    createdAt: row?.created_at ?? new Date().toISOString(),
+    receiptNo: sale?.receiptNo ?? "",
+    staffName: t.staffName,
+    approverName,
+    destination: data.destination,
+    method: refundMethodFor(sale, data.destination),
+    currency,
+    total,
+    credit,
+    restock: data.restock,
+    customerName: customer?.name ?? "",
+    note: data.note.trim(),
+    lines,
+  };
 }

@@ -4,7 +4,7 @@ import { Printer, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { completeTillSale } from "@/lib/till.functions";
+import { completeTillSale, saveTillCustomer, tillCustomers, tillVoucherLookup } from "@/lib/till.functions";
 import {
   settlePayments,
   splitVat,
@@ -13,6 +13,7 @@ import {
   type TillPaymentInput,
 } from "@/lib/till-sale";
 import { convertTillMoney } from "@/lib/till-discount";
+import type { TillCustomer } from "@/lib/till.server";
 import type { BasketLine, PriceRules, TillCurrency } from "@/lib/till.types";
 import type { calculateTillBasket } from "@/lib/till-discount";
 
@@ -24,6 +25,8 @@ const METHODS: { id: PaymentMethod; label: string }[] = [
   { id: "cash", label: "Cash" },
   { id: "card", label: "Card" },
   { id: "bank_transfer", label: "Bank transfer" },
+  { id: "voucher", label: "Voucher" },
+  { id: "store_credit", label: "Store credit" },
 ];
 
 export function TillPayment(props: {
@@ -36,7 +39,10 @@ export function TillPayment(props: {
   rules: PriceRules | null | undefined;
   onPaid: (r: SaleReceipt) => void;
 }) {
-  const completeFn = useServerFn(completeTillSale);
+  const completeFn = useServerFn(completeTillSale),
+    voucherLookupFn = useServerFn(tillVoucherLookup),
+    customersFn = useServerFn(tillCustomers),
+    saveCustomerFn = useServerFn(saveTillCustomer);
   const [billCurrency, setBillCurrency] = useState<TillCurrency>("LKR");
   const [payments, setPayments] = useState<TillPaymentInput[]>([]);
   const [method, setMethod] = useState<PaymentMethod>("cash");
@@ -46,6 +52,13 @@ export function TillPayment(props: {
   const [confirmed, setConfirmed] = useState(false);
   const [cashVat, setCashVat] = useState(false);
   const [customer, setCustomer] = useState("");
+  const [customerId, setCustomerId] = useState<string | null>(null);
+  const [customerTerm, setCustomerTerm] = useState("");
+  const [customerList, setCustomerList] = useState<TillCustomer[]>([]);
+  const [saveNewCustomer, setSaveNewCustomer] = useState(false);
+  const [newCustomerPhone, setNewCustomerPhone] = useState("");
+  const [voucherCode, setVoucherCode] = useState("");
+  const [voucherInfo, setVoucherInfo] = useState<{ code: string; balance: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saleId, setSaleId] = useState(() => crypto.randomUUID());
@@ -53,6 +66,7 @@ export function TillPayment(props: {
   const total = summary?.total ?? null;
   const rules = props.rules;
   const payCur = method === "cash" ? currency : "LKR";
+  const customerCredit = customerList.find((c) => c.id === customerId)?.credit ?? 0;
 
   const settledSoFar =
     total !== null && rules ? settlePayments(total, billCurrency, payments, rules, cashVat) : null;
@@ -66,13 +80,25 @@ export function TillPayment(props: {
   const amt = Number(amount);
   const pending: TillPaymentInput | null =
     amount !== "" && amt > 0
-      ? { method, currency: payCur, amount: amt, reference, confirmed: method === "cash" || confirmed }
+      ? {
+          method,
+          currency: payCur,
+          amount: amt,
+          reference,
+          code: voucherCode,
+          confirmed: method === "cash" || confirmed,
+        }
       : null;
   const all = pending ? [...payments, pending] : payments;
   const settled = total !== null && rules && all.length ? settlePayments(total, billCurrency, all, rules, cashVat) : null;
   const settleError = settled && "error" in settled ? settled.error : null;
   const result = settled && !("error" in settled) ? settled : null;
-  const pendingOk = !pending || method === "cash" || confirmed;
+  const pendingOk =
+    !pending ||
+    (method === "cash" ||
+      ((method === "card" || method === "bank_transfer") && confirmed) ||
+      (method === "voucher" && Boolean(voucherInfo)) ||
+      (method === "store_credit" && Boolean(customerId)));
   const ready = !!result && result.remaining === 0 && pendingOk;
   const vat = result ?? (total !== null ? splitVat(total, 0, 0, cashVat) : null);
 
@@ -91,19 +117,89 @@ export function TillPayment(props: {
     if (v !== null && v > 0) setAmount(String(v));
   };
 
+  const checkVoucher = async () => {
+    if (!props.token || voucherCode.trim().length < 4) return;
+    setBusy(true);
+    setError("");
+    try {
+      const r = await voucherLookupFn({ data: { token: props.token, code: voucherCode } });
+      if ("error" in r) {
+        setVoucherInfo(null);
+        setError(r.error);
+        return;
+      }
+      setVoucherInfo({ code: r.voucher.code, balance: r.voucher.balance });
+      setAmount(String(r.voucher.balance));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not check that voucher.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const findCustomers = async () => {
+    if (!props.token) return;
+    setBusy(true);
+    setError("");
+    try {
+      setCustomerList(await customersFn({ data: { token: props.token, search: customerTerm } }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load saved customers.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const chooseCustomer = (c: TillCustomer) => {
+    setCustomerId(c.id);
+    setCustomer(c.name);
+    setSaveNewCustomer(false);
+  };
+
   const pay = async () => {
     if (!props.token || !ready) return;
     setBusy(true);
     setError("");
     try {
+      let paidCustomerId = customerId;
+      if (!paidCustomerId && saveNewCustomer && customer.trim()) {
+        const saved = await saveCustomerFn({
+          data: {
+            token: props.token,
+            id: null,
+            name: customer.trim(),
+            phone: newCustomerPhone.trim(),
+            email: "",
+            notes: "",
+          },
+        });
+        paidCustomerId = saved.id;
+      }
       const r = await completeFn({
-        data: { token: props.token, saleId, lines: props.lines, currency: billCurrency, payments: all, billDiscount: props.billDiscount, cashVat, customer },
+        data: {
+          token: props.token,
+          saleId,
+          lines: props.lines,
+          currency: billCurrency,
+          payments: all,
+          billDiscount: props.billDiscount,
+          cashVat,
+          customer,
+          customerId: paidCustomerId,
+        },
       });
       setSaleId(crypto.randomUUID());
       setPayments([]);
       resetEntry();
       setCustomer("");
       setCashVat(false);
+      setCustomerId(null);
+      setCustomerList([]);
+      setCustomerTerm("");
+      setVoucherCode("");
+      setVoucherInfo(null);
+      setSaveNewCustomer(false);
+      setNewCustomerPhone("");
       props.onPaid(r);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not complete the sale.");
@@ -112,7 +208,6 @@ export function TillPayment(props: {
     }
   };
 
-  const hasNonCash = all.some((p) => p.method !== "cash");
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
@@ -196,7 +291,7 @@ export function TillPayment(props: {
 
         {remaining !== 0 && (
           <div className="space-y-3 rounded-md bg-muted/40 p-3">
-            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Payment method">
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Payment method">
               {METHODS.map((m) => (
                 <Button
                   key={m.id}
@@ -232,6 +327,44 @@ export function TillPayment(props: {
                 ))}
               </div>
             )}
+            {method === "voucher" && (
+              <div className="space-y-1">
+                <label className="block text-sm">
+                  Gift voucher code
+                  <div className="flex gap-2">
+                    <Input
+                      placeholder="GV-XXXX-XXXX-XXXX"
+                      maxLength={40}
+                      value={voucherCode}
+                      onChange={(e) => {
+                        setVoucherCode(e.target.value);
+                        setVoucherInfo(null);
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy || voucherCode.trim().length < 4}
+                      onClick={() => void checkVoucher()}
+                    >
+                      Check
+                    </Button>
+                  </div>
+                </label>
+                {voucherInfo && (
+                  <p className="text-sm text-muted-foreground">
+                    {voucherInfo.code} · {fmt(voucherInfo.balance, "LKR")} left on it
+                  </p>
+                )}
+              </div>
+            )}
+            {method === "store_credit" && (
+              <p className="text-sm text-muted-foreground">
+                {customerId
+                  ? `${customer || "Saved customer"} · ${fmt(customerCredit, "LKR")} store credit`
+                  : "Choose a saved customer below to pay with their store credit."}
+              </p>
+            )}
             <label className="block text-sm">
               {method === "cash" ? `Cash received (${payCur})` : `Amount (${payCur})`}
               <div className="flex gap-2">
@@ -248,7 +381,7 @@ export function TillPayment(props: {
                 </Button>
               </div>
             </label>
-            {method !== "cash" && (
+            {(method === "card" || method === "bank_transfer") && (
               <>
                 <label className="block text-sm">
                   {method === "card" ? "Terminal approval code (optional)" : "Transfer reference (optional)"}
@@ -284,12 +417,79 @@ export function TillPayment(props: {
           <input type="checkbox" checked={cashVat} onChange={(e) => setCashVat(e.target.checked)} />
           Customer requests a VAT invoice (cash part)
         </label>
-        {(hasNonCash || cashVat) && (
-          <label className="text-sm">
-            Customer name (optional)
+        <div className="space-y-2 rounded-md border border-border p-3">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-medium">Customer</p>
+            {customerId && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-6 text-xs"
+                onClick={() => {
+                  setCustomerId(null);
+                  setCustomerList([]);
+                }}
+              >
+                Not a saved customer
+              </Button>
+            )}
+          </div>
+          {!customerId && (
+            <div className="flex gap-2">
+              <Input
+                placeholder="Find a saved customer"
+                maxLength={80}
+                value={customerTerm}
+                onChange={(e) => setCustomerTerm(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void findCustomers();
+                  }
+                }}
+              />
+              <Button type="button" variant="outline" disabled={busy} onClick={() => void findCustomers()}>
+                Find
+              </Button>
+            </div>
+          )}
+          {!customerId &&
+            customerList.map((c) => (
+              <div key={c.id} className="flex items-center justify-between gap-2 text-sm">
+                <span className="min-w-0 truncate">
+                  {c.name} · {fmt(c.credit, "LKR")} credit
+                </span>
+                <Button type="button" size="sm" variant="outline" onClick={() => chooseCustomer(c)}>
+                  Choose
+                </Button>
+              </div>
+            ))}
+          <label className="block text-sm">
+            Name on the receipt (optional)
             <Input maxLength={80} value={customer} onChange={(e) => setCustomer(e.target.value)} />
           </label>
-        )}
+          {!customerId && customer.trim() && (
+            <div className="space-y-1">
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={saveNewCustomer}
+                  onChange={(e) => setSaveNewCustomer(e.target.checked)}
+                />
+                Save this customer
+              </label>
+              {saveNewCustomer && (
+                <Input
+                  placeholder="Phone (optional)"
+                  maxLength={40}
+                  value={newCustomerPhone}
+                  onChange={(e) => setNewCustomerPhone(e.target.value)}
+                />
+              )}
+            </div>
+          )}
+        </div>
         {(settleError || error) && (
           <p role="alert" className="text-sm text-destructive">{settleError || error}</p>
         )}
