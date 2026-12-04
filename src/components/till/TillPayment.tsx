@@ -88,7 +88,7 @@ export function TillPayment(props: {
           currency: payCur,
           amount: amt,
           reference,
-          code: voucherCode,
+          code: method === "voucher" ? voucherCode : "",
           confirmed: method === "cash" || confirmed,
         }
       : null;
@@ -281,6 +281,7 @@ export function TillPayment(props: {
               <li key={i} className="flex items-center justify-between gap-2">
                 <span>
                   {METHODS.find((m) => m.id === p.method)?.label} · {fmt(p.amount, p.currency)}
+                  {p.method === "voucher" && p.code ? ` · ${p.code}` : ""}
                   {p.reference ? ` · ${p.reference}` : ""}
                 </span>
                 <Button
@@ -608,6 +609,7 @@ export function TillReceipt({ receipt, onClose }: { receipt: SaleReceipt | null;
             <div key={i} className="flex justify-between">
               <span>
                 Paid by {METHODS.find((m) => m.id === p.method)?.label}
+                {p.method === "voucher" && p.code ? ` (${p.code})` : ""}
                 {p.reference ? ` (${p.reference})` : ""}
               </span>
               <span>{fmt(p.amount, p.currency)}</span>
