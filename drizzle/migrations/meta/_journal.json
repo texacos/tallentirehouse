@@ -204,6 +204,13 @@
       "when": 1796379114108,
       "tag": "0028_fix_gift_voucher_sale_link",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796379846901,
+      "tag": "0029_defer_ledger_sale_links",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,3 @@
+ALTER TABLE public.voucher_movements ALTER CONSTRAINT voucher_movements_sale_id_fkey DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE public.credit_movements ALTER CONSTRAINT credit_movements_sale_id_fkey DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE public.credit_movements ALTER CONSTRAINT credit_movements_refund_id_fkey DEFERRABLE INITIALLY DEFERRED;
