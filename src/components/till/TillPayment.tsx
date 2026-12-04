@@ -1,12 +1,19 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Printer } from "lucide-react";
+import { Printer, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { completeTillSale } from "@/lib/till.functions";
-import { saleVat, type PaymentMethod, type SaleReceipt } from "@/lib/till-sale";
-import type { BasketLine, TillCurrency } from "@/lib/till.types";
+import {
+  settlePayments,
+  splitVat,
+  type PaymentMethod,
+  type SaleReceipt,
+  type TillPaymentInput,
+} from "@/lib/till-sale";
+import { convertTillMoney } from "@/lib/till-discount";
+import type { BasketLine, PriceRules, TillCurrency } from "@/lib/till.types";
 import type { calculateTillBasket } from "@/lib/till-discount";
 
 type BasketSummary = ReturnType<typeof calculateTillBasket>;
@@ -26,27 +33,63 @@ export function TillPayment(props: {
   lines: BasketLine[];
   summary: (c: TillCurrency) => BasketSummary;
   billDiscount: import("@/lib/till.types").TillDiscount | null;
+  rules: PriceRules | null | undefined;
   onPaid: (r: SaleReceipt) => void;
 }) {
   const completeFn = useServerFn(completeTillSale);
+  const [billCurrency, setBillCurrency] = useState<TillCurrency>("LKR");
+  const [payments, setPayments] = useState<TillPaymentInput[]>([]);
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [currency, setCurrency] = useState<TillCurrency>("LKR");
-  const [cashVat, setCashVat] = useState(false);
-  const [tendered, setTendered] = useState("");
+  const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
-  const [customer, setCustomer] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+  const [cashVat, setCashVat] = useState(false);
+  const [customer, setCustomer] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saleId, setSaleId] = useState(() => crypto.randomUUID());
-  const cur = method === "cash" ? currency : "LKR";
-  const summary = props.summary(cur);
+  const summary = props.summary(billCurrency);
   const total = summary?.total ?? null;
-  const vat = total === null ? null : saleVat(total, method, cashVat);
-  const cash = Number(tendered);
-  const change = total !== null && tendered !== "" && cash >= total ? cash - total : null;
-  const ready =
-    total !== null && (method === "cash" ? tendered !== "" && cash >= total : confirmed);
+  const rules = props.rules;
+  const payCur = method === "cash" ? currency : "LKR";
+
+  const settledSoFar =
+    total !== null && rules ? settlePayments(total, billCurrency, payments, rules, cashVat) : null;
+  const remaining = settledSoFar && !("error" in settledSoFar) ? settledSoFar.remaining : total;
+  const remainingIn = (c: TillCurrency) => {
+    if (remaining === null || !rules) return null;
+    const v = convertTillMoney(remaining, billCurrency, c, rules);
+    // Round up foreign amounts to the cent so the payment fully covers what is left.
+    return v === null ? null : Math.ceil(v * 100 - 1e-6) / 100;
+  };
+  const amt = Number(amount);
+  const pending: TillPaymentInput | null =
+    amount !== "" && amt > 0
+      ? { method, currency: payCur, amount: amt, reference, confirmed: method === "cash" || confirmed }
+      : null;
+  const all = pending ? [...payments, pending] : payments;
+  const settled = total !== null && rules && all.length ? settlePayments(total, billCurrency, all, rules, cashVat) : null;
+  const settleError = settled && "error" in settled ? settled.error : null;
+  const result = settled && !("error" in settled) ? settled : null;
+  const pendingOk = !pending || method === "cash" || confirmed;
+  const ready = !!result && result.remaining === 0 && pendingOk;
+  const vat = result ?? (total !== null ? splitVat(total, 0, 0, cashVat) : null);
+
+  const resetEntry = () => {
+    setAmount("");
+    setReference("");
+    setConfirmed(false);
+  };
+  const addPayment = () => {
+    if (!pending || !pendingOk || settleError) return;
+    setPayments([...payments, pending]);
+    resetEntry();
+  };
+  const fillRemaining = () => {
+    const v = remainingIn(payCur);
+    if (v !== null && v > 0) setAmount(String(v));
+  };
 
   const pay = async () => {
     if (!props.token || !ready) return;
@@ -54,25 +97,12 @@ export function TillPayment(props: {
     setError("");
     try {
       const r = await completeFn({
-        data: {
-          token: props.token,
-          saleId,
-          lines: props.lines,
-          currency: cur,
-          method,
-          billDiscount: props.billDiscount,
-          cashVat,
-          tendered: method === "cash" ? cash : null,
-          reference,
-          customer,
-          confirmed,
-        },
+        data: { token: props.token, saleId, lines: props.lines, currency: billCurrency, payments: all, billDiscount: props.billDiscount, cashVat, customer },
       });
       setSaleId(crypto.randomUUID());
-      setTendered("");
-      setReference("");
+      setPayments([]);
+      resetEntry();
       setCustomer("");
-      setConfirmed(false);
       setCashVat(false);
       props.onPaid(r);
     } catch (e) {
@@ -82,122 +112,187 @@ export function TillPayment(props: {
     }
   };
 
+  const hasNonCash = all.some((p) => p.method !== "cash");
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogTitle>Take payment</DialogTitle>
         <DialogDescription>{props.lines.length} product lines</DialogDescription>
-        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Payment method">
-          {METHODS.map((m) => (
-            <Button
-              key={m.id}
-              role="radio"
-              aria-checked={method === m.id}
-              variant={method === m.id ? "default" : "outline"}
-              onClick={() => {
-                setMethod(m.id);
-                setConfirmed(false);
-              }}
-            >
-              {m.label}
-            </Button>
-          ))}
-        </div>
-        {method === "cash" && (
-          <div className="flex gap-2" role="radiogroup" aria-label="Cash currency">
+        <div className="flex items-center gap-2 text-sm">
+          <span className="text-muted-foreground">Bill in</span>
+          <div className="flex gap-1" role="radiogroup" aria-label="Bill currency">
             {(["LKR", "USD", "EUR"] as TillCurrency[]).map((c) => (
               <Button
                 key={c}
                 size="sm"
                 role="radio"
-                aria-checked={currency === c}
-                variant={currency === c ? "secondary" : "ghost"}
-                onClick={() => setCurrency(c)}
+                aria-checked={billCurrency === c}
+                variant={billCurrency === c ? "secondary" : "ghost"}
+                disabled={payments.length > 0}
+                onClick={() => setBillCurrency(c)}
               >
                 {c}
               </Button>
             ))}
           </div>
-        )}
+        </div>
         <div className="space-y-1 rounded-md border border-border p-3 text-sm">
           {summary && summary.discountTotal > 0 && (
             <>
               <div className="flex justify-between text-muted-foreground">
                 <span>Before discounts</span>
-                <span className="tabular-nums">{fmt(summary.grossTotal, cur)}</span>
+                <span className="tabular-nums">{fmt(summary.grossTotal, billCurrency)}</span>
               </div>
               <div className="flex justify-between text-muted-foreground">
                 <span>Discounts</span>
-                <span className="tabular-nums">−{fmt(summary.discountTotal, cur)}</span>
+                <span className="tabular-nums">−{fmt(summary.discountTotal, billCurrency)}</span>
               </div>
             </>
           )}
           <div className="flex justify-between text-lg font-medium">
             <span>Total to pay</span>
-            <span className="tabular-nums">{total === null ? "—" : fmt(total, cur)}</span>
+            <span className="tabular-nums">{total === null ? "—" : fmt(total, billCurrency)}</span>
           </div>
           {vat && vat.cardFee > 0 && (
             <div className="flex justify-between text-muted-foreground">
               <span>Bank card fee 3.25%</span>
-              <span className="tabular-nums">{fmt(vat.cardFee, cur)}</span>
+              <span className="tabular-nums">{fmt(vat.cardFee, billCurrency)}</span>
             </div>
           )}
           {vat?.vatApplied && (
             <div className="flex justify-between text-muted-foreground">
-              <span>Incl. VAT 18% on {fmt(vat.vatBase, cur)}</span>
-              <span className="tabular-nums">{fmt(vat.vatAmount, cur)}</span>
+              <span>Incl. VAT 18% on {fmt(vat.vatBase, billCurrency)}</span>
+              <span className="tabular-nums">{fmt(vat.vatAmount, billCurrency)}</span>
             </div>
           )}
-          {total === null && <p role="alert">No exchange rate saved for {cur}.</p>}
+          {total === null && <p role="alert">No exchange rate saved for {billCurrency}.</p>}
         </div>
-        {method === "cash" ? (
-          <>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={cashVat} onChange={(e) => setCashVat(e.target.checked)} />
-              Customer requests a VAT invoice
-            </label>
-            <label className="text-sm">
-              Cash received ({cur})
-              <Input
-                inputMode="decimal"
-                type="number"
-                min={0}
-                step="0.01"
-                value={tendered}
-                onChange={(e) => setTendered(e.target.value)}
-              />
-            </label>
-            <div className="flex justify-between text-sm">
-              <span>Change</span>
-              <span className="font-medium tabular-nums">{change === null ? "—" : fmt(change, cur)}</span>
-            </div>
-          </>
-        ) : (
-          <>
-            <label className="text-sm">
-              {method === "card" ? "Terminal approval code (optional)" : "Transfer reference (optional)"}
-              <Input maxLength={80} value={reference} onChange={(e) => setReference(e.target.value)} />
-            </label>
-            <label className="flex items-start gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="mt-1"
-                checked={confirmed}
-                onChange={(e) => setConfirmed(e.target.checked)}
-              />
-              {method === "card"
-                ? "The card terminal shows this payment as approved"
-                : "The bank transfer has been received"}
-            </label>
-          </>
+
+        {payments.length > 0 && (
+          <ul className="space-y-1 rounded-md border border-border p-2 text-sm" aria-label="Payments taken">
+            {payments.map((p, i) => (
+              <li key={i} className="flex items-center justify-between gap-2">
+                <span>
+                  {METHODS.find((m) => m.id === p.method)?.label} · {fmt(p.amount, p.currency)}
+                  {p.reference ? ` · ${p.reference}` : ""}
+                </span>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="size-7"
+                  aria-label="Remove payment"
+                  onClick={() => setPayments(payments.filter((_, j) => j !== i))}
+                >
+                  <X className="size-4" />
+                </Button>
+              </li>
+            ))}
+            <li className="flex justify-between border-t border-border pt-1 font-medium">
+              <span>Still to pay</span>
+              <span className="tabular-nums">{remaining === null ? "—" : fmt(remaining, billCurrency)}</span>
+            </li>
+          </ul>
         )}
-        {(method !== "cash" || cashVat) && (
+
+        {remaining !== 0 && (
+          <div className="space-y-3 rounded-md bg-muted/40 p-3">
+            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Payment method">
+              {METHODS.map((m) => (
+                <Button
+                  key={m.id}
+                  role="radio"
+                  aria-checked={method === m.id}
+                  variant={method === m.id ? "default" : "outline"}
+                  onClick={() => {
+                    setMethod(m.id);
+                    setConfirmed(false);
+                    setAmount("");
+                  }}
+                >
+                  {m.label}
+                </Button>
+              ))}
+            </div>
+            {method === "cash" && (
+              <div className="flex gap-2" role="radiogroup" aria-label="Cash currency">
+                {(["LKR", "USD", "EUR"] as TillCurrency[]).map((c) => (
+                  <Button
+                    key={c}
+                    size="sm"
+                    role="radio"
+                    aria-checked={currency === c}
+                    variant={currency === c ? "secondary" : "ghost"}
+                    onClick={() => {
+                      setCurrency(c);
+                      setAmount("");
+                    }}
+                  >
+                    {c}
+                  </Button>
+                ))}
+              </div>
+            )}
+            <label className="block text-sm">
+              {method === "cash" ? `Cash received (${payCur})` : `Amount (${payCur})`}
+              <div className="flex gap-2">
+                <Input
+                  inputMode="decimal"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                />
+                <Button type="button" variant="outline" onClick={fillRemaining}>
+                  {remainingIn(payCur) === null ? "—" : `Due ${fmt(remainingIn(payCur)!, payCur)}`}
+                </Button>
+              </div>
+            </label>
+            {method !== "cash" && (
+              <>
+                <label className="block text-sm">
+                  {method === "card" ? "Terminal approval code (optional)" : "Transfer reference (optional)"}
+                  <Input maxLength={80} value={reference} onChange={(e) => setReference(e.target.value)} />
+                </label>
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-1" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+                  {method === "card"
+                    ? "The card terminal shows this payment as approved"
+                    : "The bank transfer has been received"}
+                </label>
+              </>
+            )}
+            {result && result.remaining > 0 && (
+              <Button type="button" variant="secondary" className="w-full" disabled={!pendingOk} onClick={addPayment}>
+                Add payment · {fmt(result.remaining, billCurrency)} still to pay
+              </Button>
+            )}
+          </div>
+        )}
+
+        <div className="flex items-center justify-between rounded-md border border-border p-3">
+          <span className="font-medium">Change (LKR)</span>
+          <span className="text-xl font-bold tabular-nums">
+            {result?.change == null ? "—" : fmt(result.change, "LKR")}
+          </span>
+        </div>
+        {result?.change != null && result.change > 0 && billCurrency !== "LKR" && (
+          <p className="-mt-2 text-xs text-muted-foreground">Change is always given in LKR.</p>
+        )}
+
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={cashVat} onChange={(e) => setCashVat(e.target.checked)} />
+          Customer requests a VAT invoice (cash part)
+        </label>
+        {(hasNonCash || cashVat) && (
           <label className="text-sm">
             Customer name (optional)
             <Input maxLength={80} value={customer} onChange={(e) => setCustomer(e.target.value)} />
           </label>
         )}
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {(settleError || error) && (
+          <p role="alert" className="text-sm text-destructive">{settleError || error}</p>
+        )}
         <Button className="h-11 w-full" disabled={!ready || busy} onClick={() => void pay()}>
           {busy ? "Completing…" : "Complete sale"}
         </Button>
@@ -232,7 +327,6 @@ function printReceipt() {
 export function TillReceipt({ receipt, onClose }: { receipt: SaleReceipt | null; onClose: () => void }) {
   if (!receipt) return null;
   const c = receipt.currency;
-  const label = METHODS.find((m) => m.id === receipt.method)?.label;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
@@ -303,17 +397,21 @@ export function TillReceipt({ receipt, onClose }: { receipt: SaleReceipt | null;
               <span>{fmt(receipt.vatAmount, c)}</span>
             </div>
           )}
-          <div className="flex justify-between">
-            <span>Paid by {label}</span>
-            <span>{fmt(receipt.tendered ?? receipt.total, c)}</span>
-          </div>
+          {(receipt.payments ?? []).map((p, i) => (
+            <div key={i} className="flex justify-between">
+              <span>
+                Paid by {METHODS.find((m) => m.id === p.method)?.label}
+                {p.reference ? ` (${p.reference})` : ""}
+              </span>
+              <span>{fmt(p.amount, p.currency)}</span>
+            </div>
+          ))}
           {receipt.change !== null && (
-            <div className="flex justify-between">
+            <div className="flex justify-between font-semibold">
               <span>Change</span>
-              <span>{fmt(receipt.change, c)}</span>
+              <span>{fmt(receipt.change, "LKR")}</span>
             </div>
           )}
-          {receipt.reference && <p>Ref: {receipt.reference}</p>}
           <p className="text-center">Thank you</p>
         </div>
         <div className="flex gap-2 print:hidden">

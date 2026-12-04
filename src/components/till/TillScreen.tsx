@@ -1209,6 +1209,7 @@ export function TillScreen() {
         lines={lines}
         summary={summary}
         billDiscount={billDiscount}
+        rules={rules}
         onPaid={(r) => {
           setPayOpen(false);
           setReceipt(r);

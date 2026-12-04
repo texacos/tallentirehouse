@@ -1609,6 +1609,7 @@ export type Database = {
         Row: {
           bill_discount: Json | null
           card_fee: number
+          change_currency: string | null
           change_due: number | null
           created_at: string
           currency: string
@@ -1619,6 +1620,7 @@ export type Database = {
           location_id: string
           payment_method: string
           payment_reference: string
+          payments: NonNullable<Json>
           receipt_no: string
           register_id: string
           staff_name: string
@@ -1634,6 +1636,7 @@ export type Database = {
         Insert: {
           bill_discount?: Json | null
           card_fee?: number
+          change_currency?: string | null
           change_due?: number | null
           created_at?: string
           currency: string
@@ -1644,6 +1647,7 @@ export type Database = {
           location_id: string
           payment_method: string
           payment_reference?: string
+          payments?: NonNullable<Json>
           receipt_no: string
           register_id: string
           staff_name?: string
@@ -1658,6 +1662,7 @@ export type Database = {
         Update: {
           bill_discount?: Json | null
           card_fee?: number
+          change_currency?: string | null
           change_due?: number | null
           created_at?: string
           currency?: string
@@ -1668,6 +1673,7 @@ export type Database = {
           location_id?: string
           payment_method?: string
           payment_reference?: string
+          payments?: NonNullable<Json>
           receipt_no?: string
           register_id?: string
           staff_name?: string

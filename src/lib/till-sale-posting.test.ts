@@ -83,9 +83,8 @@ describe("till sale discount posting", () => {
         { variantId, quantity: 1, discount: { type: "percent", value: 10 } },
       ],
       currency: "LKR",
-      method: "bank_transfer",
+      payments: [{ method: "bank_transfer", currency: "LKR", amount: 8550, confirmed: true }],
       billDiscount: { type: "percent", value: 5 },
-      confirmed: true,
     });
 
     const receipt = await postSale(till, input);

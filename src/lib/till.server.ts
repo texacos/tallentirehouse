@@ -241,7 +241,7 @@ export async function postSale(
   t: Awaited<ReturnType<typeof requireTill>>,
   data: import("zod").infer<typeof import("./till-sale").saleInput>,
 ): Promise<import("./till-sale").SaleReceipt> {
-  const { saleVat } = await import("./till-sale");
+  const { settlePayments } = await import("./till-sale");
   const items = await validateBasket(t.db, t.register.location_id, data.lines);
   const rules = await priceRules(t.db);
   const summary = calculateTillBasket(
@@ -270,12 +270,13 @@ export async function postSale(
     };
   });
   const { total } = summary;
-  const vat = saleVat(total, data.method, data.cashVat);
-  let change: number | null = null;
-  if (data.method === "cash") {
-    if (data.tendered === null || data.tendered < total) throw new Error("Cash received is less than the total.");
-    change = Math.round((data.tendered - total) * 100) / 100;
-  }
+  const settled = settlePayments(total, data.currency, data.payments, rules, data.cashVat);
+  if ("error" in settled) throw new Error(settled.error);
+  if (settled.remaining > 0) throw new Error("The payments do not cover the total yet.");
+  const { payments, paid, change, ...vat } = settled;
+  const methods = [...new Set(payments.map((p) => p.method))];
+  const method = methods.length === 1 ? methods[0]! : "split";
+  const reference = payments.map((p) => p.reference).filter(Boolean).join(", ").slice(0, 80);
   const { data: receiptNo, error } = await t.db.rpc("post_till_sale", {
     p_sale: {
       id: data.saleId,
@@ -283,7 +284,7 @@ export async function postSale(
       location_id: t.register.location_id,
       staff_user_id: t.session.staff_user_id,
       staff_name: t.staffName,
-      payment_method: data.method,
+      payment_method: method,
       currency: data.currency,
       total,
       discount_total: summary.discountTotal,
@@ -293,9 +294,11 @@ export async function postSale(
       vat_rate: 0.18,
       vat_base: vat.vatBase,
       vat_amount: vat.vatAmount,
-      tendered: data.method === "cash" ? data.tendered : null,
+      tendered: paid,
       change_due: change,
-      payment_reference: data.reference,
+      change_currency: change === null ? null : "LKR",
+      payments,
+      payment_reference: reference,
       customer_name: data.customer,
       lines,
     },
@@ -309,8 +312,9 @@ export async function postSale(
     receiptNo,
     createdAt: row?.created_at ?? new Date().toISOString(),
     staffName: t.staffName,
-    method: data.method,
+    method,
     currency: data.currency,
+    payments,
     lines: lines.map(({ name, detail, sku, quantity, unit, grossTotal, discountTotal, lineTotal, discount }) => ({
       name,
       detail,
@@ -330,9 +334,8 @@ export async function postSale(
     billDiscount: data.billDiscount,
     total,
     ...vat,
-    tendered: data.method === "cash" ? data.tendered : null,
+    paid,
     change,
-    reference: data.reference,
     customer: data.customer,
   };
 }

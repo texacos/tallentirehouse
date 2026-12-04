@@ -23,3 +23,42 @@ describe("till sale VAT", () => {
     });
   });
 });
+
+import { settlePayments } from "./till-sale";
+const rules = { lkr: 300, eur: 0.9, lkrDate: null, eurDate: null, rounding: [{ currency: "LKR", increment: 50, mode: "nearest" as const }] };
+describe("split payments", () => {
+  it("foreign cash overpayment gives change in LKR, rounded down to LKR 50", () => {
+    // bill USD 21.50, customer pays USD 30 → USD 8.50 = LKR 2,550
+    const r = settlePayments(21.5, "USD", [{ method: "cash", currency: "USD", amount: 30 }], rules);
+    expect("error" in r ? r.error : r.change).toBe(2550);
+    const e = settlePayments(10, "EUR", [{ method: "cash", currency: "EUR", amount: 11 }], rules);
+    // EUR 1 = USD 1.111 = LKR 333.33 → LKR 300
+    expect("error" in e ? e.error : e.change).toBe(300);
+  });
+  it("card + cash: card fee and VAT only on the card part; cash VAT only if requested", () => {
+    const r = settlePayments(
+      10000,
+      "LKR",
+      [
+        { method: "card", currency: "LKR", amount: 6000, confirmed: true },
+        { method: "cash", currency: "USD", amount: 20 },
+      ],
+      rules,
+    );
+    if ("error" in r) throw new Error(r.error);
+    expect(r.paid).toBe(12000);
+    expect(r.change).toBe(2000);
+    expect(r.cardFee).toBe(195);
+    expect(r.vatBase).toBe(5805);
+    const withVat = settlePayments(10000, "LKR", [
+      { method: "card", currency: "LKR", amount: 6000, confirmed: true },
+      { method: "cash", currency: "LKR", amount: 4000 },
+    ], rules, true);
+    expect("error" in withVat ? 0 : withVat.vatBase).toBe(9805);
+  });
+  it("card or bank cannot overpay, and a short payment leaves an amount remaining", () => {
+    expect("error" in settlePayments(1000, "LKR", [{ method: "card", currency: "LKR", amount: 1200, confirmed: true }], rules)).toBe(true);
+    const r = settlePayments(1000, "LKR", [{ method: "cash", currency: "LKR", amount: 400 }], rules);
+    expect("error" in r ? -1 : r.remaining).toBe(600);
+  });
+});
