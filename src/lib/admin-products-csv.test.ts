@@ -13,6 +13,12 @@ describe("product CSV import rows", () => {
     const [r] = run([{ sku: "", name: "New bag", categories: "bags", price: "10" }]);
     expect(r).toMatchObject({ ok: true, isNew: true });
   });
+  it("reads website visibility as sell_online", () => {
+    const [r] = run([{ sku: "CC-1", website_visibility: "false" }]);
+    expect(r).toMatchObject({ ok: true, patch: { sell_online: false } });
+    const [bad] = run([{ sku: "CC-1", website_visibility: "maybe" }]);
+    expect(bad?.ok).toBe(false);
+  });
   it("rejects a new product without a name", () => {
     const [r] = run([{ sku: "", name: "", categories: "bags", price: "10" }]);
     expect(r?.ok).toBe(false);

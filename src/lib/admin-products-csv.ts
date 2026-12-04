@@ -21,6 +21,7 @@ export const CSV_COLUMNS = [
   "backorders",
   "location",
   "status",
+  "website_visibility",
   "published_at",
   "categories",
   "images",
@@ -60,6 +61,7 @@ export function productToCsvRow(
     backorders: p.backorders ? "true" : "false",
     location: p.location,
     status: p.status,
+    website_visibility: p.sell_online ? "true" : "false",
     published_at: p.published_at ?? "",
     categories: p.categories.join("|"),
     images: p.images.join("|"),
@@ -165,6 +167,9 @@ export function validateRows(
       } else if (col === "track_inventory" || col === "backorders") {
         if (!BOOL.has(raw.toLowerCase())) return { ok: false, index: i, error: `${col}: use true or false` };
         patch[col] = ["true", "1", "yes"].includes(raw.toLowerCase());
+      } else if (col === "website_visibility") {
+        if (!BOOL.has(raw.toLowerCase())) return { ok: false, index: i, error: "website_visibility: use true or false" };
+        patch["sell_online"] = ["true", "1", "yes"].includes(raw.toLowerCase());
       } else if (col === "status") {
         if (!(PRODUCT_STATUSES as readonly string[]).includes(raw)) return { ok: false, index: i, error: `status: "${raw}" is not a valid status` };
         patch[col] = raw;

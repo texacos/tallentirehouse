@@ -530,7 +530,8 @@ export const adminImportProducts = createServerFn({ method: "POST" })
           const variants = Array.isArray(fields["variants"])
             ? (fields["variants"] as Array<Record<string, unknown>>).map((v) => ({ ...v, sku: "", stock: 0 }))
             : [];
-          merged = { price: 0, weight_kg: 0.5, categories: [], ...fields, slug, sku: "", stock: 0, variants };
+          // Owner rule: imported new products stay hidden from the website unless the file says otherwise.
+          merged = { price: 0, weight_kg: 0.5, categories: [], sell_online: false, ...fields, slug, sku: "", stock: 0, variants };
         } else {
           const key = sku.toLowerCase();
           if (seen.has(key)) {
