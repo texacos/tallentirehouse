@@ -15,6 +15,7 @@ import {
   Delete,
   Package,
   X,
+  ChevronRight,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -551,13 +552,16 @@ export function TillScreen() {
   const billAmountMax = summary(billAmountCurrency)?.subtotal ?? null;
   const visibleSummary = summary(currency);
   const lkrSummary = summary("LKR");
-  const selected = tree.getGroup(category);
   const visibleItems = stockedTillItems(catalog.data?.items ?? []);
-  const children = selected
-    ? tree.categories.filter((c) => selected.children.includes(c.slug))
-    : tree.getCategory(category)
-      ? tree.categories.filter((c) => c.parent === category)
-      : [];
+  // Category path from top group down to the selected category.
+  const trail: string[] = [];
+  for (let s = category; s; s = tree.getCategory(s)?.parent ?? "") trail.unshift(s);
+  const topGroup = trail[0] ?? "";
+  const childrenOf = (slug: string) => tree.categories.filter((c) => c.parent === slug);
+  // Show the next level down; at a leaf, keep its siblings so staff can switch.
+  const own = category ? childrenOf(category) : [];
+  const children =
+    own.length > 0 || trail.length < 2 ? own : childrenOf(trail[trail.length - 2]!);
   return (
     <div className="flex min-h-screen flex-col bg-background [letter-spacing:0] lg:h-screen lg:overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-5 py-4">
@@ -681,7 +685,7 @@ export function TillScreen() {
               <Button
                 key={g.slug}
                 variant={
-                  category === g.slug || g.children.includes(category) ? "secondary" : "outline"
+                  topGroup === g.slug ? "secondary" : "outline"
                 }
                 onClick={() => {
                   setCategory(g.slug);
@@ -692,6 +696,41 @@ export function TillScreen() {
               </Button>
             ))}
           </nav>
+          {trail.length > 0 && (
+            <nav aria-label="Category breadcrumb" className="mt-3 flex flex-wrap items-center gap-1 text-sm">
+              <button
+                type="button"
+                className="rounded px-1.5 py-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                onClick={() => {
+                  setCategory("");
+                  setPage(0);
+                }}
+              >
+                All products
+              </button>
+              {trail.map((slug, i) => (
+                <span key={slug} className="flex items-center gap-1">
+                  <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                  {i === trail.length - 1 ? (
+                    <span aria-current="page" className="px-1.5 py-0.5 font-medium">
+                      {tree.label(slug)}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="rounded px-1.5 py-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      onClick={() => {
+                        setCategory(slug);
+                        setPage(0);
+                      }}
+                    >
+                      {tree.label(slug)}
+                    </button>
+                  )}
+                </span>
+              ))}
+            </nav>
+          )}
           {children.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-2">
               {children.map((c) => (
