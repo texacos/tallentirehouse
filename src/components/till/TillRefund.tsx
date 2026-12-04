@@ -67,7 +67,7 @@ export function TillRefund(props: {
   const [customerList, setCustomerList] = useState<TillCustomer[]>([]);
   const [approverId, setApproverId] = useState("");
   const [pin, setPin] = useState("");
-  const [approvalToken, setApprovalToken] = useState<string | null>(null);
+  const [reviewing, setReviewing] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<RefundReceipt | null>(null);
@@ -114,7 +114,7 @@ export function TillRefund(props: {
     setCustomerList([]);
     setApproverId("");
     setPin("");
-    setApprovalToken(null);
+    setReviewing(false);
     setError("");
     setResult(null);
   };
@@ -198,8 +198,8 @@ export function TillRefund(props: {
         setError(r.error);
         return;
       }
-      setApprovalToken(r.token);
       setPin("");
+      await submit(r.token);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not record the approval.");
     } finally {
@@ -207,7 +207,7 @@ export function TillRefund(props: {
     }
   };
 
-  const submit = async () => {
+  const submit = async (approvalToken: string | null = null) => {
     if (!props.token) return;
     setBusy(true);
     setError("");
@@ -248,8 +248,7 @@ export function TillRefund(props: {
     (mode === "receipt"
       ? Boolean(sale && quote && !("error" in quote))
       : Boolean(
-          approvalToken &&
-            items.length &&
+          items.length &&
             parseAmountInput(amount) > 0 &&
             (destination === "original" || customerId),
         )) &&
@@ -333,6 +332,44 @@ export function TillRefund(props: {
               <Button variant="ghost" onClick={close}>
                 Done
               </Button>
+            </div>
+          </div>
+        ) : reviewing ? (
+          <div className="space-y-4">
+            <p className="text-sm font-medium">Manager approval required — no receipt</p>
+            <div className="divide-y divide-border">
+              {items.map(({ item, quantity }) => (
+                <div key={item.id} className="flex justify-between gap-3 py-2 text-sm">
+                  <div className="min-w-0">
+                    <p className="break-words">{item.name}{item.size ? ` · ${item.size}` : ""}</p>
+                    <p className="text-xs text-muted-foreground">{item.sku}</p>
+                  </div>
+                  <span className="shrink-0">{quantity}{item.unit === "metre" ? " m" : " ×"}</span>
+                </div>
+              ))}
+            </div>
+            <dl className="space-y-2 text-sm">
+              <div className="flex justify-between gap-3 font-semibold"><dt>Amount to refund</dt><dd className="tabular-nums">{fmt(parseAmountInput(amount), "LKR")}</dd></div>
+              <div className="flex justify-between gap-3"><dt>Refund destination</dt><dd>{destination === "store_credit" ? "Store credit" : "Back the way they paid"}</dd></div>
+              {customerName && <div className="flex justify-between gap-3"><dt>Customer</dt><dd className="break-words">{customerName}</dd></div>}
+              <div className="flex justify-between gap-3"><dt>Returned items</dt><dd>{restock === "sellable" ? "Back on the shelf" : restock === "damaged" ? "Set aside as damaged" : "Not put back"}</dd></div>
+              {note && <div><dt className="text-muted-foreground">Note</dt><dd className="break-words">{note}</dd></div>}
+            </dl>
+            <label className="block text-sm">
+              Approving manager
+              <select aria-label="Approving manager" className="mt-1 h-10 w-full rounded-md border border-input bg-background px-2 text-sm" value={approverId} disabled={busy} onChange={(e) => setApproverId(e.target.value)}>
+                <option value="">Select manager</option>
+                {props.staff.filter((s) => s.hasPin).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </label>
+            <label className="block text-sm">
+              Manager PIN
+              <Input aria-label="Manager PIN" type="password" inputMode="numeric" maxLength={6} value={pin} disabled={busy} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} onKeyDown={(e) => { if (e.key === "Enter" && !busy && approverId && pin.length >= 4) { e.preventDefault(); void approve(); } }} />
+            </label>
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            <div className="flex gap-2">
+              <Button variant="outline" disabled={busy} onClick={() => { setReviewing(false); setPin(""); setError(""); }}>Back to details</Button>
+              <Button className="flex-1" disabled={busy || !approverId || pin.length < 4} onClick={() => void approve()}>{busy ? "Processing…" : "Approve and post refund"}</Button>
             </div>
           </div>
         ) : (
@@ -438,47 +475,6 @@ export function TillRefund(props: {
               </div>
             ) : (
               <div className="space-y-3">
-                <p className="text-sm text-muted-foreground">
-                  A manager's PIN is needed for a refund without a receipt, and the amount cannot
-                  be more than what these items cost at the till today.
-                </p>
-                <div className="rounded-md border border-border p-3 space-y-2">
-                  <p className="text-sm font-medium">Manager approval</p>
-                  {approvalToken ? (
-                    <p className="text-sm text-accent">Approved — you can post the refund.</p>
-                  ) : (
-                    <div className="flex gap-2">
-                      <select
-                        aria-label="Approving manager"
-                        className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm"
-                        value={approverId}
-                        onChange={(e) => setApproverId(e.target.value)}
-                      >
-                        <option value="">Select manager</option>
-                        {props.staff
-                          .filter((s) => s.hasPin)
-                          .map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.name}
-                            </option>
-                          ))}
-                      </select>
-                      <Input
-                        aria-label="Manager PIN"
-                        className="w-24 text-center"
-                        type="password"
-                        inputMode="numeric"
-                        maxLength={6}
-                        value={pin}
-                        onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-                      />
-                      <Button variant="outline" disabled={busy || !approverId || pin.length < 4} onClick={() => void approve()}>
-                        Approve
-                      </Button>
-                    </div>
-                  )}
-                </div>
-
                 <div className="rounded-md border border-border p-3 space-y-2">
                   <p className="text-sm font-medium">Items being returned</p>
                   <div className="flex gap-2">
@@ -666,7 +662,7 @@ export function TillRefund(props: {
                 {error}
               </p>
             )}
-            <Button className="h-11 w-full" disabled={!ready} onClick={() => void submit()}>
+            <Button className="h-11 w-full" disabled={!ready} onClick={() => { if (mode === "none") { setError(""); setReviewing(true); } else { void submit(); } }}>
               {busy ? "Posting…" : "Post refund"}
             </Button>
           </div>
