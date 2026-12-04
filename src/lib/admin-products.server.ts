@@ -590,3 +590,43 @@ async function withLiveStock(supabase: Db, rows: AdminProduct[]): Promise<AdminP
     return p;
   });
 }
+
+/**
+ * Re-derives variant SKUs from the product SKU and renames the matching
+ * product_variants rows in place, so stock balances, ledger history and held
+ * baskets stay on the same variant (the barcode trigger keeps old codes as aliases).
+ */
+export async function alignVariantSkus(
+  productId: string | null,
+  productSku: string,
+  productColour: string,
+  variants: unknown,
+): Promise<Array<Record<string, unknown>>> {
+  const list = Array.isArray(variants) ? (variants as Array<Record<string, unknown>>) : [];
+  if (!list.length || !productSku.trim()) return list;
+  const { variantSkus } = await import("./variant-sku");
+  const next = variantSkus(
+    productSku,
+    productColour,
+    list.map((v) => ({ size: String(v["size"] ?? ""), colour: String(v["colour"] ?? "") })),
+  );
+  const renames = list
+    .map((v, i) => ({ from: String(v["sku"] ?? "").trim(), to: next[i]! }))
+    .filter((r) => r.from && r.from !== r.to);
+  if (productId && renames.length) {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as unknown as Db;
+    const tmp = (s: string) => `__RENAME__${productId}__${s}`;
+    for (const r of renames) {
+      await admin.from("product_variants").update({ sku: tmp(r.from) }).eq("product_id", productId).eq("sku", r.from);
+    }
+    for (const r of renames) {
+      const { error } = await admin.from("product_variants").update({ sku: r.to }).eq("product_id", productId).eq("sku", tmp(r.from));
+      if (error) {
+        console.error("[admin-products] variant SKU rename failed", error);
+        throw new Error(isUniqueViolation(error) ? duplicateSkuMessage(r.to) : "Could not update variant SKUs");
+      }
+    }
+  }
+  return list.map((v, i) => ({ ...v, sku: next[i] }));
+}

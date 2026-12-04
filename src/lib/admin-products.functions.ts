@@ -23,6 +23,7 @@ import {
   duplicateSkuMessage,
   isUniqueViolation,
   generateSku,
+  alignVariantSkus,
   skuFieldsChanged,
   loose,
   mapRow,
@@ -101,6 +102,9 @@ export const adminSaveProduct = createServerFn({ method: "POST" })
       );
       if (conflict) throw new Error(duplicateSkuMessage(sku));
     }
+
+    const existingId = existing ? String((existing as Record<string, unknown>)["id"] ?? "") : null;
+    row["variants"] = await alignVariantSkus(existingId, sku, values.colour ?? "", row["variants"]);
 
     if (existing) {
       const { data: updated, error } = await db
@@ -238,6 +242,7 @@ export const adminBulkAction = createServerFn({ method: "POST" })
           const copy = toRow(values);
           // Each copy needs its own SKU — SKUs are unique across products.
           copy["sku"] = await generateSku(db, values);
+          copy["variants"] = await alignVariantSkus(null, String(copy["sku"]), values.colour ?? "", copy["variants"]);
           const { error: insErr } = await db.from("products").insert(copy);
           if (insErr) {
             console.error("[admin-products] duplicate failed", insErr);
@@ -277,6 +282,9 @@ export const adminBulkAction = createServerFn({ method: "POST" })
               excludeSlug: p.slug,
             });
           }
+        }
+        if (patch["sku"] && p.variants?.length) {
+          patch["variants"] = await alignVariantSkus(p.id, String(patch["sku"]), p.colour ?? "", p.variants);
         }
         const before: Record<string, unknown> = {};
         for (const key of Object.keys(patch)) {
