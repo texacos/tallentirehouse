@@ -61,12 +61,11 @@ export const adminProductMeta = createServerFn({ method: "POST" })
     },
   );
 
-export const adminSaveProduct = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => adminProductSchema.parse(input))
-  .handler(async ({ data, context }): Promise<AdminProduct> => {
-    const db = loose(context.supabase);
-    await assertAdmin(db, context.userId);
+type Db = ReturnType<typeof loose>;
+type Actor = { userId: string; claims: unknown };
+
+/** Shared create/update path for the editor and CSV import (same SKU rules). */
+async function saveProductCore(db: Db, data: unknown, context: Actor): Promise<AdminProduct> {
     const values = parseProductValues(data);
     const row = toRow(values);
 
@@ -154,6 +153,15 @@ export const adminSaveProduct = createServerFn({ method: "POST" })
       details: { changed },
     });
     return product;
+}
+
+export const adminSaveProduct = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => adminProductSchema.parse(input))
+  .handler(async ({ data, context }): Promise<AdminProduct> => {
+    const db = loose(context.supabase);
+    await assertAdmin(db, context.userId);
+    return saveProductCore(db, data, context);
   });
 
 export const adminBulkAction = createServerFn({ method: "POST" })
@@ -475,71 +483,183 @@ export const adminSavePrefs = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+const importRowSchema = z.object({
+  row: z.number().int().min(1),
+  patch: z.record(z.string(), z.unknown()),
+});
+
 export const adminImportProducts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
-    z.object({ products: z.array(adminProductSchema).min(1).max(2000) }).parse(input),
+    z.object({ rows: z.array(importRowSchema).min(1).max(200) }).parse(input),
   )
-  .handler(async ({ data, context }): Promise<{ created: number; updated: number }> => {
-    const db = loose(context.supabase);
-    await assertAdmin(db, context.userId);
-    const slugs = data.products.map((p) => p.slug);
-    const { data: existing } = await db.from("products").select("slug").in("slug", slugs);
-    const known = new Set((existing ?? []).map((r: { slug: string }) => String(r.slug)));
-    const rows = data.products.map((p) => toRow(parseProductValues(p)));
-
-    // Reject the whole import when SKUs collide inside the file or with other products.
-    const seen = new Map<string, string>();
-    for (const r of rows) {
-      const s = String(r["sku"] ?? "").trim().toLowerCase();
-      if (!s) continue;
-      const prev = seen.get(s);
-      if (prev && prev !== String(r["slug"] ?? "")) {
-        throw new Error(`Import failed — SKU "${r["sku"]}" appears more than once in the file`);
+  .handler(
+    async ({
+      data,
+      context,
+    }): Promise<{ created: number; updated: number; rejected: Array<{ row: number; error: string }> }> => {
+      const db = loose(context.supabase);
+      await assertAdmin(db, context.userId);
+      const all: Array<Record<string, unknown>> = [];
+      for (let from = 0; ; from += 1000) {
+        const { data: page, error } = await db.from("products").select(PRODUCT_COLUMNS).range(from, from + 999);
+        if (error) throw new Error("Could not load the products for the import");
+        all.push(...((page ?? []) as Array<Record<string, unknown>>));
+        if (!page || page.length < 1000) break;
       }
-      seen.set(s, String(r["slug"] ?? ""));
-    }
-    if (seen.size) {
-      const { data: clashes } = await db.from("products").select("slug,sku");
-      for (const c of (clashes ?? []) as Array<{ slug: string; sku: string | null }>) {
-        const s = String(c.sku ?? "").trim().toLowerCase();
-        if (!s) continue;
-        const incomingSlug = seen.get(s);
-        if (incomingSlug && incomingSlug !== String(c.slug)) {
-          throw new Error(
-            `Import failed — SKU "${c.sku}" is already used by another product. No changes were applied.`,
-          );
+      const bySku = new Map<string, Record<string, unknown>>();
+      const slugs = new Set<string>();
+      for (const r of all) {
+        const k = String(r["sku"] ?? "").trim().toLowerCase();
+        if (k) bySku.set(k, r);
+        slugs.add(String(r["slug"]));
+      }
+      const seen = new Set<string>();
+      const rejected: Array<{ row: number; error: string }> = [];
+      let created = 0;
+      let updated = 0;
+      for (const { row, patch } of data.rows) {
+        const { stock: _ignoredStock, barcode: _ignoredBarcode, ...fields } = patch;
+        const sku = String(fields["sku"] ?? "").trim();
+        let merged: Record<string, unknown>;
+        if (!sku) {
+          const name = String(fields["name"] ?? "").trim();
+          const baseSlug = slugify(String(fields["slug"] ?? "") || name) || "product";
+          let slug = baseSlug;
+          for (let n = 2; slugs.has(slug); n += 1) slug = `${baseSlug.slice(0, 110)}-${n}`;
+          const variants = Array.isArray(fields["variants"])
+            ? (fields["variants"] as Array<Record<string, unknown>>).map((v) => ({ ...v, sku: "", stock: 0 }))
+            : [];
+          merged = { price: 0, weight_kg: 0.5, categories: [], ...fields, slug, sku: "", stock: 0, variants };
+        } else {
+          const key = sku.toLowerCase();
+          if (seen.has(key)) {
+            rejected.push({ row, error: `SKU "${sku}" appears more than once in the file` });
+            continue;
+          }
+          seen.add(key);
+          const existingRow = bySku.get(key);
+          if (!existingRow) {
+            rejected.push({ row, error: `SKU "${sku}" was not found in the shop` });
+            continue;
+          }
+          const ex = mapRow(existingRow);
+          merged = { ...ex, ...fields, slug: ex.slug, sku: ex.sku, stock: ex.stock, variants: ex.variants };
+          if (Array.isArray(fields["variants"])) {
+            merged["variants"] = (fields["variants"] as Array<Record<string, unknown>>).map((v) => {
+              const vs = String(v["sku"] ?? "").trim().toLowerCase();
+              const match = ex.variants.find(
+                (e) =>
+                  (vs && e.sku.toLowerCase() === vs) ||
+                  (e.size === String(v["size"] ?? "") && e.colour === String(v["colour"] ?? "")),
+              );
+              return { ...v, stock: match ? match.stock : 0 };
+            });
+          }
+        }
+        const parsed = adminProductSchema.safeParse(merged);
+        if (!parsed.success) {
+          const issue = parsed.error.issues[0];
+          rejected.push({ row, error: `${issue?.path.join(".") || "row"}: ${issue?.message ?? "invalid"}` });
+          continue;
+        }
+        try {
+          const saved = await saveProductCore(db, parsed.data, context);
+          slugs.add(saved.slug);
+          if (saved.sku) bySku.set(saved.sku.toLowerCase(), { ...saved });
+          if (sku) updated += 1;
+          else created += 1;
+        } catch (e) {
+          rejected.push({ row, error: e instanceof Error ? e.message : "Could not save this row" });
         }
       }
-    }
+      await writeAudit(db, {
+        actorId: context.userId,
+        actorLabel: actorLabel(context.claims),
+        action: "product.import",
+        summary: `Imported CSV: ${created} created, ${updated} updated, ${rejected.length} rejected`,
+      });
+      return { created, updated, rejected };
+    },
+  );
 
-    const { error } = await db.from("products").upsert(rows, { onConflict: "slug" });
-    if (error) {
-      console.error("[admin-products] import failed", error);
-      throw new Error(
-        isUniqueViolation(error)
-          ? "Import failed — duplicate SKU detected. No changes were applied."
-          : "Import failed — no changes were applied",
-      );
-    }
-
-    const updated = slugs.filter((s) => known.has(s)).length;
-    const created = slugs.length - updated;
-    await writeAudit(db, {
-      actorId: context.userId,
-      actorLabel: actorLabel(context.claims),
-      action: "product.import",
-      summary: `Imported CSV: ${created} created, ${updated} updated`,
-    });
-    return { created, updated };
-  });
+function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 110);
+}
 
 export const adminExportProducts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => listFiltersSchema.parse(input))
-  .handler(async ({ data, context }): Promise<AdminProduct[]> => {
+  .inputValidator((input: unknown) =>
+    listFiltersSchema.extend({ ids: z.array(z.string().uuid()).max(5000).optional() }).parse(input),
+  )
+  .handler(async ({ data, context }): Promise<ExportProduct[]> => {
     const db = loose(context.supabase);
     await assertAdmin(db, context.userId);
-    const result = await queryProducts(db, { ...data, page: 1, pageSize: 500 });
-    return result.rows;
+    const rows: AdminProduct[] = [];
+    for (let page = 1; page <= 100; page += 1) {
+      const { ids: _ids, ...filters } = data;
+      const result = await queryProducts(db, { ...filters, page, pageSize: 500 });
+      rows.push(...result.rows);
+      if (result.rows.length < 500 || rows.length >= result.total) break;
+    }
+    const wanted = data.ids ? new Set(data.ids) : null;
+    const stock = await loadLocationStock(db);
+    return rows.filter((p) => !wanted || wanted.has(p.id)).map((p) => {
+      const lines = stock.get(p.id) ?? [];
+      const shop = lines.reduce((t, l) => t + l.shop, 0);
+      const studio = lines.reduce((t, l) => t + l.studio, 0);
+      const byVariant =
+        p.variants.length > 0
+          ? lines
+              .filter((l) => !l.isDefault || lines.length === 1)
+              .map((l) => `${l.label || l.sku}: Shop ${l.shop} / Studio ${l.studio}`)
+              .join("; ")
+          : "";
+      return { ...p, shop_stock: shop, studio_stock: studio, location_total: shop + studio, stock_by_variant: byVariant };
+    });
   });
+
+export type ExportProduct = AdminProduct & {
+  shop_stock: number;
+  studio_stock: number;
+  location_total: number;
+  stock_by_variant: string;
+};
+
+type StockLine = { sku: string; label: string; isDefault: boolean; shop: number; studio: number };
+
+async function loadLocationStock(db: Db): Promise<Map<string, StockLine[]>> {
+  const out = new Map<string, StockLine[]>();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db
+      .from("product_variants")
+      .select("product_id,sku,size,colour,is_default,sort_order,inventory_levels(on_hand,locations(code))")
+      .eq("is_active", true)
+      .order("product_id")
+      .order("sort_order")
+      .range(from, from + 999);
+    if (error) throw new Error("Could not load stock by location");
+    for (const v of (data ?? []) as Array<Record<string, unknown>>) {
+      const levels = (v["inventory_levels"] ?? []) as Array<{ on_hand: number; locations: { code: string } | null }>;
+      const at = (code: string) =>
+        levels.filter((l) => l.locations?.code === code).reduce((t, l) => t + Number(l.on_hand), 0);
+      const line: StockLine = {
+        sku: String(v["sku"] ?? ""),
+        label: [v["size"], v["colour"]].filter((x) => String(x ?? "").trim()).join(" · "),
+        isDefault: Boolean(v["is_default"]),
+        shop: at("SHOP"),
+        studio: at("STUDIO"),
+      };
+      const pid = String(v["product_id"]);
+      out.set(pid, [...(out.get(pid) ?? []), line]);
+    }
+    if (!data || data.length < 1000) break;
+  }
+  return out;
+}

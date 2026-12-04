@@ -25,6 +25,7 @@ export function ImportExportPanel({ filters }: { filters: ListFilters }) {
   const [map, setMap] = useState<FieldMap>({});
   const [results, setResults] = useState<RowResult[] | null>(null);
   const importer = useImportProducts();
+  const [lastRejected, setLastRejected] = useState<Array<{ row: number; error: string }>>([]);
   const exporter = useExportProducts();
 
   const valid = results?.filter((r) => r.ok) ?? [];
@@ -49,17 +50,27 @@ export function ImportExportPanel({ filters }: { filters: ListFilters }) {
     setResults(validateRows(rows, next));
   }
 
+  const fileErrors = invalid
+    .filter((r): r is Extract<RowResult, { ok: false }> => !r.ok)
+    .map((r) => ({ row: r.index + 2, error: r.error }));
+
   async function runImport() {
     const products = valid
       .filter((r): r is Extract<RowResult, { ok: true }> => r.ok)
-      .map((r) => r.product);
+      .map((r) => ({ row: r.index + 2, patch: r.patch }));
     if (!products.length) {
       toast.error("Nothing valid to import");
       return;
     }
     try {
       const res = await importer.mutateAsync(products);
-      toast.success(`Imported: ${res.created} created, ${res.updated} updated`);
+      const rejected = [...fileErrors, ...res.rejected].sort((a, b) => a.row - b.row);
+      setLastRejected(rejected);
+      if (rejected.length) {
+        toast.warning(`Imported: ${res.created} created, ${res.updated} updated, ${rejected.length} rejected`);
+      } else {
+        toast.success(`Imported: ${res.created} created, ${res.updated} updated`);
+      }
       setRows([]);
       setHeaders([]);
       setResults(null);
@@ -104,9 +115,25 @@ export function ImportExportPanel({ filters }: { filters: ListFilters }) {
           Export current filter
         </Button>
         <p className="text-xs text-muted-foreground">
-          Matching products are updated by slug; new slugs are created.
+          Rows with a SKU update that product; rows without a SKU become new products with a generated SKU; unknown SKUs are rejected. Empty cells keep existing data. Stock columns are for information only and are never imported.
         </p>
       </div>
+
+      {lastRejected.length > 0 && headers.length === 0 && (
+        <div className="space-y-2 rounded border border-destructive/40 bg-background p-3 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-destructive">{lastRejected.length} row{lastRejected.length === 1 ? "" : "s"} rejected in the last import</span>
+            <Button variant="outline" size="sm" onClick={() => downloadCsv(errorReportCsv(lastRejected), "import-rejected.csv")}>
+              <FileWarning /> Download rejected rows
+            </Button>
+          </div>
+          <ul className="max-h-40 overflow-y-auto text-muted-foreground">
+            {lastRejected.slice(0, 30).map((r) => (
+              <li key={`${r.row}-${r.error}`}>Row {r.row}: {r.error}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {headers.length > 0 && (
         <>
@@ -147,7 +174,7 @@ export function ImportExportPanel({ filters }: { filters: ListFilters }) {
                   variant="outline"
                   size="sm"
                   onClick={() =>
-                    downloadCsv(errorReportCsv(results ?? []), "import-errors.csv")
+                    downloadCsv(errorReportCsv(fileErrors), "import-errors.csv")
                   }
                 >
                   <FileWarning /> Download error report

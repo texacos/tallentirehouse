@@ -281,7 +281,14 @@ function AdminProductsPage() {
       toast.error("Nothing selected on this page to export");
       return;
     }
-    downloadCsv(toCsv(chosen), `products-selection-${new Date().toISOString().slice(0, 10)}.csv`);
+    let full;
+    try {
+      full = await exporter.mutateAsync({ ...DEFAULT_FILTERS, ids: chosen.map((r) => r.id) });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Export failed");
+      return;
+    }
+    downloadCsv(toCsv(full), `products-selection-${new Date().toISOString().slice(0, 10)}.csv`);
   }
 
   if (loading) {

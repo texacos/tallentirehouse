@@ -122,8 +122,16 @@ export function useImportProducts() {
   const fn = useServerFn(adminImportProducts);
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (products: AdminProductValues[]) =>
-      fn({ data: { products } as unknown as never }),
+    mutationFn: async (rows: Array<{ row: number; patch: Record<string, unknown> }>) => {
+      const total = { created: 0, updated: 0, rejected: [] as Array<{ row: number; error: string }> };
+      for (let i = 0; i < rows.length; i += 100) {
+        const r = await fn({ data: { rows: rows.slice(i, i + 100) } as never });
+        total.created += r.created;
+        total.updated += r.updated;
+        total.rejected.push(...r.rejected);
+      }
+      return total;
+    },
     onSuccess: () => invalidateAll(qc),
   });
 }
@@ -131,7 +139,7 @@ export function useImportProducts() {
 export function useExportProducts() {
   const fn = useServerFn(adminExportProducts);
   return useMutation({
-    mutationFn: (filters: ListFilters) => fn({ data: filters }),
+    mutationFn: (filters: ListFilters & { ids?: string[] }) => fn({ data: filters }),
   });
 }
 

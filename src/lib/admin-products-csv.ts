@@ -1,16 +1,12 @@
 // Client-safe CSV helpers for the admin products dashboard.
 import Papa from "papaparse";
-import {
-  adminProductSchema,
-  type AdminProduct,
-  type AdminProductValues,
-} from "./admin-products.types";
+import { adminVariantSchema, PRODUCT_STATUSES } from "./admin-products.types";
+import type { ExportProduct } from "./admin-products.functions";
 
 export const CSV_COLUMNS = [
   "slug",
   "name",
   "sku",
-  "barcode",
   "brand",
   "supplier",
   "collection",
@@ -20,7 +16,6 @@ export const CSV_COLUMNS = [
   "sale_price",
   "cost_price",
   "weight_kg",
-  "stock",
   "reorder_level",
   "track_inventory",
   "backorders",
@@ -41,12 +36,16 @@ export const CSV_COLUMNS = [
 
 export type CsvColumn = (typeof CSV_COLUMNS)[number];
 
-export function productToCsvRow(p: AdminProduct): Record<CsvColumn, string> {
+/** Information-only columns in exports; imports ignore them (stock changes go through Inventory). */
+export const EXPORT_ONLY_COLUMNS = ["shop_stock", "studio_stock", "total_stock", "stock_by_variant"] as const;
+
+export function productToCsvRow(
+  p: ExportProduct,
+): Record<CsvColumn | (typeof EXPORT_ONLY_COLUMNS)[number], string> {
   return {
     slug: p.slug,
     name: p.name,
     sku: p.sku,
-    barcode: p.barcode,
     brand: p.brand,
     supplier: p.supplier,
     collection: p.collection,
@@ -56,7 +55,6 @@ export function productToCsvRow(p: AdminProduct): Record<CsvColumn, string> {
     sale_price: p.sale_price == null ? "" : String(p.sale_price),
     cost_price: p.cost_price == null ? "" : String(p.cost_price),
     weight_kg: String(p.weight_kg),
-    stock: String(p.stock),
     reorder_level: String(p.reorder_level),
     track_inventory: p.track_inventory ? "true" : "false",
     backorders: p.backorders ? "true" : "false",
@@ -72,13 +70,17 @@ export function productToCsvRow(p: AdminProduct): Record<CsvColumn, string> {
     care_instructions: p.care_instructions,
     dimensions: p.dimensions,
     how_we_make_it: p.how_we_make_it,
-    variants: p.variants.length ? JSON.stringify(p.variants) : "",
+    variants: p.variants.length ? JSON.stringify(p.variants.map(({ stock: _s, barcode: _b, ...v }) => v)) : "",
+    shop_stock: String(p.shop_stock),
+    studio_stock: String(p.studio_stock),
+    total_stock: String(p.location_total),
+    stock_by_variant: p.stock_by_variant,
   };
 }
 
-export function toCsv(products: AdminProduct[]): string {
+export function toCsv(products: ExportProduct[]): string {
   return Papa.unparse({
-    fields: [...CSV_COLUMNS],
+    fields: [...CSV_COLUMNS, ...EXPORT_ONLY_COLUMNS],
     data: products.map(productToCsvRow),
   });
 }
@@ -125,97 +127,79 @@ export function autoMap(headers: string[]): FieldMap {
   return map;
 }
 
-const list = (v: string | undefined) =>
-  (v ?? "")
+const list = (v: string) =>
+  v
     .split("|")
     .map((s) => s.trim())
     .filter(Boolean);
 
-const bool = (v: string | undefined, fallback: boolean) => {
-  const s = (v ?? "").trim().toLowerCase();
-  if (!s) return fallback;
-  return s === "true" || s === "1" || s === "yes";
-};
-
-const numOrNull = (v: string | undefined) => {
-  const s = (v ?? "").trim();
-  if (!s) return null;
-  const n = Number(s);
-  return Number.isFinite(n) ? n : null;
-};
+const BOOL = new Set(["true", "1", "yes", "false", "0", "no"]);
+const NUMERIC = ["price", "sale_price", "cost_price", "weight_kg", "reorder_level"] as const;
+const LISTS = ["tags", "categories", "images", "image_alts"] as const;
 
 export type RowResult =
-  | { ok: true; index: number; product: AdminProductValues }
+  | { ok: true; index: number; patch: Record<string, unknown>; isNew: boolean }
   | { ok: false; index: number; error: string };
 
+/**
+ * Turns each CSV row into a patch with only the filled-in cells, so empty cells never wipe data.
+ * Rows without a SKU become new products; rows with a SKU update that product (checked on the server).
+ */
 export function validateRows(
   rows: Array<Record<string, string>>,
   map: FieldMap,
 ): RowResult[] {
-  const get = (row: Record<string, string>, col: CsvColumn) => {
-    const header = map[col];
-    return header ? row[header] : undefined;
-  };
-  return rows.map((row, i) => {
-    let variants: unknown = [];
-    const rawVariants = (get(row, "variants") ?? "").trim();
-    if (rawVariants) {
-      try {
-        const parsed = JSON.parse(rawVariants);
-        variants = Array.isArray(parsed) ? parsed : [];
-      } catch {
-        return { ok: false, index: i, error: "Variants column is not valid JSON" };
+  const seen = new Set<string>();
+  return rows.map((row, i): RowResult => {
+    const patch: Record<string, unknown> = {};
+    for (const col of CSV_COLUMNS) {
+      const header = map[col];
+      const raw = header ? (row[header] ?? "").trim() : "";
+      if (!raw) continue;
+      if ((NUMERIC as readonly string[]).includes(col)) {
+        const n = Number(raw.replace(/,/g, ""));
+        if (!Number.isFinite(n) || n < 0) return { ok: false, index: i, error: `${col}: "${raw}" is not a number` };
+        patch[col] = col === "reorder_level" ? Math.trunc(n) : n;
+      } else if ((LISTS as readonly string[]).includes(col)) {
+        patch[col] = list(raw);
+      } else if (col === "track_inventory" || col === "backorders") {
+        if (!BOOL.has(raw.toLowerCase())) return { ok: false, index: i, error: `${col}: use true or false` };
+        patch[col] = ["true", "1", "yes"].includes(raw.toLowerCase());
+      } else if (col === "status") {
+        if (!(PRODUCT_STATUSES as readonly string[]).includes(raw)) return { ok: false, index: i, error: `status: "${raw}" is not a valid status` };
+        patch[col] = raw;
+      } else if (col === "variants") {
+        try {
+          const parsed: unknown = JSON.parse(raw);
+          if (!Array.isArray(parsed)) throw new Error();
+          const vs = parsed.map((v) => adminVariantSchema.parse({ stock: 0, ...(v as object) }));
+          patch[col] = vs;
+        } catch {
+          return { ok: false, index: i, error: "Variants column is not valid variant data" };
+        }
+      } else if (col === "slug") {
+        patch[col] = raw.toLowerCase();
+      } else {
+        patch[col] = raw;
       }
     }
-    const candidate = {
-      slug: (get(row, "slug") ?? "").trim().toLowerCase(),
-      name: (get(row, "name") ?? "").trim(),
-      sku: (get(row, "sku") ?? "").trim(),
-      barcode: (get(row, "barcode") ?? "").trim(),
-      brand: (get(row, "brand") ?? "").trim(),
-      supplier: (get(row, "supplier") ?? "").trim(),
-      collection: (get(row, "collection") ?? "").trim(),
-      colour: (get(row, "colour") ?? "").trim(),
-      tags: list(get(row, "tags")),
-      price: Number(get(row, "price") ?? 0) || 0,
-      sale_price: numOrNull(get(row, "sale_price")),
-      cost_price: numOrNull(get(row, "cost_price")),
-      weight_kg: Number(get(row, "weight_kg") ?? 0.5) || 0,
-      stock: Math.trunc(Number(get(row, "stock") ?? 0) || 0),
-      reorder_level: Math.trunc(Number(get(row, "reorder_level") ?? 0) || 0),
-      track_inventory: bool(get(row, "track_inventory"), true),
-      backorders: bool(get(row, "backorders"), false),
-      location: (get(row, "location") ?? "").trim(),
-      description: (get(row, "description") ?? "").trim(),
-      care_instructions: (get(row, "care_instructions") ?? "").trim(),
-      dimensions: (get(row, "dimensions") ?? "").trim(),
-      how_we_make_it: (get(row, "how_we_make_it") ?? "").trim(),
-      seo_title: (get(row, "seo_title") ?? "").trim(),
-      seo_description: (get(row, "seo_description") ?? "").trim(),
-      categories: list(get(row, "categories")),
-      images: list(get(row, "images")),
-      image_alts: list(get(row, "image_alts")),
-      variants,
-      status: (get(row, "status") ?? "draft").trim() || "draft",
-      published_at: (get(row, "published_at") ?? "").trim() || null,
-    };
-    const result = adminProductSchema.safeParse(candidate);
-    if (!result.success) {
-      const issue = result.error.issues[0];
-      return {
-        ok: false,
-        index: i,
-        error: `${issue.path.join(".") || "row"}: ${issue.message}`,
-      };
+    const sku = String(patch["sku"] ?? "");
+    if (sku) {
+      const k = sku.toLowerCase();
+      if (seen.has(k)) return { ok: false, index: i, error: `SKU "${sku}" appears more than once in the file` };
+      seen.add(k);
+    } else {
+      if (!patch["name"]) return { ok: false, index: i, error: "A new product (no SKU) needs a name" };
+      if (!patch["categories"]) return { ok: false, index: i, error: "A new product (no SKU) needs a category" };
     }
-    return { ok: true, index: i, product: result.data };
+    if (Object.keys(patch).length === (sku ? 1 : 0)) return { ok: false, index: i, error: "Nothing to import in this row" };
+    return { ok: true, index: i, patch, isNew: !sku };
   });
 }
 
-export function errorReportCsv(results: RowResult[]): string {
-  const bad = results.filter((r): r is Extract<RowResult, { ok: false }> => !r.ok);
+export function errorReportCsv(errors: Array<{ row: number; error: string }>): string {
   return Papa.unparse({
     fields: ["row", "error"],
-    data: bad.map((r) => ({ row: String(r.index + 2), error: r.error })),
+    data: errors.map((r) => ({ row: String(r.row), error: r.error })),
   });
 }
