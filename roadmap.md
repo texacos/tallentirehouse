@@ -23,3 +23,4 @@
 - [x] Filter the till catalogue by available Shop stock before pagination and counting
 - [x] Allow checkout for scheduled products whose go-live time has passed
 - [x] Till item and whole-bill quick/custom discounts, with receipt and VAT integration
+- [ ] Year-end stock count and accounting export (later stage), including damaged stock: list of damaged items (product, qty, location, date, reason) in the export, and actions to repair-and-return to sellable stock, write off, or sell as second, each recorded in stock history
