@@ -36,6 +36,3 @@ Choose a date range (today, this week, this month, last month, this year, or you
 - Excel built with SheetJS in the browser from the returned data.
 - Monthly email: a scheduled server route on the 1st of each month sends the previous month's summary and the Excel file to the owner through the existing managed email setup.
 - Route `src/routes/admin.reports.tsx`, with the date range and source kept in the URL. Added to the Admin menu.
-
-## Optional ideas
-- Direct sending to Zoho Books through its connection.
