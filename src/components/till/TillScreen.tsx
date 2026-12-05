@@ -583,7 +583,7 @@ export function TillScreen() {
   const children =
     own.length > 0 || trail.length < 2 ? own : childrenOf(trail[trail.length - 2]!);
   return (
-    <div className="flex min-h-screen flex-col bg-background [letter-spacing:0] lg:h-screen lg:overflow-hidden">
+    <div className="flex min-h-screen flex-col bg-background [letter-spacing:0] md:h-screen md:overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-5 py-4">
         <div className="flex items-center gap-4">
           <Button asChild variant="ghost" size="icon" title="Return to website">
@@ -618,8 +618,8 @@ export function TillScreen() {
           </Button>
         </div>
       </header>
-      <div className="grid flex-1 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_390px]">
-        <section className="min-w-0 p-5 lg:overflow-y-auto lg:p-6">
+      <div className="grid flex-1 md:min-h-0 md:grid-cols-[minmax(0,1fr)_330px] xl:grid-cols-[minmax(0,1fr)_390px]">
+        <section className="min-w-0 p-5 md:overflow-y-auto md:p-6">
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative min-w-48 flex-1">
               <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
@@ -816,7 +816,7 @@ export function TillScreen() {
               No products found
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 xl:gap-4">
               {visibleItems.map((item) => {
                 const source = item.image ? responsiveSources(item.image) : null;
                 const price = rules ? tillPrice(item.usd, currency, rules) : null;
@@ -898,7 +898,7 @@ export function TillScreen() {
             </div>
           )}
         </section>
-        <aside className="flex min-w-0 flex-col border-t border-border bg-card lg:min-h-0 lg:border-l lg:border-t-0">
+        <aside className="flex min-w-0 flex-col border-t border-border bg-card md:min-h-0 md:border-l md:border-t-0">
           <div className="flex items-center justify-between border-b border-border p-5">
             <h2 className="text-2xl">
               Current basket{" "}
@@ -914,7 +914,7 @@ export function TillScreen() {
               <Trash2 />
             </Button>
           </div>
-          <div className="flex-1 space-y-3 p-5 lg:min-h-0 lg:overflow-y-auto">
+          <div className="flex-1 space-y-3 p-5 md:min-h-0 md:overflow-y-auto">
             {!lines.length ? (
               <div className="py-20 text-center text-muted-foreground">
                 <ShoppingBag className="mx-auto mb-3 size-8" />
