@@ -3,7 +3,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { rolesFor, STAFF_ROLES, type StaffMember, type StaffRole } from "./staff.types";
 
-const ITER = 120_000;
+const ITER = 100_000; // Worker PBKDF2 limit is 100,000
 const b64 = (b: ArrayBuffer | Uint8Array) =>
   btoa(String.fromCharCode(...new Uint8Array(b instanceof Uint8Array ? b : new Uint8Array(b))));
 

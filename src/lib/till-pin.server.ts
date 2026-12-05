@@ -16,7 +16,7 @@ export async function verifyTillPin(pin: string, stored: string): Promise<boolea
     !hash ||
     !Number.isInteger(count) ||
     count < 10000 ||
-    count > 120000
+    count > 100000
   )
     return false;
   try {

@@ -166,7 +166,7 @@ function PinForm({ m, onDone }: { m: StaffMember; onDone: () => void }) {
   const save = useMutation({
     mutationFn: () => setPinFn({ data: { userId: m.userId, pin } }),
     onSuccess: (r) => { if (!r.ok) return toast.error(r.error); toast.success("PIN saved"); qc.invalidateQueries({ queryKey: KEY }); onDone(); },
-    onError: () => toast.error("Could not save PIN"),
+    onError: (e) => toast.error(e instanceof Error ? `Could not save PIN: ${e.message}` : "Could not save PIN"),
   });
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (pin && !err) save.mutate(); }} className="grid gap-4">
