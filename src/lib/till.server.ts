@@ -11,7 +11,7 @@ import {
   tillAvailable,
   normalizeScannedCode,
 } from "./till.types";
-import { digestToken, newTillToken, verifyTillPin } from "./till-pin.server";
+import { checkTillPin, digestToken, newTillToken, PIN_CHECK_UNAVAILABLE } from "./till-pin.server";
 import { calculateTillBasket } from "./till-discount";
 import {
   daysSince,
@@ -601,13 +601,15 @@ export async function approveTillAction(
     .maybeSingle();
   if (error) throw new Error("Could not check the manager's PIN.");
   if (!staff?.pin_hash) return { error: "That staff member has no till PIN set." };
+  const check = await checkTillPin(pin, staff.pin_hash);
+  if (check === "unavailable") return { error: PIN_CHECK_UNAVAILABLE };
   const token = newTillToken();
   const { data: result, error: rpcError } = await db.rpc("finish_till_approval_attempt", {
     p_staff: staffId,
     p_host: hostUserId,
     p_action: action,
     p_expected_hash: staff.pin_hash,
-    p_verified: await verifyTillPin(pin, staff.pin_hash),
+    p_verified: check === "ok",
     p_token_hash: await digestToken(token),
   });
   if (rpcError) throw new Error("Could not record the approval.");

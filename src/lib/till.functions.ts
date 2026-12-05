@@ -84,13 +84,15 @@ export const unlockTill = createServerFn({ method: "POST" })
         ok: false as const,
         error: "PIN locked. Try again in 15 minutes or ask an owner to reset it.",
       };
+    const check = await pins.checkTillPin(data.pin, p.pin_hash);
+    if (check === "unavailable") return { ok: false as const, error: pins.PIN_CHECK_UNAVAILABLE };
     const token = pins.newTillToken();
     const { data: result, error } = await db.rpc("finish_till_pin_attempt", {
       p_staff: data.staffId,
       p_host: context.userId,
       p_register: data.registerId,
       p_expected_hash: p.pin_hash,
-      p_verified: await pins.verifyTillPin(data.pin, p.pin_hash),
+      p_verified: check === "ok",
       p_token_hash: await pins.digestToken(token),
     });
     if (error) throw new Error("Could not unlock the till.");

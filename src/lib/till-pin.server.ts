@@ -7,7 +7,23 @@ export function newTillToken(): string {
     b.toString(16).padStart(2, "0"),
   ).join("");
 }
+export const PIN_CHECK_UNAVAILABLE =
+  "PIN check unavailable. This is a system problem, not a wrong PIN. Please call the owner.";
+
 export async function verifyTillPin(pin: string, stored: string): Promise<boolean> {
+  return (await checkTillPin(pin, stored)) === "ok";
+}
+
+/**
+ * "ok" / "wrong", or "unavailable" when the server cannot run the check
+ * (bad stored hash, runtime crypto failure). Each PIN is checked with the
+ * iteration count it was saved with, so raising the strength for new PINs
+ * never breaks existing ones. Unavailable must never count as a failed attempt.
+ */
+export async function checkTillPin(
+  pin: string,
+  stored: string,
+): Promise<"ok" | "wrong" | "unavailable"> {
   const [kind, iterations, salt, hash] = stored.split("$");
   const count = Number(iterations);
   if (
@@ -16,9 +32,9 @@ export async function verifyTillPin(pin: string, stored: string): Promise<boolea
     !hash ||
     !Number.isInteger(count) ||
     count < 10000 ||
-    count > 100000
+    count > 1_000_000
   )
-    return false;
+    return "unavailable";
   try {
     const saltBytes = Uint8Array.from(atob(salt), (c) => c.charCodeAt(0));
     const expected = Uint8Array.from(atob(hash), (c) => c.charCodeAt(0));
@@ -38,8 +54,9 @@ export async function verifyTillPin(pin: string, stored: string): Promise<boolea
     );
     let difference = expected.length ^ actual.length;
     for (let i = 0; i < actual.length; i++) difference |= (actual[i] ?? 0) ^ (expected[i] ?? 0);
-    return difference === 0;
-  } catch {
-    return false;
+    return difference === 0 ? "ok" : "wrong";
+  } catch (e) {
+    console.error("Till PIN check failed", e);
+    return "unavailable";
   }
 }

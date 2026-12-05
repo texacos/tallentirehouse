@@ -12,3 +12,15 @@ describe("till PIN hashing", () => {
     expect(Number((await hashPin("1972")).split("$")[1])).toBeLessThanOrEqual(100000);
   });
 });
+
+describe("till PIN check failures", async () => {
+  const { checkTillPin } = await import("./till-pin.server");
+  it("reports a broken stored PIN as unavailable, not as a wrong PIN", async () => {
+    expect(await checkTillPin("1972", "garbage")).toBe("unavailable");
+  });
+  it("keeps accepting a PIN saved at an older, lower strength", async () => {
+    const stored = await hashPin("1972");
+    const [, , salt, hash] = stored.split("$");
+    expect(await checkTillPin("1972", `pbkdf2$100000$${salt}$${hash}`)).toBe("ok");
+  });
+});
