@@ -11,7 +11,7 @@
 8. **Z-report**: once closed, a printable 80 mm end-of-day summary (and an A4 view in Admin). A closed day is locked and can't be edited. Tomorrow's opening float is filled in from the cash kept. Every day is also kept permanently in the database as a record of its own: opening and closing times, who opened and closed it, the float, every total by payment type and currency, counted and expected amounts, differences and notes. Each sale, refund and voucher sale is linked to its day, so a reports dashboard can later group sales by day, week, month, staff member, product or payment type without going back to the receipts.
 
 ## Admin
-- **Admin → Daily closings**: a list of days with status, expected and counted amounts, differences, who closed each day, and who approved. Open a day to see its full report and reprint it.
+- **Admin → Daily closings** (for looking back only; you never need to be in the Shop, because staff open and close each day at the till themselves, and you can check from anywhere whenever it suits you): a list of days with status, expected and counted amounts, differences, who closed each day, and who approved. Open a day to see its full report and reprint it.
 - Shows a warning if a day was never closed (for example, the till was left open overnight).
 
 ## Rules (to confirm)
