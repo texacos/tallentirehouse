@@ -27,6 +27,7 @@ import { Route as AdminCurrenciesRouteImport } from './routes/admin.currencies'
 import { Route as AdminHeroRouteImport } from './routes/admin.hero'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
 import { Route as AdminProductsRouteImport } from './routes/admin.products'
+import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminShippingRouteImport } from './routes/admin.shipping'
 import { Route as AdminStaffRouteImport } from './routes/admin.staff'
 import { Route as CheckoutReturnRouteImport } from './routes/checkout.return'
@@ -34,6 +35,7 @@ import { Route as ProductSlugRouteImport } from './routes/product.$slug'
 import { Route as ApiPublicZiinaWebhookRouteImport } from './routes/api/public/ziina-webhook'
 import { Route as ApiPublicHeroImagesSplatRouteImport } from './routes/api/public/hero-images.$'
 import { Route as ApiPublicHooksFetchUsdLkrRouteImport } from './routes/api/public/hooks/fetch-usd-lkr'
+import { Route as ApiPublicHooksMonthlyReportRouteImport } from './routes/api/public/hooks/monthly-report'
 import { Route as ApiPublicProductImagesSplatRouteImport } from './routes/api/public/product-images.$'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 
@@ -127,6 +129,11 @@ const AdminProductsRoute = AdminProductsRouteImport.update({
   path: '/admin/products',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminReportsRoute = AdminReportsRouteImport.update({
+  id: '/admin/reports',
+  path: '/admin/reports',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminShippingRoute = AdminShippingRouteImport.update({
   id: '/admin/shipping',
   path: '/admin/shipping',
@@ -164,6 +171,12 @@ const ApiPublicHooksFetchUsdLkrRoute =
     path: '/api/public/hooks/fetch-usd-lkr',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksMonthlyReportRoute =
+  ApiPublicHooksMonthlyReportRouteImport.update({
+    id: '/api/public/hooks/monthly-report',
+    path: '/api/public/hooks/monthly-report',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicProductImagesSplatRoute =
   ApiPublicProductImagesSplatRouteImport.update({
     id: '/api/public/product-images/$',
@@ -196,6 +209,7 @@ export interface FileRoutesByFullPath {
   '/admin/hero': typeof AdminHeroRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/products': typeof AdminProductsRoute
+  '/admin/reports': typeof AdminReportsRoute
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/staff': typeof AdminStaffRoute
   '/checkout/return': typeof CheckoutReturnRoute
@@ -203,6 +217,7 @@ export interface FileRoutesByFullPath {
   '/api/public/ziina-webhook': typeof ApiPublicZiinaWebhookRoute
   '/api/public/hero-images/$': typeof ApiPublicHeroImagesSplatRoute
   '/api/public/hooks/fetch-usd-lkr': typeof ApiPublicHooksFetchUsdLkrRoute
+  '/api/public/hooks/monthly-report': typeof ApiPublicHooksMonthlyReportRoute
   '/api/public/product-images/$': typeof ApiPublicProductImagesSplatRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
@@ -225,6 +240,7 @@ export interface FileRoutesByTo {
   '/admin/hero': typeof AdminHeroRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/products': typeof AdminProductsRoute
+  '/admin/reports': typeof AdminReportsRoute
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/staff': typeof AdminStaffRoute
   '/checkout/return': typeof CheckoutReturnRoute
@@ -232,6 +248,7 @@ export interface FileRoutesByTo {
   '/api/public/ziina-webhook': typeof ApiPublicZiinaWebhookRoute
   '/api/public/hero-images/$': typeof ApiPublicHeroImagesSplatRoute
   '/api/public/hooks/fetch-usd-lkr': typeof ApiPublicHooksFetchUsdLkrRoute
+  '/api/public/hooks/monthly-report': typeof ApiPublicHooksMonthlyReportRoute
   '/api/public/product-images/$': typeof ApiPublicProductImagesSplatRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
@@ -255,6 +272,7 @@ export interface FileRoutesById {
   '/admin/hero': typeof AdminHeroRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/products': typeof AdminProductsRoute
+  '/admin/reports': typeof AdminReportsRoute
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/staff': typeof AdminStaffRoute
   '/checkout/return': typeof CheckoutReturnRoute
@@ -262,6 +280,7 @@ export interface FileRoutesById {
   '/api/public/ziina-webhook': typeof ApiPublicZiinaWebhookRoute
   '/api/public/hero-images/$': typeof ApiPublicHeroImagesSplatRoute
   '/api/public/hooks/fetch-usd-lkr': typeof ApiPublicHooksFetchUsdLkrRoute
+  '/api/public/hooks/monthly-report': typeof ApiPublicHooksMonthlyReportRoute
   '/api/public/product-images/$': typeof ApiPublicProductImagesSplatRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
@@ -286,6 +305,7 @@ export interface FileRouteTypes {
     | '/admin/hero'
     | '/admin/orders'
     | '/admin/products'
+    | '/admin/reports'
     | '/admin/shipping'
     | '/admin/staff'
     | '/checkout/return'
@@ -293,6 +313,7 @@ export interface FileRouteTypes {
     | '/api/public/ziina-webhook'
     | '/api/public/hero-images/$'
     | '/api/public/hooks/fetch-usd-lkr'
+    | '/api/public/hooks/monthly-report'
     | '/api/public/product-images/$'
     | '/lovable/email/transactional/preview'
   fileRoutesByTo: FileRoutesByTo
@@ -315,6 +336,7 @@ export interface FileRouteTypes {
     | '/admin/hero'
     | '/admin/orders'
     | '/admin/products'
+    | '/admin/reports'
     | '/admin/shipping'
     | '/admin/staff'
     | '/checkout/return'
@@ -322,6 +344,7 @@ export interface FileRouteTypes {
     | '/api/public/ziina-webhook'
     | '/api/public/hero-images/$'
     | '/api/public/hooks/fetch-usd-lkr'
+    | '/api/public/hooks/monthly-report'
     | '/api/public/product-images/$'
     | '/lovable/email/transactional/preview'
   id:
@@ -344,6 +367,7 @@ export interface FileRouteTypes {
     | '/admin/hero'
     | '/admin/orders'
     | '/admin/products'
+    | '/admin/reports'
     | '/admin/shipping'
     | '/admin/staff'
     | '/checkout/return'
@@ -351,6 +375,7 @@ export interface FileRouteTypes {
     | '/api/public/ziina-webhook'
     | '/api/public/hero-images/$'
     | '/api/public/hooks/fetch-usd-lkr'
+    | '/api/public/hooks/monthly-report'
     | '/api/public/product-images/$'
     | '/lovable/email/transactional/preview'
   fileRoutesById: FileRoutesById
@@ -374,6 +399,7 @@ export interface RootRouteChildren {
   AdminHeroRoute: typeof AdminHeroRoute
   AdminOrdersRoute: typeof AdminOrdersRoute
   AdminProductsRoute: typeof AdminProductsRoute
+  AdminReportsRoute: typeof AdminReportsRoute
   AdminShippingRoute: typeof AdminShippingRoute
   AdminStaffRoute: typeof AdminStaffRoute
   CheckoutReturnRoute: typeof CheckoutReturnRoute
@@ -381,6 +407,7 @@ export interface RootRouteChildren {
   ApiPublicZiinaWebhookRoute: typeof ApiPublicZiinaWebhookRoute
   ApiPublicHeroImagesSplatRoute: typeof ApiPublicHeroImagesSplatRoute
   ApiPublicHooksFetchUsdLkrRoute: typeof ApiPublicHooksFetchUsdLkrRoute
+  ApiPublicHooksMonthlyReportRoute: typeof ApiPublicHooksMonthlyReportRoute
   ApiPublicProductImagesSplatRoute: typeof ApiPublicProductImagesSplatRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
@@ -513,6 +540,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminProductsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/reports': {
+      id: '/admin/reports'
+      path: '/admin/reports'
+      fullPath: '/admin/reports'
+      preLoaderRoute: typeof AdminReportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/shipping': {
       id: '/admin/shipping'
       path: '/admin/shipping'
@@ -562,6 +596,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksFetchUsdLkrRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/monthly-report': {
+      id: '/api/public/hooks/monthly-report'
+      path: '/api/public/hooks/monthly-report'
+      fullPath: '/api/public/hooks/monthly-report'
+      preLoaderRoute: typeof ApiPublicHooksMonthlyReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/product-images/$': {
       id: '/api/public/product-images/$'
       path: '/api/public/product-images/$'
@@ -598,6 +639,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminHeroRoute: AdminHeroRoute,
   AdminOrdersRoute: AdminOrdersRoute,
   AdminProductsRoute: AdminProductsRoute,
+  AdminReportsRoute: AdminReportsRoute,
   AdminShippingRoute: AdminShippingRoute,
   AdminStaffRoute: AdminStaffRoute,
   CheckoutReturnRoute: CheckoutReturnRoute,
@@ -605,6 +647,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicZiinaWebhookRoute: ApiPublicZiinaWebhookRoute,
   ApiPublicHeroImagesSplatRoute: ApiPublicHeroImagesSplatRoute,
   ApiPublicHooksFetchUsdLkrRoute: ApiPublicHooksFetchUsdLkrRoute,
+  ApiPublicHooksMonthlyReportRoute: ApiPublicHooksMonthlyReportRoute,
   ApiPublicProductImagesSplatRoute: ApiPublicProductImagesSplatRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
