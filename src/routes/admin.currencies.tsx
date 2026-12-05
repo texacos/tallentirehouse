@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { RefreshCw } from "lucide-react";
@@ -83,6 +83,7 @@ function CurrenciesAdmin() {
   }
 
   const rows = ratesQ.data?.rows ?? [];
+  const [showAll, setShowAll] = useState(false);
   const latest = rows[0];
 
   return (
@@ -134,7 +135,7 @@ function CurrenciesAdmin() {
         </p>
       )}
 
-      <h2 className="mt-12 font-display text-2xl">History</h2>
+      <h2 className="mt-12 font-display text-2xl">{showAll ? "History" : "Latest rate"}</h2>
       <div className="mt-4 overflow-x-auto rounded-md border border-border">
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-left text-xs uppercase tracking-wider text-muted-foreground">
@@ -154,7 +155,7 @@ function CurrenciesAdmin() {
                 </td>
               </tr>
             )}
-            {rows.map((r) => (
+            {(showAll ? rows : rows.slice(0, 1)).map((r) => (
               <tr key={r.id} className="border-t border-border">
                 <td className="px-4 py-3">{r.rate_date}</td>
                 <td className="px-4 py-3">{Number(r.rate).toFixed(4)}</td>
@@ -170,6 +171,11 @@ function CurrenciesAdmin() {
           </tbody>
         </table>
       </div>
+      {rows.length > 1 && (
+        <Button variant="outline" size="sm" className="mt-3" onClick={() => setShowAll((v) => !v)}>
+          {showAll ? "Show latest rate only" : `Show full history (${rows.length})`}
+        </Button>
+      )}
       <EuroTillRate />
       <TillCurrenciesCard />
       <CurrencyRoundingCard />
