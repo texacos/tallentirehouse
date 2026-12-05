@@ -69,6 +69,7 @@ import { TillPayment, TillReceipt } from "./TillPayment";
 import { TillRefund } from "./TillRefund";
 import { TillVoucher } from "./TillVoucher";
 import { TillDayGate } from "./TillDay";
+import { cashCurrenciesOf } from "@/lib/till.types";
 import type { SaleReceipt } from "@/lib/till-sale";
 const money = (n: number | null, currency: TillCurrency) =>
   n === null ? "—" : `${currency} ${n.toLocaleString("en-GB", { maximumFractionDigits: 2 })}`;
@@ -585,6 +586,7 @@ export function TillScreen() {
   const children = own.length > 0 || trail.length < 2 ? own : childrenOf(trail[trail.length - 2]!);
   return (
     <TillDayGate
+      currencies={cashCurrenciesOf(rules)}
       token={token}
       staff={(boot.data?.staff ?? []).map((s) => ({ id: s.id, name: s.name, hasPin: s.hasPin }))}
     >

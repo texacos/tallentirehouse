@@ -11,7 +11,7 @@ import {
   tillDayStatus,
 } from "@/lib/till.functions";
 import {
-  DAY_CURRENCIES,
+  dayCurrencies,
   cashDifferences,
   type CurrencyAmounts,
   type DayReport,
@@ -21,34 +21,36 @@ import type { TillCurrency } from "@/lib/till.types";
 import { DayReportView, dayMoney } from "./DayReport";
 import { printSlip } from "./print-slip";
 
-type Texts = Record<TillCurrency, string>;
-const blank: Texts = { LKR: "", USD: "", EUR: "" };
+type Texts = Record<string, string>;
+const blank: Texts = {};
 const toAmounts = (t: Texts): CurrencyAmounts =>
-  Object.fromEntries(DAY_CURRENCIES.map((c) => [c, parseAmountInput(t[c])])) as CurrencyAmounts;
+  Object.fromEntries(Object.keys(t).map((c) => [c, parseAmountInput(t[c] ?? "")])) as CurrencyAmounts;
 const fromAmounts = (a: CurrencyAmounts): Texts =>
   Object.fromEntries(
-    DAY_CURRENCIES.map((c) => [c, a[c] ? formatAmountInput(String(a[c])) : ""]),
+    Object.keys(a).map((c) => [c, a[c] ? formatAmountInput(String(a[c])) : ""]),
   ) as Texts;
 
 function AmountFields({
+  currencies,
   label,
   value,
   onChange,
 }: {
   label: string;
   value: Texts;
+  currencies: TillCurrency[];
   onChange: (v: Texts) => void;
 }) {
   return (
     <div className="grid grid-cols-3 gap-2">
-      {DAY_CURRENCIES.map((c) => (
+      {currencies.map((c) => (
         <label key={c} className="text-xs text-muted-foreground">
           {label} {c}
           <Input
             aria-label={`${label} ${c}`}
             inputMode="decimal"
             className="mt-1"
-            value={value[c]}
+            value={value[c] ?? ""}
             placeholder="0.00"
             onChange={(e) => onChange({ ...value, [c]: sanitizeAmountInput(e.target.value) })}
             onBlur={(e) => onChange({ ...value, [c]: formatAmountInput(e.target.value) })}
@@ -65,10 +67,12 @@ type Staff = { id: string; name: string; hasPin: boolean };
 export function TillDayGate({
   token,
   staff,
+  currencies,
   children,
 }: {
   token: string;
   staff: Staff[];
+  currencies: TillCurrency[];
   children: (openDayPanel: () => void) => ReactNode;
 }) {
   const statusFn = useServerFn(tillDayStatus),
@@ -123,7 +127,7 @@ export function TillDayGate({
               in. Change it if the count is different.
             </p>
           </div>
-          <AmountFields label="Float" value={value} onChange={setFloat} />
+          <AmountFields label="Float" currencies={dayCurrencies(Object.fromEntries(currencies.map((c) => [c, 0])), status.data.suggestedFloat)} value={value} onChange={setFloat} />
           {error && (
             <p role="alert" className="text-sm text-destructive">
               {error}
@@ -146,6 +150,7 @@ export function TillDayGate({
         token={token}
         day={status.data.day}
         staff={staff}
+        currencies={dayCurrencies(Object.fromEntries(currencies.map((c) => [c, 0])), status.data.day.expectedCash)}
         onRefresh={() => void qc.invalidateQueries({ queryKey: ["till-day", token] })}
         onClosed={(r) => {
           setPanel(false);
@@ -183,9 +188,11 @@ function CloseDayDialog({
   token,
   day,
   staff,
+  currencies,
   onRefresh,
   onClosed,
 }: {
+  currencies: TillCurrency[];
   open: boolean;
   onOpenChange: (o: boolean) => void;
   token: string;
@@ -295,9 +302,9 @@ function CloseDayDialog({
           >
             <section className="space-y-2">
               <h3 className="font-semibold">1. Count the drawer</h3>
-              <AmountFields label="Counted" value={counted} onChange={setCounted} />
+              <AmountFields label="Counted" currencies={currencies} value={counted} onChange={setCounted} />
               <div className="grid grid-cols-3 gap-2 text-xs">
-                {DAY_CURRENCIES.map((c) => (
+                {currencies.map((c) => (
                   <div key={c}>
                     <p className="text-muted-foreground">
                       Expected {dayMoney(day.expectedCash[c] ?? 0, c)}
@@ -337,7 +344,7 @@ function CloseDayDialog({
             </section>
             <section className="space-y-2">
               <h3 className="font-semibold">3. Float for tomorrow</h3>
-              <AmountFields label="Keep" value={kept} onChange={setKept} />
+              <AmountFields label="Keep" currencies={currencies} value={kept} onChange={setKept} />
               <p className="text-xs text-muted-foreground">
                 The rest of the counted cash is recorded as taken to the bank or safe.
               </p>

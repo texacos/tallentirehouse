@@ -1,5 +1,6 @@
 import {
   tillPrice,
+  tillRate,
   type BasketLine,
   type PriceRules,
   type TillCurrency,
@@ -9,10 +10,7 @@ import {
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-function currencyRate(currency: TillCurrency, rules: PriceRules): number | null {
-  const rate = currency === "USD" ? 1 : currency === "LKR" ? rules.lkr : rules.eur;
-  return rate !== null && Number.isFinite(rate) && rate > 0 ? rate : null;
-}
+const currencyRate = (currency: TillCurrency, rules: PriceRules) => tillRate(currency, rules);
 
 export function convertTillMoney(
   amount: number,

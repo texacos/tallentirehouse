@@ -54,6 +54,7 @@ function fakeSaleDb(capture: { sale?: Record<string, unknown> }) {
         return query({ data: [{ quote: "LKR", rate: 300, rate_date: "2026-12-03" }], error: null });
       if (table === "currency_rounding")
         return query({ data: [{ currency: "LKR", increment: 1, mode: "nearest" }], error: null });
+      if (table === "till_currencies") return query({ data: [{ code: "LKR" }, { code: "USD" }, { code: "EUR" }], error: null });
       if (table === "till_sales") return query({ data: { created_at: "2026-12-03T14:00:00Z" }, error: null });
       throw new Error(`Unexpected table ${table}`);
     },

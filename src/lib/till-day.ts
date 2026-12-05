@@ -4,11 +4,17 @@ import { convertTillMoney } from "./till-discount";
 import type { PriceRules, TillCurrency } from "./till.types";
 
 export const DAY_CURRENCIES: TillCurrency[] = ["LKR", "USD", "EUR"];
+/** Built-in currencies first, then any other currency that appears in the given amounts. */
+export function dayCurrencies(...maps: (CurrencyAmounts | undefined)[]): TillCurrency[] {
+  const out = [...DAY_CURRENCIES];
+  for (const m of maps) for (const k of Object.keys(m ?? {})) if (!out.includes(k)) out.push(k);
+  return out;
+}
 /** A cash or card difference above this (or its value in USD/EUR) needs a manager's PIN. */
 export const DIFFERENCE_LIMIT_LKR = 1000;
 export const CLOSE_DAY_ACTION = "close_till_day";
 
-export type CurrencyAmounts = Partial<Record<TillCurrency, number>>;
+export type CurrencyAmounts = Record<string, number | undefined>;
 type Payment = { method: string; currency: string; amount: number };
 export type DaySaleRow = {
   payments: unknown;
@@ -75,7 +81,7 @@ export function summarizeDay(sales: DaySaleRow[], vouchers: DayVoucherRow[], ref
 /** Float + cash taken − cash refunds − change (always given in LKR). */
 export function expectedCash(float: CurrencyAmounts, s: DaySummary): CurrencyAmounts {
   const out: CurrencyAmounts = {};
-  for (const c of DAY_CURRENCIES) {
+  for (const c of dayCurrencies(float, s.takings.cash, s.refundsPaid.cash)) {
     out[c] = r2((float[c] ?? 0) + (s.takings.cash?.[c] ?? 0) - (s.refundsPaid.cash?.[c] ?? 0) - (c === "LKR" ? s.changeLkr : 0));
   }
   return out;
@@ -88,14 +94,14 @@ export function expectedCardLkr(s: DaySummary): number {
 
 export function cashDifferences(expected: CurrencyAmounts, counted: CurrencyAmounts): CurrencyAmounts {
   const out: CurrencyAmounts = {};
-  for (const c of DAY_CURRENCIES) out[c] = r2((counted[c] ?? 0) - (expected[c] ?? 0));
+  for (const c of dayCurrencies(expected, counted)) out[c] = r2((counted[c] ?? 0) - (expected[c] ?? 0));
   return out;
 }
 
 /** True when any difference is worth more than the limit. A missing rate counts as over, to stay safe. */
 export function needsManagerApproval(cash: CurrencyAmounts, cardLkr: number | null, rules: PriceRules): boolean {
   if (cardLkr !== null && Math.abs(cardLkr) > DIFFERENCE_LIMIT_LKR) return true;
-  return DAY_CURRENCIES.some((c) => {
+  return dayCurrencies(cash).some((c) => {
     const d = Math.abs(cash[c] ?? 0);
     if (d === 0) return false;
     const lkr = convertTillMoney(d, c, "LKR", rules);
@@ -104,13 +110,13 @@ export function needsManagerApproval(cash: CurrencyAmounts, cardLkr: number | nu
 }
 
 export function hasAnyDifference(cash: CurrencyAmounts, cardLkr: number | null): boolean {
-  return (cardLkr ?? 0) !== 0 || DAY_CURRENCIES.some((c) => (cash[c] ?? 0) !== 0);
+  return (cardLkr ?? 0) !== 0 || dayCurrencies(cash).some((c) => (cash[c] ?? 0) !== 0);
 }
 
 /** What leaves the drawer: counted minus what stays as tomorrow's float. */
 export function cashBanked(counted: CurrencyAmounts, kept: CurrencyAmounts): CurrencyAmounts {
   const out: CurrencyAmounts = {};
-  for (const c of DAY_CURRENCIES) out[c] = r2((counted[c] ?? 0) - (kept[c] ?? 0));
+  for (const c of dayCurrencies(counted, kept)) out[c] = r2((counted[c] ?? 0) - (kept[c] ?? 0));
   return out;
 }
 

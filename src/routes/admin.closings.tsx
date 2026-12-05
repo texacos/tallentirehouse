@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { adminTillDayReport, adminTillDays } from "@/lib/till.functions";
-import { DAY_CURRENCIES, type CurrencyAmounts } from "@/lib/till-day";
+import { dayCurrencies, type CurrencyAmounts } from "@/lib/till-day";
 import { DayReportView, dayMoney } from "@/components/till/DayReport";
 import { printSlip } from "@/components/till/print-slip";
 
@@ -51,7 +51,7 @@ function ClosingsBody() {
         <div className="mt-10 divide-y border-y">
           {rows.map((d) => {
             const cash = d.differences?.cash ?? {};
-            const diffs = DAY_CURRENCIES.filter((c) => (cash[c] ?? 0) !== 0).map((c) => dayMoney(cash[c] ?? 0, c));
+            const diffs = dayCurrencies(cash).filter((c) => (cash[c] ?? 0) !== 0).map((c) => dayMoney(cash[c] ?? 0, c));
             const card = d.differences?.card_lkr;
             if (card) diffs.push(`Card ${dayMoney(card, "LKR")}`);
             return (

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { cashCurrenciesOf, tillRate } from "@/lib/till.types";
 import { useServerFn } from "@tanstack/react-start";
 import { Printer, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -191,10 +192,11 @@ export function TillVoucher(props: {
             </div>
 
             {method === "cash" && (
-              <div className="flex gap-2" role="radiogroup" aria-label="Cash currency">
-                {(["LKR", "USD", "EUR"] as TillCurrency[]).map((c) => (
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Cash currency">
+                {cashCurrenciesOf(props.rules).map((c) => (
                   <Button
                     key={c}
+                    disabled={!props.rules || tillRate(c, props.rules) === null}
                     size="sm"
                     role="radio"
                     aria-checked={currency === c}

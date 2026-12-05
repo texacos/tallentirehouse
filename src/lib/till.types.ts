@@ -4,8 +4,10 @@ export const TILL_IDLE_MS = 5 * 60 * 1000;
 export const TILL_ROLES = ["admin", "owner", "manager", "assistant"];
 export const canUseTill = (roles: string[], active: boolean) =>
   active && roles.some((r) => TILL_ROLES.includes(r));
-export const tillCurrencySchema = z.enum(["LKR", "USD", "EUR"]);
-export type TillCurrency = z.infer<typeof tillCurrencySchema>;
+/** Built-in till currencies; owners can add more cash currencies in Admin → Currencies. */
+export const BUILTIN_CURRENCIES = ["LKR", "USD", "EUR"] as const;
+export const tillCurrencySchema = z.string().regex(/^[A-Z]{3}$/);
+export type TillCurrency = string;
 export const discountSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("percent"),
@@ -24,10 +26,22 @@ export type PriceRules = {
   lkrDate: string | null;
   eurDate: string | null;
   rounding: { currency: string; increment: number; mode: RoundingMode }[];
+  /** Units per 1 USD for every active till currency that has a saved rate. */
+  rates?: Record<string, { rate: number; date: string | null }>;
+  /** Active cash currencies in display order (LKR, USD, EUR first). */
+  cashCurrencies?: string[];
 };
+/** Units of `currency` per 1 USD, or null when no usable rate is saved. */
+export function tillRate(currency: TillCurrency, rules: PriceRules): number | null {
+  const rate =
+    currency === "USD" ? 1 : currency === "LKR" ? rules.lkr : currency === "EUR" ? rules.eur : (rules.rates?.[currency]?.rate ?? null);
+  return rate !== null && Number.isFinite(rate) && rate > 0 ? rate : null;
+}
+export const cashCurrenciesOf = (rules: PriceRules | null | undefined): string[] =>
+  rules?.cashCurrencies?.length ? rules.cashCurrencies : [...BUILTIN_CURRENCIES];
 export function tillPrice(usd: number, currency: TillCurrency, rules: PriceRules): number | null {
-  const rate = currency === "USD" ? 1 : currency === "LKR" ? rules.lkr : rules.eur;
-  if (rate === null || !Number.isFinite(rate) || rate <= 0 || !Number.isFinite(usd) || usd < 0)
+  const rate = tillRate(currency, rules);
+  if (rate === null || !Number.isFinite(usd) || usd < 0)
     return null;
   const rule = rules.rounding.find((r) => r.currency === currency);
   return roundToIncrement(

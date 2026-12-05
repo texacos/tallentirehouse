@@ -373,9 +373,7 @@ export const completeTillRefund = createServerFn({ method: "POST" })
 
 /* ── Daily opening and closing ───────────────────────────────────────────── */
 
-const amountsSchema = z
-  .object({ LKR: z.number().finite().min(0).max(1e9), USD: z.number().finite().min(0).max(1e9), EUR: z.number().finite().min(0).max(1e9) })
-  .partial();
+const amountsSchema = z.record(z.string().regex(/^[A-Z]{3}$/), z.number().finite().min(0).max(1e9));
 
 export const tillDayStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

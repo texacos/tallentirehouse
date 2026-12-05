@@ -87,24 +87,28 @@ export async function requireTill(userId: string, client: SupabaseClient<Databas
   return { db, session, register: reg, staffName: p.display_name };
 }
 export async function priceRules(db: SupabaseClient<Database>): Promise<PriceRules> {
-  const [{ data: rates, error }, { data: rounding, error: re }] = await Promise.all([
+  // One parallel round trip: the till is speed-sensitive.
+  const [{ data: currencies, error: ce }, { data: rounding, error: re }, { data: rates, error }] = await Promise.all([
+    db.from("till_currencies").select("code").eq("is_active", true).order("sort_order").order("code").limit(50),
+    db.from("currency_rounding").select("currency,increment,mode").order("currency").limit(100),
     db
       .from("currency_rates")
       .select("quote,rate,rate_date")
       .eq("base", "USD")
-      .in("quote", ["LKR", "EUR"])
       .order("rate_date", { ascending: false })
-      .limit(100),
-    db.from("currency_rounding").select("currency,increment,mode").order("currency").limit(100),
+      .limit(500),
   ]);
-  if (error || re) throw new Error("Could not load till prices.");
-  const l = rates?.find((r) => r.quote === "LKR"),
-    e = rates?.find((r) => r.quote === "EUR");
+  const active = new Set((currencies ?? []).map((c) => c.code).concat(["LKR", "USD", "EUR"]));
+  if (error || re || ce) throw new Error("Could not load till prices.");
+  const map: NonNullable<PriceRules["rates"]> = {};
+  for (const r of rates ?? []) if (active.has(r.quote) && !map[r.quote]) map[r.quote] = { rate: Number(r.rate), date: r.rate_date };
   return {
-    lkr: l ? Number(l.rate) : null,
-    eur: e ? Number(e.rate) : null,
-    lkrDate: l?.rate_date ?? null,
-    eurDate: e?.rate_date ?? null,
+    lkr: map.LKR?.rate ?? null,
+    eur: map.EUR?.rate ?? null,
+    lkrDate: map.LKR?.date ?? null,
+    eurDate: map.EUR?.date ?? null,
+    rates: map,
+    cashCurrencies: (currencies ?? []).map((c) => c.code),
     rounding: (rounding ?? []).map((r) => ({
       currency: r.currency,
       increment: Number(r.increment),

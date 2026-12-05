@@ -1,4 +1,4 @@
-import { DAY_CURRENCIES, type CurrencyAmounts, type DayReport } from "@/lib/till-day";
+import { dayCurrencies, type CurrencyAmounts, type DayReport } from "@/lib/till-day";
 
 const fmt = (n: number) => n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const dayMoney = (n: number | null | undefined, c: string) => (n === null || n === undefined ? "—" : `${c} ${fmt(n)}`);
@@ -14,7 +14,7 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   );
 }
 const amountRows = (label: string, a: CurrencyAmounts) =>
-  DAY_CURRENCIES.filter((c) => (a[c] ?? 0) !== 0).map((c) => <Row key={label + c} label={`${label} ${c}`} value={dayMoney(a[c] ?? 0, c)} />);
+  dayCurrencies(a).filter((c) => (a[c] ?? 0) !== 0).map((c) => <Row key={label + c} label={`${label} ${c}`} value={dayMoney(a[c] ?? 0, c)} />);
 
 /** End-of-day summary; laid out to print on the 80 mm receipt roll. */
 export function DayReportView({ report, id }: { report: DayReport; id?: string }) {
@@ -45,7 +45,7 @@ export function DayReportView({ report, id }: { report: DayReport; id?: string }
       <div className="border-y space-y-1">
         <Row label="Cash drawer" value="" strong />
         {amountRows("Opening float", report.openingFloat)}
-        {DAY_CURRENCIES.map((c) => (
+        {dayCurrencies(report.expectedCash, report.countedCash, report.openingFloat).map((c) => (
           <div key={c}>
             <Row label={`Expected ${c}`} value={dayMoney(report.expectedCash[c] ?? 0, c)} />
             {closed && <Row label={`Counted ${c}`} value={dayMoney(report.countedCash[c] ?? 0, c)} />}

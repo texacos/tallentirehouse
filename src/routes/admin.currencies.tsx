@@ -8,6 +8,7 @@ import { adminListRates, adminRefreshRate } from "@/lib/currency.functions";
 import { Button } from "@/components/ui/button";
 import { CurrencyRoundingCard } from "@/components/admin/CurrencyRoundingCard";
 import { EuroTillRate } from "@/components/admin/EuroTillRate";
+import { TillCurrenciesCard } from "@/components/admin/TillCurrenciesCard";
 
 export const Route = createFileRoute("/admin/currencies")({
   head: () => ({
@@ -170,6 +171,7 @@ function CurrenciesAdmin() {
         </table>
       </div>
       <EuroTillRate />
+      <TillCurrenciesCard />
       <CurrencyRoundingCard />
     </div>
   );

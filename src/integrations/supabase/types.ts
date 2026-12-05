@@ -1740,6 +1740,37 @@ export type Database = {
         }
         Relationships: []
       }
+      till_currencies: {
+        Row: {
+          code: string
+          created_at: string
+          is_active: boolean
+          is_builtin: boolean
+          name: string
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          is_active?: boolean
+          is_builtin?: boolean
+          name?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          is_active?: boolean
+          is_builtin?: boolean
+          name?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       till_days: {
         Row: {
           approver_name: string
