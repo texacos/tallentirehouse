@@ -45,6 +45,7 @@ function fmtDate(value: string | null | undefined) {
 
 function CurrenciesAdmin() {
   const { user, isAdmin, loading } = useAuth();
+  const [showAll, setShowAll] = useState(false);
   const navigate = useNavigate();
   const qc = useQueryClient();
 
@@ -83,7 +84,6 @@ function CurrenciesAdmin() {
   }
 
   const rows = ratesQ.data?.rows ?? [];
-  const [showAll, setShowAll] = useState(false);
   const latest = rows[0];
 
   return (
