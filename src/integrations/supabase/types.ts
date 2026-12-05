@@ -2303,6 +2303,17 @@ export type Database = {
       post_till_refund: { Args: { p_refund: Json }; Returns: string }
       post_till_sale: { Args: { p_sale: Json }; Returns: string }
       release_order_holds: { Args: { p_order: string }; Returns: undefined }
+      till_catalog: {
+        Args: {
+          p_categories?: string[]
+          p_ids?: string[]
+          p_include_unstocked?: boolean
+          p_page?: number
+          p_search?: string
+          p_shop: string
+        }
+        Returns: Json
+      }
       transfer_product_stock: {
         Args: { p_from: string; p_quantity: number; p_variant: string }
         Returns: undefined

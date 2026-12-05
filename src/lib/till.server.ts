@@ -112,30 +112,38 @@ export async function priceRules(db: SupabaseClient<Database>): Promise<PriceRul
     })),
   };
 }
-async function shopStockedVariantIds(db: SupabaseClient<Database>, shopId: string): Promise<string[]> {
-  const ids: string[] = [];
-  const batchSize = 1000;
-  for (let from = 0; ; from += batchSize) {
-    const { data, error } = await db
-      .from("inventory_levels")
-      .select("variant_id,on_hand,reserved,damaged")
-      .eq("location_id", shopId)
-      .order("variant_id")
-      .range(from, from + batchSize - 1);
-    if (error) throw new Error("Could not load Shop stock.");
-    for (const level of data ?? []) {
-      const available = Number(level.on_hand) - Number(level.reserved) - Number(level.damaged);
-      if (available > 0) ids.push(level.variant_id);
-    }
-    if ((data ?? []).length < batchSize) return ids;
-  }
-}
-
 export async function loadTillItems(
   db: SupabaseClient<Database>,
   shopId: string,
   options: { search?: string; categories?: string[]; page?: number; ids?: string[]; includeUnstocked?: boolean },
 ) {
+  const clean = options.search ? options.search.replace(/[^\p{L}\p{N}\s-]/gu, " ").trim() : "";
+
+  // Catalogue browsing stays in Postgres: filter, count and return one 60-item page
+  // instead of sending every Shop-stocked variant ID to the app on each click.
+  if (!options.ids) {
+    const { data, error } = await db.rpc("till_catalog", {
+      p_shop: shopId,
+      p_search: clean,
+      p_categories: options.categories ?? [],
+      p_page: options.page ?? 0,
+      p_include_unstocked: options.includeUnstocked ?? false,
+    });
+    if (error || !data || typeof data !== "object") throw new Error("Could not load till products.");
+    const result = data as unknown as { items?: TillItem[]; total?: number | string };
+    return {
+      items: (result.items ?? []).map((item) => ({
+        ...item,
+        usd: Number(item.usd),
+        shop: Number(item.shop),
+        studio: Number(item.studio),
+      })),
+      total: Number(result.total ?? 0),
+    };
+  }
+
+  // Explicit-ID reads are used by basket validation, barcode scans and returns.
+  // They need the full stock detail, including items currently out of stock.
   let q = db
     .from("product_variants")
     .select(
@@ -144,60 +152,42 @@ export async function loadTillItems(
     )
     .eq("is_active", true)
     .eq("products.status", "published")
-    .order("sku");
-  if (options.ids) q = q.in("id", options.ids);
+    .order("sku")
+    .in("id", options.ids);
   if (options.categories?.length) q = q.overlaps("products.categories", options.categories);
-  const clean = options.search ? options.search.replace(/[^\p{L}\p{N}\s-]/gu, " ").trim() : "";
-  const needStock = !options.ids && !options.includeUnstocked;
-  // Name search and Shop stock lookup are independent: run them together.
-  const [nameRes, stockedIds] = await Promise.all([
-    options.search
-      ? db
-          .from("products")
-          .select("id")
-          .eq("status", "published")
-          .ilike("name", `%${clean}%`)
-          .order("id")
-          .limit(200)
-      : Promise.resolve({ data: [] as { id: string }[], error: null }),
-    needStock ? shopStockedVariantIds(db, shopId) : Promise.resolve(null),
-  ]);
   if (options.search) {
-    const { data: names, error } = nameRes;
+    const { data: names, error } = await db
+      .from("products")
+      .select("id")
+      .eq("status", "published")
+      .ilike("name", `%${clean}%`)
+      .order("id")
+      .limit(200);
     if (error) throw new Error("Could not search products.");
     const clauses = [`sku.ilike.%${clean}%`, `barcode.ilike.%${clean}%`];
     if (names?.length) clauses.push(`product_id.in.(${names.map((p) => p.id).join(",")})`);
     q = q.or(clauses.join(","));
   }
-  if (stockedIds) {
-    if (stockedIds.length === 0) return { items: [], total: 0 };
-    q = q.in("id", stockedIds);
-  }
-  const page = options.page ?? 0;
-  const {
-    data: rows,
-    error,
-    count,
-  } = await q.range(options.ids ? 0 : page * 60, options.ids ? 199 : page * 60 + 59);
+  const { data: rows, error, count } = await q.range(0, 199);
   if (error) throw new Error("Could not load till products.");
   const ids = (rows ?? []).map((r) => r.id);
   const [{ data: levels, error: le }, { data: holds, error: he }] = await Promise.all([
     ids.length
-    ? db
-        .from("inventory_levels")
-        .select("variant_id,location_id,on_hand,reserved,damaged")
-        .in("variant_id", ids)
-        .order("variant_id")
-        .limit(1000)
-    : Promise.resolve({ data: [], error: null }),
+      ? db
+          .from("inventory_levels")
+          .select("variant_id,location_id,on_hand,reserved,damaged")
+          .in("variant_id", ids)
+          .order("variant_id")
+          .limit(1000)
+      : Promise.resolve({ data: [], error: null }),
     ids.length
-    ? db
-        .from("stock_holds")
-        .select("variant_id,location_id,quantity")
-        .in("variant_id", ids)
-        .gt("expires_at", new Date().toISOString())
-        .limit(1000)
-    : Promise.resolve({ data: [], error: null }),
+      ? db
+          .from("stock_holds")
+          .select("variant_id,location_id,quantity")
+          .in("variant_id", ids)
+          .gt("expires_at", new Date().toISOString())
+          .limit(1000)
+      : Promise.resolve({ data: [], error: null }),
   ]);
   if (le) throw new Error("Could not load Shop stock.");
   if (he) throw new Error("Could not load Shop stock.");

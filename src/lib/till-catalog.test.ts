@@ -3,113 +3,73 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { loadTillItems } from "./till.server";
 
-const candidates = Array.from({ length: 61 }, (_, index) => {
-  const number = index + 1;
+const stockedItem = {
+  id: "v61",
+  productId: "p61",
+  name: "Product 61",
+  sku: "SKU-061",
+  barcode: "SKU-061",
+  size: null,
+  colour: null,
+  image: null,
+  categories: ["home"],
+  unit: "piece",
+  usd: 10,
+  shop: 5,
+  studio: 20,
+};
+
+function catalogDb(
+  result: { items: unknown[]; total: number },
+  capture: { name?: string; args?: Record<string, unknown>; tableReads: number },
+): SupabaseClient<Database> {
   return {
-    id: `v${number}`,
-    product_id: `p${number}`,
-    sku: `SKU-${String(number).padStart(3, "0")}`,
-    barcode: null,
-    size: null,
-    colour: null,
-    image: null,
-    unit: "piece",
-    price_usd: 10,
-    is_default: true,
-    products: {
-      name: `Product ${number}`,
-      categories: [],
-      images: [],
-      status: "published",
-      price: 10,
-      sale_price: null,
-      barcode: null,
+    from: () => {
+      capture.tableReads += 1;
+      throw new Error("Catalogue browsing must not download stock or variant tables");
     },
-  };
-});
-
-function catalogDb(): SupabaseClient<Database> {
-  const levels = [
-    { variant_id: "v61", location_id: "shop", on_hand: 5, reserved: 0, damaged: 0 },
-    { variant_id: "v61", location_id: "studio", on_hand: 20, reserved: 0, damaged: 0 },
-  ];
-
-  return {
-    from: (table: string) => {
-      if (table === "inventory_levels") {
-        let shopOnly = false;
-        let variantIds: string[] | null = null;
-        const query = {
-          select: () => query,
-          eq: (field: string, value: string) => {
-            if (field === "location_id" && value === "shop") shopOnly = true;
-            return query;
-          },
-          in: (field: string, values: string[]) => {
-            if (field === "variant_id") variantIds = values;
-            return query;
-          },
-          order: () => query,
-          range: async (from: number, to: number) => ({
-            data: levels.filter((level) => level.location_id === "shop").slice(from, to + 1),
-            error: null,
-          }),
-          limit: async () => ({
-            data: levels.filter(
-              (level) => !shopOnly && (!variantIds || variantIds.includes(level.variant_id)),
-            ),
-            error: null,
-          }),
-        };
-        return query;
-      }
-
-      if (table === "product_variants") {
-        let variantIds: string[] | null = null;
-        const query = {
-          select: () => query,
-          eq: () => query,
-          overlaps: () => query,
-          or: () => query,
-          order: () => query,
-          in: (field: string, values: string[]) => {
-            if (field === "id") variantIds = values;
-            return query;
-          },
-          range: async (from: number, to: number) => {
-            const ids = variantIds;
-            const filtered = ids
-              ? candidates.filter((variant) => ids.includes(variant.id))
-              : candidates;
-            return {
-              data: filtered.slice(from, to + 1),
-              error: null,
-              count: filtered.length,
-            };
-          },
-        };
-        return query;
-      }
-
-      if (table === "stock_holds") {
-        const q: any = { select: () => q, in: () => q, gt: () => q, limit: async () => ({ data: [], error: null }) };
-        return q;
-      }
-      throw new Error(`Unexpected table: ${table}`);
+    rpc: async (name: string, args: Record<string, unknown>) => {
+      capture.name = name;
+      capture.args = args;
+      return { data: result, error: null };
     },
   } as unknown as SupabaseClient<Database>;
 }
 
-describe("till catalogue Shop-stock pagination", () => {
-  it("puts a stocked product from after the first 60 SKUs on page one", async () => {
-    const result = await loadTillItems(catalogDb(), "shop", { page: 0 });
+describe("till catalogue database pagination", () => {
+  it("loads one database page without downloading the full stock list", async () => {
+    const capture = { tableReads: 0 } as { name?: string; args?: Record<string, unknown>; tableReads: number };
+    const result = await loadTillItems(catalogDb({ items: [stockedItem], total: 1 }, capture), "shop", { page: 0 });
+
+    expect(capture.name).toBe("till_catalog");
+    expect(capture.tableReads).toBe(0);
+    expect(capture.args).toMatchObject({ p_shop: "shop", p_page: 0, p_include_unstocked: false });
     expect(result.items.map((item) => item.id)).toEqual(["v61"]);
     expect(result.items[0]?.shop).toBe(5);
+    expect(result.total).toBe(1);
   });
 
-  it("counts only stocked products so no empty second page is offered", async () => {
-    const result = await loadTillItems(catalogDb(), "shop", { page: 1 });
+  it("passes the requested page so an empty later page keeps the real total", async () => {
+    const capture = { tableReads: 0 } as { name?: string; args?: Record<string, unknown>; tableReads: number };
+    const result = await loadTillItems(catalogDb({ items: [], total: 1 }, capture), "shop", { page: 1 });
+
+    expect(capture.args).toMatchObject({ p_page: 1 });
     expect(result.total).toBe(1);
     expect(result.items).toEqual([]);
+  });
+
+  it("passes cleaned search text, categories and the unstocked-return option to the database", async () => {
+    const capture = { tableReads: 0 } as { name?: string; args?: Record<string, unknown>; tableReads: number };
+    await loadTillItems(catalogDb({ items: [], total: 0 }, capture), "shop", {
+      search: "  Stem%_  ",
+      categories: ["home", "fabrics"],
+      includeUnstocked: true,
+    });
+
+    expect(capture.args).toMatchObject({
+      p_search: "Stem",
+      p_categories: ["home", "fabrics"],
+      p_include_unstocked: true,
+    });
   });
 });
