@@ -8,7 +8,7 @@
 5. **Bank transfers**: listed with their references so they can be checked against the bank statement later.
 6. **Differences**: any cash or card difference needs a short note. A difference above a set limit needs a manager's PIN before the day can be closed.
 7. **Cash kept and banked**: staff enter how much cash stays in the drawer as tomorrow's float. The rest is recorded as taken to the bank or the safe.
-8. **Z-report**: once closed, a printable 80 mm end-of-day summary (and an A4 view in Admin). A closed day is locked and can't be edited. Tomorrow's opening float is filled in from the cash kept.
+8. **Z-report**: once closed, a printable 80 mm end-of-day summary (and an A4 view in Admin). A closed day is locked and can't be edited. Tomorrow's opening float is filled in from the cash kept. Every day is also kept permanently in the database as a record of its own: opening and closing times, who opened and closed it, the float, every total by payment type and currency, counted and expected amounts, differences and notes. Each sale, refund and voucher sale is linked to its day, so a reports dashboard can later group sales by day, week, month, staff member, product or payment type without going back to the receipts.
 
 ## Admin
 - **Admin → Daily closings**: a list of days with status, expected and counted amounts, differences, who closed each day, and who approved. Open a day to see its full report and reprint it.
