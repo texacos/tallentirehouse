@@ -1740,6 +1740,90 @@ export type Database = {
         }
         Relationships: []
       }
+      till_days: {
+        Row: {
+          approver_name: string
+          approver_user_id: string | null
+          card_terminal_total: number | null
+          cash_banked: NonNullable<Json>
+          closed_at: string | null
+          closed_by: string | null
+          closed_by_name: string
+          counted_cash: NonNullable<Json>
+          created_at: string
+          differences: NonNullable<Json>
+          expected: NonNullable<Json>
+          float_kept: NonNullable<Json>
+          id: string
+          note: string
+          opened_at: string
+          opened_by: string
+          opened_by_name: string
+          opening_float: NonNullable<Json>
+          register_id: string
+          status: string
+          summary: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          approver_name?: string
+          approver_user_id?: string | null
+          card_terminal_total?: number | null
+          cash_banked?: NonNullable<Json>
+          closed_at?: string | null
+          closed_by?: string | null
+          closed_by_name?: string
+          counted_cash?: NonNullable<Json>
+          created_at?: string
+          differences?: NonNullable<Json>
+          expected?: NonNullable<Json>
+          float_kept?: NonNullable<Json>
+          id?: string
+          note?: string
+          opened_at?: string
+          opened_by: string
+          opened_by_name?: string
+          opening_float?: NonNullable<Json>
+          register_id: string
+          status?: string
+          summary?: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          approver_name?: string
+          approver_user_id?: string | null
+          card_terminal_total?: number | null
+          cash_banked?: NonNullable<Json>
+          closed_at?: string | null
+          closed_by?: string | null
+          closed_by_name?: string
+          counted_cash?: NonNullable<Json>
+          created_at?: string
+          differences?: NonNullable<Json>
+          expected?: NonNullable<Json>
+          float_kept?: NonNullable<Json>
+          id?: string
+          note?: string
+          opened_at?: string
+          opened_by?: string
+          opened_by_name?: string
+          opening_float?: NonNullable<Json>
+          register_id?: string
+          status?: string
+          summary?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "till_days_register_id_fkey"
+            columns: ["register_id"]
+            isOneToOne: false
+            referencedRelation: "registers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       till_held_baskets: {
         Row: {
           bill_discount: Json | null
@@ -1808,6 +1892,7 @@ export type Database = {
           sale_id: string | null
           staff_name: string
           staff_user_id: string
+          till_day_id: string | null
           total: number
           vat_amount: number
           vat_applied: boolean
@@ -1835,6 +1920,7 @@ export type Database = {
           sale_id?: string | null
           staff_name?: string
           staff_user_id: string
+          till_day_id?: string | null
           total: number
           vat_amount?: number
           vat_applied?: boolean
@@ -1861,6 +1947,7 @@ export type Database = {
           sale_id?: string | null
           staff_name?: string
           staff_user_id?: string
+          till_day_id?: string | null
           total?: number
           vat_amount?: number
           vat_applied?: boolean
@@ -1895,6 +1982,13 @@ export type Database = {
             referencedRelation: "till_sales"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "till_refunds_till_day_id_fkey"
+            columns: ["till_day_id"]
+            isOneToOne: false
+            referencedRelation: "till_days"
+            referencedColumns: ["id"]
+          },
         ]
       }
       till_sales: {
@@ -1919,6 +2013,7 @@ export type Database = {
           staff_name: string
           staff_user_id: string
           tendered: number | null
+          till_day_id: string | null
           total: number
           vat_amount: number
           vat_applied: boolean
@@ -1947,6 +2042,7 @@ export type Database = {
           staff_name?: string
           staff_user_id: string
           tendered?: number | null
+          till_day_id?: string | null
           total: number
           vat_amount?: number
           vat_applied?: boolean
@@ -1974,6 +2070,7 @@ export type Database = {
           staff_name?: string
           staff_user_id?: string
           tendered?: number | null
+          till_day_id?: string | null
           total?: number
           vat_amount?: number
           vat_applied?: boolean
@@ -2000,6 +2097,13 @@ export type Database = {
             columns: ["register_id"]
             isOneToOne: false
             referencedRelation: "registers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "till_sales_till_day_id_fkey"
+            columns: ["till_day_id"]
+            isOneToOne: false
+            referencedRelation: "till_days"
             referencedColumns: ["id"]
           },
         ]
@@ -2066,6 +2170,7 @@ export type Database = {
           staff_name: string
           staff_user_id: string
           tendered: number | null
+          till_day_id: string | null
           vat_amount: number
           vat_applied: boolean
           vat_base: number
@@ -2089,6 +2194,7 @@ export type Database = {
           staff_name?: string
           staff_user_id: string
           tendered?: number | null
+          till_day_id?: string | null
           vat_amount?: number
           vat_applied?: boolean
           vat_base?: number
@@ -2111,6 +2217,7 @@ export type Database = {
           staff_name?: string
           staff_user_id?: string
           tendered?: number | null
+          till_day_id?: string | null
           vat_amount?: number
           vat_applied?: boolean
           vat_base?: number
@@ -2135,6 +2242,13 @@ export type Database = {
             columns: ["register_id"]
             isOneToOne: false
             referencedRelation: "registers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "till_voucher_sales_till_day_id_fkey"
+            columns: ["till_day_id"]
+            isOneToOne: false
+            referencedRelation: "till_days"
             referencedColumns: ["id"]
           },
         ]

@@ -619,7 +619,7 @@ export async function approveTillAction(
 }
 
 /** A approval token is single use: it is removed the moment it is spent. */
-async function consumeApproval(
+export async function consumeApproval(
   db: SupabaseClient<Database>,
   hostUserId: string,
   token: string,

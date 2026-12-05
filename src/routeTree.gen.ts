@@ -22,6 +22,7 @@ import { Route as SearchRouteImport } from './routes/search'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as TillRouteImport } from './routes/till'
 import { Route as AdminCategoriesRouteImport } from './routes/admin.categories'
+import { Route as AdminClosingsRouteImport } from './routes/admin.closings'
 import { Route as AdminCurrenciesRouteImport } from './routes/admin.currencies'
 import { Route as AdminHeroRouteImport } from './routes/admin.hero'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
@@ -99,6 +100,11 @@ const TillRoute = TillRouteImport.update({
 const AdminCategoriesRoute = AdminCategoriesRouteImport.update({
   id: '/admin/categories',
   path: '/admin/categories',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminClosingsRoute = AdminClosingsRouteImport.update({
+  id: '/admin/closings',
+  path: '/admin/closings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminCurrenciesRoute = AdminCurrenciesRouteImport.update({
@@ -185,6 +191,7 @@ export interface FileRoutesByFullPath {
   '/shop': typeof ShopRoute
   '/till': typeof TillRoute
   '/admin/categories': typeof AdminCategoriesRoute
+  '/admin/closings': typeof AdminClosingsRoute
   '/admin/currencies': typeof AdminCurrenciesRoute
   '/admin/hero': typeof AdminHeroRoute
   '/admin/orders': typeof AdminOrdersRoute
@@ -213,6 +220,7 @@ export interface FileRoutesByTo {
   '/shop': typeof ShopRoute
   '/till': typeof TillRoute
   '/admin/categories': typeof AdminCategoriesRoute
+  '/admin/closings': typeof AdminClosingsRoute
   '/admin/currencies': typeof AdminCurrenciesRoute
   '/admin/hero': typeof AdminHeroRoute
   '/admin/orders': typeof AdminOrdersRoute
@@ -242,6 +250,7 @@ export interface FileRoutesById {
   '/shop': typeof ShopRoute
   '/till': typeof TillRoute
   '/admin/categories': typeof AdminCategoriesRoute
+  '/admin/closings': typeof AdminClosingsRoute
   '/admin/currencies': typeof AdminCurrenciesRoute
   '/admin/hero': typeof AdminHeroRoute
   '/admin/orders': typeof AdminOrdersRoute
@@ -272,6 +281,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/till'
     | '/admin/categories'
+    | '/admin/closings'
     | '/admin/currencies'
     | '/admin/hero'
     | '/admin/orders'
@@ -300,6 +310,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/till'
     | '/admin/categories'
+    | '/admin/closings'
     | '/admin/currencies'
     | '/admin/hero'
     | '/admin/orders'
@@ -328,6 +339,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/till'
     | '/admin/categories'
+    | '/admin/closings'
     | '/admin/currencies'
     | '/admin/hero'
     | '/admin/orders'
@@ -357,6 +369,7 @@ export interface RootRouteChildren {
   ShopRoute: typeof ShopRoute
   TillRoute: typeof TillRoute
   AdminCategoriesRoute: typeof AdminCategoriesRoute
+  AdminClosingsRoute: typeof AdminClosingsRoute
   AdminCurrenciesRoute: typeof AdminCurrenciesRoute
   AdminHeroRoute: typeof AdminHeroRoute
   AdminOrdersRoute: typeof AdminOrdersRoute
@@ -463,6 +476,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/categories'
       fullPath: '/admin/categories'
       preLoaderRoute: typeof AdminCategoriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/closings': {
+      id: '/admin/closings'
+      path: '/admin/closings'
+      fullPath: '/admin/closings'
+      preLoaderRoute: typeof AdminClosingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/currencies': {
@@ -573,6 +593,7 @@ const rootRouteChildren: RootRouteChildren = {
   ShopRoute: ShopRoute,
   TillRoute: TillRoute,
   AdminCategoriesRoute: AdminCategoriesRoute,
+  AdminClosingsRoute: AdminClosingsRoute,
   AdminCurrenciesRoute: AdminCurrenciesRoute,
   AdminHeroRoute: AdminHeroRoute,
   AdminOrdersRoute: AdminOrdersRoute,

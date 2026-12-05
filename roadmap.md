@@ -16,7 +16,8 @@
 - [x] Online orders deduct Shop first, then Studio
 - [x] 15-minute website checkout stock hold
 - [x] Till refunds and returns (14-day window, restock to Shop, original method or store credit, manager PIN for no-receipt), gift vouchers and store credit (never expire), saved customers
-- [ ] End-of-day closing and Zoho/Excel reports (later stages)
+- [x] Daily opening/closing: float, cash count per currency, card terminal check, manager PIN over LKR 1,000, Z-report, Admin → Daily closings
+- [ ] Zoho Books / Excel exports and reports dashboard (built on saved till days)
 - [x] VAT treatment approved by accountant
 - [x] Rounding: LKR 50, EUR 1, editable in Currencies
 - [x] Make variant stock editable directly in the product Inventory tab and verify saving

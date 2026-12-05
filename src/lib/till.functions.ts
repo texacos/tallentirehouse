@@ -370,3 +370,74 @@ export const completeTillRefund = createServerFn({ method: "POST" })
     const t = await s.requireTill(context.userId, context.supabase, data.token);
     return s.postRefund(t, data);
   });
+
+/* ── Daily opening and closing ───────────────────────────────────────────── */
+
+const amountsSchema = z
+  .object({ LKR: z.number().finite().min(0).max(1e9), USD: z.number().finite().min(0).max(1e9), EUR: z.number().finite().min(0).max(1e9) })
+  .partial();
+
+export const tillDayStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => tokenInput.parse(d))
+  .handler(async ({ context, data }) => {
+    const s = await import("./till.server"), d = await import("./till-day.server");
+    const t = await s.requireTill(context.userId, context.supabase, data.token);
+    return d.currentDay(t.db, t.session.register_id);
+  });
+
+export const openTillDay = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => tokenInput.extend({ float: amountsSchema }).parse(d))
+  .handler(async ({ context, data }) => {
+    const s = await import("./till.server"), d = await import("./till-day.server");
+    const t = await s.requireTill(context.userId, context.supabase, data.token);
+    return d.openDay(t, data.float);
+  });
+
+export const approveTillDayClose = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    tokenInput.extend({ staffId: z.string().uuid(), pin: z.string().regex(/^\d{4,6}$/) }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const s = await import("./till.server"), { CLOSE_DAY_ACTION } = await import("./till-day");
+    const t = await s.requireTill(context.userId, context.supabase, data.token);
+    return s.approveTillAction(t.db, t.session.host_user_id, data.staffId, data.pin, CLOSE_DAY_ACTION);
+  });
+
+export const closeTillDay = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    tokenInput
+      .extend({
+        dayId: z.string().uuid(),
+        counted: amountsSchema,
+        cardTerminalTotal: z.number().finite().min(0).max(1e9).nullable(),
+        floatKept: amountsSchema,
+        note: z.string().max(500).default(""),
+        approvalToken: z.string().nullable().default(null),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const s = await import("./till.server"), d = await import("./till-day.server");
+    const t = await s.requireTill(context.userId, context.supabase, data.token);
+    return d.closeDay(t, await s.priceRules(t.db), data);
+  });
+
+export const adminTillDays = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ page: z.number().int().min(0).default(0) }).parse(d))
+  .handler(async ({ context, data }) => {
+    const d = await import("./till-day.server");
+    return d.listDays(context.supabase, data.page);
+  });
+
+export const adminTillDayReport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ context, data }) => {
+    const d = await import("./till-day.server");
+    return d.dayReport(context.supabase, data.id);
+  });
