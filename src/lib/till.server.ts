@@ -47,15 +47,20 @@ export async function tillDb(userId: string, client: SupabaseClient<Database>) {
   return supabaseAdmin;
 }
 export async function requireTill(userId: string, client: SupabaseClient<Database>, token: string) {
-  const db = await tillDb(userId, client);
+  // Check access and extend the unlock session in parallel: one round trip instead of three.
   const tokenHash = await digestToken(token);
-  const { data: session, error } = await db
-    .from("till_unlock_sessions")
-    .select("*")
-    .eq("token_hash", tokenHash)
-    .eq("host_user_id", userId)
-    .gt("expires_at", new Date().toISOString())
-    .maybeSingle();
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const [db, { data: session, error }] = await Promise.all([
+    tillDb(userId, client),
+    supabaseAdmin
+      .from("till_unlock_sessions")
+      .update({ expires_at: new Date(Date.now() + 300000).toISOString() })
+      .eq("token_hash", tokenHash)
+      .eq("host_user_id", userId)
+      .gt("expires_at", new Date().toISOString())
+      .select("*")
+      .maybeSingle(),
+  ]);
   if (error || !session) throw new Error("Till locked. Please enter your PIN again.");
   const [{ data: p }, { data: roles }, { data: reg }] = await Promise.all([
     db
@@ -79,14 +84,6 @@ export async function requireTill(userId: string, client: SupabaseClient<Databas
     !reg?.is_active
   )
     throw new Error("Till locked. Staff access has changed.");
-  const { error: touchError, data: touched } = await db
-    .from("till_unlock_sessions")
-    .update({ expires_at: new Date(Date.now() + 300000).toISOString() })
-    .eq("token_hash", tokenHash)
-    .gt("expires_at", new Date().toISOString())
-    .select("token_hash")
-    .maybeSingle();
-  if (touchError || !touched) throw new Error("Till locked. Please enter your PIN again.");
   return { db, session, register: reg, staffName: p.display_name };
 }
 export async function priceRules(db: SupabaseClient<Database>): Promise<PriceRules> {
@@ -150,23 +147,29 @@ export async function loadTillItems(
     .order("sku");
   if (options.ids) q = q.in("id", options.ids);
   if (options.categories?.length) q = q.overlaps("products.categories", options.categories);
+  const clean = options.search ? options.search.replace(/[^\p{L}\p{N}\s-]/gu, " ").trim() : "";
+  const needStock = !options.ids && !options.includeUnstocked;
+  // Name search and Shop stock lookup are independent: run them together.
+  const [nameRes, stockedIds] = await Promise.all([
+    options.search
+      ? db
+          .from("products")
+          .select("id")
+          .eq("status", "published")
+          .ilike("name", `%${clean}%`)
+          .order("id")
+          .limit(200)
+      : Promise.resolve({ data: [] as { id: string }[], error: null }),
+    needStock ? shopStockedVariantIds(db, shopId) : Promise.resolve(null),
+  ]);
   if (options.search) {
-    const clean = options.search.replace(/[^\p{L}\p{N}\s-]/gu, " ").trim();
-    // Search product names in one bounded read, and match variant codes/barcodes in the same variant query.
-    const { data: names, error } = await db
-      .from("products")
-      .select("id")
-      .eq("status", "published")
-      .ilike("name", `%${clean}%`)
-      .order("id")
-      .limit(200);
+    const { data: names, error } = nameRes;
     if (error) throw new Error("Could not search products.");
     const clauses = [`sku.ilike.%${clean}%`, `barcode.ilike.%${clean}%`];
     if (names?.length) clauses.push(`product_id.in.(${names.map((p) => p.id).join(",")})`);
     q = q.or(clauses.join(","));
   }
-  if (!options.ids && !options.includeUnstocked) {
-    const stockedIds = await shopStockedVariantIds(db, shopId);
+  if (stockedIds) {
     if (stockedIds.length === 0) return { items: [], total: 0 };
     q = q.in("id", stockedIds);
   }
@@ -178,23 +181,25 @@ export async function loadTillItems(
   } = await q.range(options.ids ? 0 : page * 60, options.ids ? 199 : page * 60 + 59);
   if (error) throw new Error("Could not load till products.");
   const ids = (rows ?? []).map((r) => r.id);
-  const { data: levels, error: le } = ids.length
-    ? await db
+  const [{ data: levels, error: le }, { data: holds, error: he }] = await Promise.all([
+    ids.length
+    ? db
         .from("inventory_levels")
         .select("variant_id,location_id,on_hand,reserved,damaged")
         .in("variant_id", ids)
         .order("variant_id")
         .limit(1000)
-    : { data: [], error: null };
-  if (le) throw new Error("Could not load Shop stock.");
-  const { data: holds, error: he } = ids.length
-    ? await db
+    : Promise.resolve({ data: [], error: null }),
+    ids.length
+    ? db
         .from("stock_holds")
         .select("variant_id,location_id,quantity")
         .in("variant_id", ids)
         .gt("expires_at", new Date().toISOString())
         .limit(1000)
-    : { data: [], error: null };
+    : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (le) throw new Error("Could not load Shop stock.");
   if (he) throw new Error("Could not load Shop stock.");
   const items: TillItem[] = (rows ?? []).map((r) => {
     const product = r.products;

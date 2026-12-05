@@ -136,9 +136,13 @@ export const tillCatalog = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const s = await import("./till.server");
     const t = await s.requireTill(context.userId, context.supabase, data.token);
+    const [items, rules] = await Promise.all([
+      s.loadTillItems(t.db, t.register.location_id, data),
+      s.priceRules(t.db),
+    ]);
     return {
-      ...(await s.loadTillItems(t.db, t.register.location_id, data)),
-      rules: await s.priceRules(t.db),
+      ...items,
+      rules,
       staffName: t.staffName,
     };
   });

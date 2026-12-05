@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   LockKeyhole,
@@ -130,6 +130,10 @@ export function TillScreen() {
         : Promise.reject(new Error("Till locked")),
     enabled: Boolean(token),
     retry: false,
+    // Keep showing the last results while the next category/search loads, and reuse
+    // recent results so going back to a category is instant.
+    placeholderData: keepPreviousData,
+    staleTime: 15_000,
   });
   const held = useQuery({
     queryKey: ["till-held", user?.id, token],
@@ -154,7 +158,7 @@ export function TillScreen() {
     const t = setTimeout(() => {
       setDebounced(search);
       setPage(0);
-    }, 250);
+    }, 200);
     return () => clearTimeout(t);
   }, [search]);
   useEffect(() => {
@@ -800,7 +804,7 @@ export function TillScreen() {
           <div className="my-5 flex items-center justify-between text-sm">
             <span>
               {category ? tree.label(category) : "All products"}{" "}
-              <span className="text-muted-foreground">· {catalog.isPending ? "…" : `${visibleItems.length} product${visibleItems.length === 1 ? "" : "s"} found`}{(catalog.data?.total ?? 0) > 60 ? " on this page" : ""}</span>
+              <span className="text-muted-foreground">· {catalog.isPending || catalog.isPlaceholderData ? "…" : `${visibleItems.length} product${visibleItems.length === 1 ? "" : "s"} found`}{(catalog.data?.total ?? 0) > 60 ? " on this page" : ""}</span>
             </span>
             <span className="text-muted-foreground">Shop stock</span>
           </div>
@@ -816,7 +820,7 @@ export function TillScreen() {
               No products found
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 xl:gap-4">
+            <div className={`grid grid-cols-2 gap-3 transition-opacity sm:grid-cols-3 xl:grid-cols-4 xl:gap-4 ${catalog.isPlaceholderData ? "opacity-50" : ""}`}>
               {visibleItems.map((item) => {
                 const source = item.image ? responsiveSources(item.image) : null;
                 const price = rules ? tillPrice(item.usd, currency, rules) : null;
