@@ -239,6 +239,13 @@
       "when": 1796553611662,
       "tag": "0033_printing_dashboard",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796559022881,
+      "tag": "0034_restrict_receipt_template_reads",
+      "breakpoints": true
     }
   ]
 }
