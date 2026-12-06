@@ -20,7 +20,15 @@ export const Route = createFileRoute("/admin/printing")({
     const t = s["tab"];
     return t === "label" || t === "print" || t === "receipt" ? { tab: t } : {};
   },
-  head: () => ({ meta: [{ title: "Printing — Admin — Tallentire House" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [
+    { title: "Printing — Admin — Tallentire House" },
+    { name: "description", content: "Manage Tallentire House till receipt designs and select products for price label printing." },
+    { property: "og:title", content: "Printing — Admin — Tallentire House" },
+    { property: "og:description", content: "Manage receipt designs, price labels and product print lists for Tallentire House." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+    { name: "robots", content: "noindex" },
+  ] }),
   component: PrintingAdmin,
 });
 
@@ -44,11 +52,11 @@ function PrintingAdmin() {
   const active: Tab = isAdmin ? (tab ?? "receipt") : "print";
 
   return (
-    <div className="mx-auto max-w-7xl px-6 lg:px-10 py-14">
+    <div className={cn("mx-auto max-w-7xl px-6 lg:px-10", active === "print" ? "flex flex-col py-6 md:h-[calc(100dvh-5rem)] lg:h-[calc(100dvh-7rem)]" : "py-14")}>
       <p className="eyebrow text-foreground/60">Admin</p>
-      <h1 className="mt-3 font-display text-4xl md:text-5xl">Printing</h1>
-      <p className="mt-3 max-w-xl text-sm text-muted-foreground">Design the till receipt and the price labels, then pick products and print their labels.</p>
-      <nav aria-label="Printing sections" className="mt-8 flex flex-wrap gap-1 border-b">
+      <h1 className={cn("font-display text-4xl md:text-5xl", active === "print" ? "mt-2" : "mt-3")}>Printing</h1>
+      {active !== "print" && <p className="mt-3 max-w-xl text-sm text-muted-foreground">Design the till receipt and the price labels, then pick products and print their labels.</p>}
+      <nav aria-label="Printing sections" className={cn("flex shrink-0 flex-wrap gap-1 border-b", active === "print" ? "mt-4" : "mt-8")}>
         {tabs.map((t) => (
           <Link key={t.id} to="/admin/printing" search={{ tab: t.id }}
             className={cn("-mb-px border-b-2 px-4 py-2 text-sm", active === t.id ? "border-foreground font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>
@@ -56,7 +64,7 @@ function PrintingAdmin() {
           </Link>
         ))}
       </nav>
-      <div className="mt-8">
+      <div className={active === "print" ? "mt-5 min-h-0 flex-1" : "mt-8"}>
         {active === "receipt" && <ReceiptDesigner />}
         {active === "label" && <LabelDesigner />}
         {active === "print" && <LabelPrint />}
