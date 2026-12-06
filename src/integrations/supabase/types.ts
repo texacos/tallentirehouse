@@ -744,6 +744,79 @@ export type Database = {
           },
         ]
       }
+      label_print_jobs: {
+        Row: {
+          id: string
+          items: NonNullable<Json>
+          printed_at: string
+          printed_by: string | null
+          template_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          items?: NonNullable<Json>
+          printed_at?: string
+          printed_by?: string | null
+          template_id?: string | null
+        }
+        Update: {
+          id?: string
+          items?: NonNullable<Json>
+          printed_at?: string
+          printed_by?: string | null
+          template_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "label_print_jobs_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "label_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      label_templates: {
+        Row: {
+          created_at: string
+          height_mm: number
+          id: string
+          is_default: boolean
+          name: string
+          offset_x_mm: number
+          offset_y_mm: number
+          settings: NonNullable<Json>
+          updated_at: string
+          width_mm: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          height_mm?: number
+          id?: string
+          is_default?: boolean
+          name: string
+          offset_x_mm?: number
+          offset_y_mm?: number
+          settings?: NonNullable<Json>
+          updated_at?: string
+          width_mm?: number
+        }
+        Update: {
+          created_at?: string
+          height_mm?: number
+          id?: string
+          is_default?: boolean
+          name?: string
+          offset_x_mm?: number
+          offset_y_mm?: number
+          settings?: NonNullable<Json>
+          updated_at?: string
+          width_mm?: number
+        }
+        Relationships: []
+      }
       locations: {
         Row: {
           address: string
@@ -950,6 +1023,25 @@ export type Database = {
         }
         Relationships: []
       }
+      product_import_batches: {
+        Row: {
+          created_at: string
+          id: string
+          imported_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id: string
+          imported_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          imported_by?: string | null
+        }
+        Relationships: []
+      }
       product_revisions: {
         Row: {
           action: string
@@ -997,6 +1089,7 @@ export type Database = {
           image: string
           is_active: boolean
           is_default: boolean
+          label_printed_at: string | null
           label_reprint_needed: boolean
           material: string
           price_usd: number
@@ -1018,6 +1111,7 @@ export type Database = {
           image?: string
           is_active?: boolean
           is_default?: boolean
+          label_printed_at?: string | null
           label_reprint_needed?: boolean
           material?: string
           price_usd: number
@@ -1038,6 +1132,7 @@ export type Database = {
           image?: string
           is_active?: boolean
           is_default?: boolean
+          label_printed_at?: string | null
           label_reprint_needed?: boolean
           material?: string
           price_usd?: number
@@ -1076,6 +1171,7 @@ export type Database = {
           id: string
           image_alts: string[]
           images: string[]
+          import_batch_id: string | null
           location: string
           name: string
           price: number
@@ -1114,6 +1210,7 @@ export type Database = {
           id?: string
           image_alts?: string[]
           images?: string[]
+          import_batch_id?: string | null
           location?: string
           name: string
           price?: number
@@ -1151,6 +1248,7 @@ export type Database = {
           id?: string
           image_alts?: string[]
           images?: string[]
+          import_batch_id?: string | null
           location?: string
           name?: string
           price?: number
@@ -1195,6 +1293,40 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      receipt_templates: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          logo_path: string
+          name: string
+          paper_width_mm: number
+          settings: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          logo_path?: string
+          name?: string
+          paper_width_mm?: number
+          settings?: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          logo_path?: string
+          name?: string
+          paper_width_mm?: number
+          settings?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: []

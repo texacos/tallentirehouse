@@ -8,7 +8,6 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { completeTillSale, saveTillCustomer, tillCustomers, tillVoucherLookup } from "@/lib/till.functions";
 import {
   offersCashVatInvoice,
-  receiptShowsVat,
   settlePayments,
   splitVat,
   type PaymentMethod,
@@ -21,6 +20,10 @@ import type { BasketLine, PriceRules, TillCurrency } from "@/lib/till.types";
 import type { calculateTillBasket } from "@/lib/till-discount";
 import { customerDetailsSchema, customerDisplayName, emptyCustomerDetails } from "@/lib/till-customer";
 import { CustomerDetailsFields } from "./CustomerDetailsFields";
+import { ReceiptView } from "./ReceiptView";
+import { printSlip } from "./print-slip";
+import { useReceiptTemplate } from "@/components/admin/printing/useTemplates";
+import { DEFAULT_RECEIPT } from "@/lib/print-templates";
 
 type BasketSummary = ReturnType<typeof calculateTillBasket>;
 
@@ -520,123 +523,16 @@ export function TillPayment(props: {
   );
 }
 
-function printReceipt() {
-  const el = document.getElementById("till-receipt");
-  if (!el) return;
-  const frame = document.createElement("iframe");
-  frame.setAttribute("aria-hidden", "true");
-  frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
-  document.body.appendChild(frame);
-  const doc = frame.contentDocument!;
-  doc.open();
-  doc.write(`<!doctype html><html><head><title>Receipt</title><style>
-    @page { size: 80mm auto; margin: 4mm; }
-    body { font: 11px/1.35 ui-monospace, Menlo, monospace; margin: 0; width: 72mm; color: #000; }
-    .text-center { text-align: center; } .flex { display: flex; justify-content: space-between; gap: 6px; }
-    .border-y { border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 4px 0; margin: 4px 0; }
-    .text-sm { font-size: 12px; } .font-semibold { font-weight: 700; } p { margin: 0; }
-    .shrink-0 { white-space: nowrap; } .space-y-3 > * + * { margin-top: 6px; } .sr-only { display: none; }
-  </style></head><body>${el.outerHTML}</body></html>`);
-  doc.close();
-  frame.contentWindow!.focus();
-  frame.contentWindow!.print();
-  setTimeout(() => frame.remove(), 1000);
-}
-
 export function TillReceipt({ receipt, onClose }: { receipt: SaleReceipt | null; onClose: () => void }) {
+  const tpl = useReceiptTemplate().data ?? { id: "", paper_width_mm: 80, logo_path: "", settings: DEFAULT_RECEIPT };
   if (!receipt) return null;
-  const c = receipt.currency;
-  const showVat = receiptShowsVat((receipt.payments ?? []).map((p) => p.method), receipt.vatApplied);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogTitle className="sr-only">Receipt {receipt.receiptNo}</DialogTitle>
-        <div id="till-receipt" className="space-y-3 font-mono text-xs">
-          <div className="text-center">
-            <p className="text-sm font-semibold">Tallentire House</p>
-            <p>Shop, Galle Fort</p>
-            <p>{showVat ? "TAX INVOICE" : "RECEIPT"} {receipt.receiptNo}</p>
-            <p>{new Date(receipt.createdAt).toLocaleString("en-GB")}</p>
-            <p>Served by {receipt.staffName}</p>
-            {receipt.customer && <p>Customer: {receipt.customer}</p>}
-          </div>
-          <div className="border-y border-dashed border-border py-2">
-            {receipt.lines.map((l) => (
-              <div key={l.sku} className="flex justify-between gap-2">
-                <span className="min-w-0">
-                  {l.name}
-                  {l.detail && ` (${l.detail})`}
-                  <br />
-                  {l.quantity} {l.unit === "metre" ? "m" : "×"} · {l.sku}
-                  {l.discountTotal > 0 && (
-                    <>
-                      <br />
-                      {l.discount?.type === "percent"
-                        ? `Discount ${l.discount.value}%`
-                        : "Item discount"}{" "}
-                      −{fmt(l.discountTotal, c)}
-                    </>
-                  )}
-                </span>
-                <span className="shrink-0">{fmt(l.lineTotal, c)}</span>
-              </div>
-            ))}
-          </div>
-          {receipt.discountTotal > 0 && (
-            <>
-              <div className="flex justify-between">
-                <span>Subtotal before discounts</span>
-                <span>{fmt(receipt.grossTotal, c)}</span>
-              </div>
-              {receipt.itemDiscountTotal > 0 && (
-                <div className="flex justify-between">
-                  <span>Item discounts</span>
-                  <span>−{fmt(receipt.itemDiscountTotal, c)}</span>
-                </div>
-              )}
-              {receipt.basketDiscountTotal > 0 && (
-                <div className="flex justify-between">
-                  <span>
-                    Bill discount
-                    {receipt.billDiscount?.type === "percent"
-                      ? ` ${receipt.billDiscount.value}%`
-                      : ""}
-                  </span>
-                  <span>−{fmt(receipt.basketDiscountTotal, c)}</span>
-                </div>
-              )}
-            </>
-          )}
-          <div className="flex justify-between text-sm font-semibold">
-            <span>TOTAL</span>
-            <span>{fmt(receipt.total, c)}</span>
-          </div>
-          {showVat && (
-            <div className="flex justify-between">
-              <span>incl. VAT 18%</span>
-              <span>{fmt(receipt.vatAmount, c)}</span>
-            </div>
-          )}
-          {(receipt.payments ?? []).map((p, i) => (
-            <div key={i} className="flex justify-between">
-              <span>
-                Paid by {METHODS.find((m) => m.id === p.method)?.label}
-                {p.method === "voucher" && p.code ? ` (${p.code})` : ""}
-                {p.reference ? ` (${p.reference})` : ""}
-              </span>
-              <span>{fmt(p.amount, p.currency)}</span>
-            </div>
-          ))}
-          {receipt.change !== null && (
-            <div className="flex justify-between font-semibold">
-              <span>Change</span>
-              <span>{fmt(receipt.change, "LKR")}</span>
-            </div>
-          )}
-          <p className="text-center">Thank you</p>
-        </div>
+        <ReceiptView id="till-receipt" receipt={receipt} settings={tpl.settings} logo={tpl.logo_path} widthMm={tpl.paper_width_mm} />
         <div className="flex gap-2 print:hidden">
-          <Button variant="outline" className="flex-1" onClick={printReceipt}>
+          <Button variant="outline" className="flex-1" onClick={() => printSlip("till-receipt")}>
             <Printer />
             Print receipt
           </Button>

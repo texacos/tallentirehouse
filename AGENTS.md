@@ -29,3 +29,4 @@
 - Till PIN checks return ok/wrong/unavailable (`checkTillPin`); unavailable never counts as a failed attempt; each hash verifies with its stored iteration count. Why: runtime crypto changes must not lock staff out.
 - Till sales/refunds/voucher sales attach to the open `till_days` row by trigger; closing figures are computed in `till-day.ts` and snapshotted. Why: never typed by staff.
 - Report maths lives only in `src/lib/reports.ts` (reports page, Excel, monthly email); voucher sales are liabilities, not sales. Why: one calculation.
+- Print designs: `receipt_templates`/`label_templates`, normalised in `print-templates.ts`; label search/marking in `printing.functions.ts` (admin/owner/manager). Why: one design source; managers print without variant write access.

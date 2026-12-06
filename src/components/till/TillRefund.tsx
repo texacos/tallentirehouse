@@ -22,6 +22,9 @@ import {
   type SaleForRefund,
 } from "@/lib/till-refund";
 import { printSlip } from "./print-slip";
+import { ReceiptLogo, ReceiptText } from "./ReceiptView";
+import { useReceiptTemplate } from "@/components/admin/printing/useTemplates";
+import { DEFAULT_RECEIPT } from "@/lib/print-templates";
 import {
   formatAmountInput,
   formatAmountNumber,
@@ -45,6 +48,7 @@ export function TillRefund(props: {
   staff: { id: string; name: string; hasPin: boolean }[];
   rules?: PriceRules | null;
 }) {
+  const tpl = useReceiptTemplate().data ?? { id: "", paper_width_mm: 80, logo_path: "", settings: DEFAULT_RECEIPT };
   const lookupFn = useServerFn(tillRefundLookup),
     refundFn = useServerFn(completeTillRefund),
     approveFn = useServerFn(approveTillRefund),
@@ -330,10 +334,10 @@ export function TillRefund(props: {
 
         {result ? (
           <div className="space-y-4">
-            <div id="till-refund-slip" className="space-y-3 font-mono text-xs">
+            <div id="till-refund-slip" data-width-mm={tpl.paper_width_mm} className="space-y-3 font-mono text-xs">
               <div className="text-center">
-                <p className="text-sm font-semibold">Tallentire House</p>
-                <p>Shop, Galle Fort</p>
+                <ReceiptLogo src={tpl.logo_path} settings={tpl.settings} />
+                <ReceiptText text={tpl.settings.headerText} style={{ fontWeight: tpl.settings.headerBold ? 700 : 400 }} />
                 <p>REFUND {result.refundNo}</p>
                 <p>{new Date(result.createdAt).toLocaleString("en-GB")}</p>
                 <p>Served by {result.staffName}</p>

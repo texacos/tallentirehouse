@@ -10,10 +10,11 @@ export function printSlip(elementId: string) {
   frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
   document.body.appendChild(frame);
   const doc = frame.contentDocument!;
+  const width = Number(el.getAttribute("data-width-mm")) || 80;
   doc.open();
   doc.write(`<!doctype html><html><head><title>Slip</title><style>
-    @page { size: 80mm auto; margin: 4mm; }
-    body { font: 11px/1.35 ui-monospace, Menlo, monospace; margin: 0; width: 72mm; color: #000; }
+    @page { size: ${width}mm auto; margin: 4mm; }
+    body { font: 11px/1.35 ui-monospace, Menlo, monospace; margin: 0; width: ${width - 8}mm; color: #000; }
     .text-center { text-align: center; } .flex { display: flex; justify-content: space-between; gap: 6px; }
     .border-y { border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 4px 0; margin: 4px 0; }
     .text-sm { font-size: 12px; } .font-semibold { font-weight: 700; } p { margin: 0; }

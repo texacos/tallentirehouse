@@ -491,7 +491,7 @@ const importRowSchema = z.object({
 export const adminImportProducts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
-    z.object({ rows: z.array(importRowSchema).min(1).max(200) }).parse(input),
+    z.object({ rows: z.array(importRowSchema).min(1).max(200), batchId: z.string().uuid().optional() }).parse(input),
   )
   .handler(
     async ({
@@ -500,6 +500,9 @@ export const adminImportProducts = createServerFn({ method: "POST" })
     }): Promise<{ created: number; updated: number; rejected: Array<{ row: number; error: string }> }> => {
       const db = loose(context.supabase);
       await assertAdmin(db, context.userId);
+      // Each file is one batch so label printing can select "Latest CSV import".
+      if (data.batchId)
+        await db.from("product_import_batches").upsert({ id: data.batchId, imported_by: context.userId }, { onConflict: "id", ignoreDuplicates: true });
       const all: Array<Record<string, unknown>> = [];
       for (let from = 0; ; from += 1000) {
         const { data: page, error } = await db.from("products").select(PRODUCT_COLUMNS).range(from, from + 999);
@@ -567,6 +570,7 @@ export const adminImportProducts = createServerFn({ method: "POST" })
         try {
           const saved = await saveProductCore(db, parsed.data, context);
           slugs.add(saved.slug);
+          if (data.batchId) await db.from("products").update({ import_batch_id: data.batchId }).eq("slug", saved.slug);
           if (saved.sku) bySku.set(saved.sku.toLowerCase(), { ...saved });
           if (sku) updated += 1;
           else created += 1;

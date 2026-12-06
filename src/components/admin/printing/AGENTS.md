@@ -1,0 +1,2 @@
+- Till sale receipts render via `ReceiptView`; labels via `labelHtml` with Code 128 drawn at print time, never stored. Logos are small PNG data URLs (public buckets are blocked).
+- CSV imports tag products with `import_batch_id` per file for "Latest CSV import".

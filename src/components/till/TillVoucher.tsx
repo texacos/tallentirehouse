@@ -11,6 +11,9 @@ import type { PriceRules, TillCurrency } from "@/lib/till.types";
 import { convertTillMoney } from "@/lib/till-discount";
 import { roundToIncrement } from "@/lib/rounding";
 import { printSlip } from "./print-slip";
+import { ReceiptLogo, ReceiptText } from "./ReceiptView";
+import { useReceiptTemplate } from "@/components/admin/printing/useTemplates";
+import { DEFAULT_RECEIPT } from "@/lib/print-templates";
 import { formatAmountInput, formatAmountNumber, parseAmountInput, sanitizeAmountInput } from "@/lib/money-input";
 
 const fmt = (n: number, c: string) =>
@@ -29,6 +32,7 @@ export function TillVoucher(props: {
   token: string | null;
   rules: PriceRules | null | undefined;
 }) {
+  const tpl = useReceiptTemplate().data ?? { id: "", paper_width_mm: 80, logo_path: "", settings: DEFAULT_RECEIPT };
   const issueFn = useServerFn(issueTillVoucher);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("cash");
@@ -125,10 +129,10 @@ export function TillVoucher(props: {
 
         {result ? (
           <div className="space-y-4">
-            <div id="till-voucher-slip" className="space-y-3 font-mono text-xs">
+            <div id="till-voucher-slip" data-width-mm={tpl.paper_width_mm} className="space-y-3 font-mono text-xs">
               <div className="text-center">
-                <p className="text-sm font-semibold">Tallentire House</p>
-                <p>Shop, Galle Fort</p>
+                <ReceiptLogo src={tpl.logo_path} settings={tpl.settings} />
+                <ReceiptText text={tpl.settings.headerText} style={{ fontWeight: tpl.settings.headerBold ? 700 : 400 }} />
                 <p>GIFT VOUCHER</p>
                 <p>{new Date().toLocaleString("en-GB")}</p>
               </div>

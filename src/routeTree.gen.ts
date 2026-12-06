@@ -26,6 +26,7 @@ import { Route as AdminClosingsRouteImport } from './routes/admin.closings'
 import { Route as AdminCurrenciesRouteImport } from './routes/admin.currencies'
 import { Route as AdminHeroRouteImport } from './routes/admin.hero'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
+import { Route as AdminPrintingRouteImport } from './routes/admin.printing'
 import { Route as AdminProductsRouteImport } from './routes/admin.products'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminShippingRouteImport } from './routes/admin.shipping'
@@ -124,6 +125,11 @@ const AdminOrdersRoute = AdminOrdersRouteImport.update({
   path: '/admin/orders',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminPrintingRoute = AdminPrintingRouteImport.update({
+  id: '/admin/printing',
+  path: '/admin/printing',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminProductsRoute = AdminProductsRouteImport.update({
   id: '/admin/products',
   path: '/admin/products',
@@ -208,6 +214,7 @@ export interface FileRoutesByFullPath {
   '/admin/currencies': typeof AdminCurrenciesRoute
   '/admin/hero': typeof AdminHeroRoute
   '/admin/orders': typeof AdminOrdersRoute
+  '/admin/printing': typeof AdminPrintingRoute
   '/admin/products': typeof AdminProductsRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/shipping': typeof AdminShippingRoute
@@ -239,6 +246,7 @@ export interface FileRoutesByTo {
   '/admin/currencies': typeof AdminCurrenciesRoute
   '/admin/hero': typeof AdminHeroRoute
   '/admin/orders': typeof AdminOrdersRoute
+  '/admin/printing': typeof AdminPrintingRoute
   '/admin/products': typeof AdminProductsRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/shipping': typeof AdminShippingRoute
@@ -271,6 +279,7 @@ export interface FileRoutesById {
   '/admin/currencies': typeof AdminCurrenciesRoute
   '/admin/hero': typeof AdminHeroRoute
   '/admin/orders': typeof AdminOrdersRoute
+  '/admin/printing': typeof AdminPrintingRoute
   '/admin/products': typeof AdminProductsRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/shipping': typeof AdminShippingRoute
@@ -304,6 +313,7 @@ export interface FileRouteTypes {
     | '/admin/currencies'
     | '/admin/hero'
     | '/admin/orders'
+    | '/admin/printing'
     | '/admin/products'
     | '/admin/reports'
     | '/admin/shipping'
@@ -335,6 +345,7 @@ export interface FileRouteTypes {
     | '/admin/currencies'
     | '/admin/hero'
     | '/admin/orders'
+    | '/admin/printing'
     | '/admin/products'
     | '/admin/reports'
     | '/admin/shipping'
@@ -366,6 +377,7 @@ export interface FileRouteTypes {
     | '/admin/currencies'
     | '/admin/hero'
     | '/admin/orders'
+    | '/admin/printing'
     | '/admin/products'
     | '/admin/reports'
     | '/admin/shipping'
@@ -398,6 +410,7 @@ export interface RootRouteChildren {
   AdminCurrenciesRoute: typeof AdminCurrenciesRoute
   AdminHeroRoute: typeof AdminHeroRoute
   AdminOrdersRoute: typeof AdminOrdersRoute
+  AdminPrintingRoute: typeof AdminPrintingRoute
   AdminProductsRoute: typeof AdminProductsRoute
   AdminReportsRoute: typeof AdminReportsRoute
   AdminShippingRoute: typeof AdminShippingRoute
@@ -533,6 +546,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminOrdersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/printing': {
+      id: '/admin/printing'
+      path: '/admin/printing'
+      fullPath: '/admin/printing'
+      preLoaderRoute: typeof AdminPrintingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/products': {
       id: '/admin/products'
       path: '/admin/products'
@@ -638,6 +658,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminCurrenciesRoute: AdminCurrenciesRoute,
   AdminHeroRoute: AdminHeroRoute,
   AdminOrdersRoute: AdminOrdersRoute,
+  AdminPrintingRoute: AdminPrintingRoute,
   AdminProductsRoute: AdminProductsRoute,
   AdminReportsRoute: AdminReportsRoute,
   AdminShippingRoute: AdminShippingRoute,
