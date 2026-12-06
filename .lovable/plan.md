@@ -26,13 +26,13 @@ Yes, understood. A new **Admin → Printing** page with two modules: Receipt des
 - Label size presets: **50 × 20 mm** (your stock) plus custom width/height in mm; you can save several label designs (e.g. "Small 50×20", "Fabric 60×40") and mark one as default.
 - Tick boxes for fields: product name, variant (size/colour), SKU, barcode, USD price, LKR price, "LKR rate date", category, design, logo.
 - Each ticked field: size (S / M / L), bold on/off, alignment (left / centre / right). Fields are placed top to bottom in the order you drag them; price and barcode can sit side by side.
-- The LKR price uses the saved rate and the LKR rounding rule, printed with the rate date, e.g. "LKR 13,300 · rate 06 Dec 2026". All amounts with comma separators.
+- The LKR price uses the saved rate and the LKR rounding rule, printed with the rate date, e.g. "LKR 13,300 · rate 6/12/26". All amounts with comma separators.
 - Warning in the preview if text does not fit the label size.
 
 ## 2b. Price label printing
 - Search like the till: name, SKU, design, colour, price range, category buttons with breadcrumbs, Shop / Studio / any location, in stock only.
 - Barcode scanner field: each scan adds that product (variant) to the print list, or adds 1 more label.
-- Quick selections: "Needs reprint", "Whole category", "All shown results".
+- Quick selections: "Latest CSV import" (every product created or updated by the most recent product import, across all categories), "Needs reprint", "Whole category", "All shown results".
 - Print list with label quantity per row (+/−, default = Shop stock or 1), remove row, choose label design, preview.
 - Print: one label per page at the exact label size, for the Zebra ZD230 driver (continuous roll, one label under the other).
 - After printing, the "Reprint label" flag is cleared for those variants and the print date is recorded.
@@ -51,10 +51,11 @@ Owner and admin edit designs. Owner, admin and manager can print labels.
 - Receipt rendering: one shared `ReceiptView` component driven by the active template, used by `TillPayment`, refunds and vouchers; `print-slip.ts` takes page width from the template. VAT visibility still comes only from `receiptShowsVat`/`offersCashVatInvoice`.
 - Label rendering: `LabelView` with mm-based CSS, `@page { size: Wmm Hmm; margin: 0 }`, one label per page; Code 128 via existing `jsbarcode`, rendered at print time, never stored. LKR price via `tillRate` + `roundToIncrement` and the rate's date.
 - Product search reuses the server-side `till_catalog` filters (without the Shop-stock-only rule) and `findTillItemByCode` for scans.
-- Printing goes through the browser print dialog and the installed printer drivers (Epson TM-T82, Zebra ZD230 set to 50×20 mm). Direct ZPL printing is listed as an option below.
+- Printing goes through the browser print dialog and the installed printer drivers (Epson TM-T82, Zebra ZD230 set to 50×20 mm). Direct ZPL printing is listed for later below.
+- CSV import records an `product_import_batches` row (id, imported_by, imported_at, product_ids) so "Latest CSV import" can load that batch.
 - Tests: LKR label price and rate date, label quantity defaults, reprint-flag clearing.
 
-## Optional ideas
+## Later, once the system is running
 - Direct Zebra printing (ZPL via Zebra Browser Print) for faster printing without the print dialog.
 - Shelf labels / fabric bolt labels in larger sizes.
 - Email receipts to saved customers.
