@@ -36,6 +36,29 @@ export function LabelPrint() {
   const [scan, setScan] = useState("");
   const [scanMsg, setScanMsg] = useState("");
   const scanRef = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const workspaceRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const workspace = workspaceRef.current;
+    if (!workspace) return;
+    const resize = () => {
+      if (window.innerWidth < 768) {
+        workspace.style.removeProperty("height");
+        return;
+      }
+      const headerBottom = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+      const top = Math.max(headerBottom, workspace.getBoundingClientRect().top);
+      workspace.style.height = `${Math.max(300, window.innerHeight - top - 8)}px`;
+    };
+    resize();
+    window.addEventListener("resize", resize);
+    window.addEventListener("scroll", resize, { passive: true });
+    return () => {
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("scroll", resize);
+    };
+  }, []);
 
   const query = useMemo((): LabelSearch => {
     const q: LabelSearch = { location, inStock, preset };
@@ -109,7 +132,7 @@ export function LabelPrint() {
   ];
 
   return (
-    <div className="grid min-h-0 gap-6 md:h-full md:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:gap-8">
+    <div ref={workspaceRef} className="grid min-h-0 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:gap-8">
       <section aria-label="Products for labels" tabIndex={0} className="min-h-0 min-w-0 space-y-5 md:overflow-y-auto md:overscroll-contain md:pr-2">
         <div className="flex items-center gap-2 rounded-md border bg-muted/30 p-3">
           <ScanBarcode className="shrink-0" />
@@ -129,7 +152,10 @@ export function LabelPrint() {
         )}
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Input aria-label="Search products" placeholder="Name, SKU, colour, collection…" value={text} onChange={(e) => setText(e.target.value)} className="sm:col-span-2" />
+          <div className="relative min-w-0 sm:col-span-2">
+            <Input ref={searchRef} aria-label="Search products" placeholder="Name, SKU, colour, collection…" value={text} onChange={(e) => setText(e.target.value)} className="pr-10" />
+            {text && <Button size="icon" variant="ghost" aria-label="Clear product search" title="Clear search" className="absolute right-0 top-0 h-9 w-9" onClick={() => { setText(""); searchRef.current?.focus(); }}><X className="size-4" /></Button>}
+          </div>
           <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)} className="h-9 rounded-md border bg-background px-2 text-sm">
             <option value="">All categories</option>
             {catOptions.map((c) => <option key={`${c.depth}-${c.slug}`} value={c.slug}>{"\u00A0\u00A0".repeat(c.depth)}{c.label}</option>)}
@@ -170,7 +196,7 @@ export function LabelPrint() {
         {templates.length > 1 && (
           <Choice label="Label" value={template?.id ?? ""} onChange={setTemplateId} options={templates.map((t) => ({ value: t.id, label: t.name }))} />
         )}
-        {template && list[0] && <div className="shrink-0 overflow-x-auto"><LabelPreview template={template} item={list[0]} rates={rates} scale={1.5} /></div>}
+        {template && list[0] && <details className="shrink-0"><summary className="cursor-pointer text-xs text-muted-foreground">Label preview</summary><div className="mt-2 overflow-x-auto"><LabelPreview template={template} item={list[0]} rates={rates} scale={1.5} /></div></details>}
         {!rates.lkr && <p className="text-xs text-destructive">No USD/LKR rate is saved, so the LKR price is left off.</p>}
         <ul aria-label="Selected labels" tabIndex={0} className="min-h-0 max-h-[45vh] flex-1 divide-y overflow-y-auto overscroll-contain rounded-md border md:max-h-none">
           {list.map((x) => (
@@ -187,10 +213,10 @@ export function LabelPrint() {
           ))}
           {!list.length && <li className="px-3 py-6 text-center text-sm text-muted-foreground">Add products or scan barcodes.</li>}
         </ul>
+        <p className="shrink-0 text-xs text-muted-foreground">Choose the Zebra ZD230 in the print dialog, with paper size {template ? `${template.width_mm} × ${template.height_mm} mm` : "matching the label"} and no margins.</p>
         <Button className="h-11 w-full shrink-0" disabled={!list.length || !template} onClick={() => void print()}>
           <Printer /> Print {totalLabels} label{totalLabels === 1 ? "" : "s"}
         </Button>
-        <p className="shrink-0 text-xs text-muted-foreground">Choose the Zebra ZD230 in the print dialog, with paper size {template ? `${template.width_mm} × ${template.height_mm} mm` : "matching the label"} and no margins.</p>
       </aside>
     </div>
   );

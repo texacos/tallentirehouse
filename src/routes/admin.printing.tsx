@@ -52,7 +52,7 @@ function PrintingAdmin() {
   const active: Tab = isAdmin ? (tab ?? "receipt") : "print";
 
   return (
-    <div className={cn("mx-auto max-w-7xl px-6 lg:px-10", active === "print" ? "flex flex-col py-6 md:h-[calc(100dvh-5rem)] lg:h-[calc(100dvh-7rem)]" : "py-14")}>
+    <div className={cn("mx-auto max-w-7xl px-6 lg:px-10", active === "print" ? "flex flex-col pt-6 pb-2" : "py-14")}>
       <p className="eyebrow text-foreground/60">Admin</p>
       <h1 className={cn("font-display text-4xl md:text-5xl", active === "print" ? "mt-2" : "mt-3")}>Printing</h1>
       {active !== "print" && <p className="mt-3 max-w-xl text-sm text-muted-foreground">Design the till receipt and the price labels, then pick products and print their labels.</p>}

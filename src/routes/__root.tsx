@@ -114,6 +114,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const isTill = useRouterState({ select: (state) => state.location.pathname === "/till" });
+  const isLabelPrinting = useRouterState({ select: (state) => state.location.pathname === "/admin/printing" && state.location.search["tab"] === "print" });
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
@@ -123,7 +124,7 @@ function RootComponent() {
             <main className="flex-1">
               <Outlet />
             </main>
-            {!isTill && <Footer />}
+            {!isTill && <Footer compactGap={isLabelPrinting} />}
           </div>
           {!isTill && <CartDrawer />}
           <Toaster />
