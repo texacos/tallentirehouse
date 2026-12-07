@@ -1,3 +1,4 @@
+import { RoleEyebrow } from "@/components/admin/RoleEyebrow";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -64,7 +65,7 @@ function ReportsBody() {
 
   return (
     <div className="mx-auto max-w-6xl px-6 lg:px-10 py-14">
-      <p className="eyebrow text-foreground/60">Admin</p>
+      <p className="eyebrow text-foreground/60"><RoleEyebrow /></p>
       <h1 className="mt-3 font-display text-4xl md:text-5xl">Reports</h1>
       <div className="mt-8 flex flex-wrap items-end gap-2">
         {ps.map((p) => (

@@ -1,3 +1,4 @@
+import { RoleEyebrow } from "@/components/admin/RoleEyebrow";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -334,7 +335,7 @@ function AdminProductsPage() {
     <main className="mx-auto max-w-[110rem] px-6 py-12 lg:px-10">
       <div className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <p className="eyebrow text-foreground/60">Admin</p>
+          <p className="eyebrow text-foreground/60"><RoleEyebrow /></p>
           <h1 className="mt-2 font-display text-4xl">Products</h1>
           <p className="mt-2 max-w-xl text-sm text-muted-foreground">
             Search, filter, bulk-edit and publish the catalogue. Press{" "}

@@ -1,3 +1,4 @@
+import { RoleEyebrow } from "@/components/admin/RoleEyebrow";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -184,7 +185,7 @@ function OrdersAdmin() {
 
   return (
     <div className="mx-auto max-w-6xl px-6 lg:px-10 py-14">
-      <p className="eyebrow text-foreground/60">Admin</p>
+      <p className="eyebrow text-foreground/60"><RoleEyebrow /></p>
       <h1 className="mt-3 font-display text-4xl md:text-5xl">Web Orders</h1>
       <p className="mt-3 max-w-xl text-sm text-muted-foreground">
         Every order placed through the shop, with its payment status, fulfilment

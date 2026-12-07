@@ -1,3 +1,4 @@
+import { RoleEyebrow } from "@/components/admin/RoleEyebrow";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -46,7 +47,7 @@ function StaffBody({ selfId }: { selfId: string }) {
 
   return (
     <div className="mx-auto max-w-5xl px-6 lg:px-10 py-14">
-      <p className="eyebrow text-foreground/60">Admin</p>
+      <p className="eyebrow text-foreground/60"><RoleEyebrow /></p>
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
         <h1 className="font-display text-4xl md:text-5xl">Staff</h1>
         <Button onClick={() => setEditing({ mode: "new" })}>Add staff member</Button>
