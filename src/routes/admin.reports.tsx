@@ -198,9 +198,9 @@ function WebsiteCard({ w }: { w: Report["website"] }) {
         </div>
         <div>
           <p className="text-sm font-medium">UAE VAT registration threshold</p>
-          <p className="mt-1 text-xs text-muted-foreground">Website sales in the 12 months up to the end of this period, against AED 375,000 (about {usd(u.thresholdUsd)}).</p>
+          <p className="mt-1 text-xs text-muted-foreground">Website sales in the UAE financial year (1 January to the end of this period), against AED 375,000 (about {usd(u.thresholdUsd)}).</p>
           <div className="mt-3 h-2 rounded bg-muted"><div className={`h-2 rounded ${u.crossed ? "bg-destructive" : "bg-foreground/70"}`} style={{ width: `${pct}%` }} /></div>
-          <Line label="Last 12 months" value={usd(u.totalUsd)} />
+          <Line label="This financial year" value={usd(u.totalUsd)} />
           {u.crossed ? <p role="alert" className="mt-2 text-sm text-destructive">Threshold passed: VAT registration for the UAE company is now required.</p>
             : <Line label="Left before registration is required" value={usd(u.remainingUsd)} />}
         </div>

@@ -32,7 +32,7 @@ export type ReportInput = {
   rates: Record<string, number>;
   vouchers: { issuedLkr: number; outstandingLkr: number };
   credit: { issuedLkr: number; spentLkr: number; outstandingLkr: number };
-  /** Paid website sales (USD) in the 365 days up to the report's end, for the UAE VAT threshold. */
+  /** Paid website sales (USD) from 1 January of the UAE financial year up to the report's end, for the UAE VAT threshold. */
   websiteRolling12Usd?: number;
 };
 

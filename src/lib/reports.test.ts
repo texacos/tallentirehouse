@@ -81,3 +81,11 @@ describe("website sales (UAE company)", () => {
     expect(buildReport(base({ websiteRolling12Usd: 102000.01 })).website.uaeVat.crossed).toBe(true);
   });
 });
+
+describe("UAE financial year", () => {
+  it("starts on 1 January UAE time", async () => {
+    const { uaeYearStart } = await import("./reports.server");
+    expect(uaeYearStart(new Date("2026-12-07T12:00:00Z"))).toBe("2025-12-31T20:00:00.000Z");
+    expect(uaeYearStart(new Date("2026-12-31T21:00:00Z"))).toBe("2026-12-31T20:00:00.000Z");
+  });
+});

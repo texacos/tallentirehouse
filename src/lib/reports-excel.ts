@@ -25,7 +25,7 @@ export async function downloadReportExcel(report: Report, from: string, to: stri
   add("Website (UAE)", [
     { Item: "Paid orders", USD: w.orders }, { Item: "Sales incl. shipping", USD: w.salesUsd }, { Item: "of which shipping", USD: w.shippingUsd },
     { Item: "VAT", USD: 0 }, { Item: "Cost of goods", USD: w.cogsUsd }, { Item: "Gross profit", USD: w.grossProfitUsd }, { Item: "Margin %", USD: w.margin },
-    { Item: "Website sales last 12 months", USD: w.uaeVat.totalUsd }, { Item: "UAE VAT threshold", USD: w.uaeVat.thresholdUsd },
+    { Item: "Website sales this UAE financial year", USD: w.uaeVat.totalUsd }, { Item: "UAE VAT threshold", USD: w.uaeVat.thresholdUsd },
     { Item: "Threshold passed", USD: w.uaeVat.crossed ? "yes" : "no" },
     ...w.missingCost.map((n) => ({ Item: `No cost price: ${n}`, USD: null })),
   ]);

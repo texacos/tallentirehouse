@@ -13,7 +13,7 @@ function UaeVatThreshold({ total = '', threshold = 'USD 102,000.00' }: Props) {
         <Container style={container}>
           <Text style={brand}>TALLENTIRE HOUSE</Text>
           <Heading style={heading}>UAE VAT threshold passed</Heading>
-          <Text style={row}>Website sales over the last 12 months are now {total}, above the UAE mandatory VAT registration threshold of {threshold} (AED 375,000).</Text>
+          <Text style={row}>Website sales this financial year (since 1 January) are now {total}, above the UAE mandatory VAT registration threshold of {threshold} (AED 375,000).</Text>
           <Text style={row}>Please check with your accountant about registering the UAE company for VAT.</Text>
           <Button href="https://tallentirehouse.com/admin/reports?source=website" style={button}>Open website report</Button>
         </Container>

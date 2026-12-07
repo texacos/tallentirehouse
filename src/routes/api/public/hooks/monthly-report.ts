@@ -32,7 +32,7 @@ export const Route = createFileRoute("/api/public/hooks/monthly-report")({
             { label: "Shop gross profit", value: `${f(p.grossProfit)} (${p.margin}%)`, strong: true },
             { label: "Website orders (UAE, no VAT)", value: `${r.website.orders} (${u(r.website.salesUsd)})` },
             { label: "Website gross profit", value: u(r.website.grossProfitUsd), strong: true },
-            { label: "Website sales last 12 months", value: `${u(r.website.uaeVat.totalUsd)} of ${u(r.website.uaeVat.thresholdUsd)} UAE VAT threshold` },
+            { label: "Website sales this financial year", value: `${u(r.website.uaeVat.totalUsd)} of ${u(r.website.uaeVat.thresholdUsd)} UAE VAT threshold` },
           ];
           const note = p.missingCost.length ? `${p.missingCost.length} products sold have no cost price, so the profit shown is too high.` : "";
           const link = `https://tallentirehouse.com/admin/reports?from=${from}&to=${to}&source=all`;
