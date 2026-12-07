@@ -78,6 +78,7 @@ export function ReceiptDesigner() {
               onChange={async (e) => { const f = e.target.files?.[0]; if (f) { try { setLogo(await logoDataUrl(f)); } catch { toast.error("This image could not be read."); } } }} />
             {logo && <Button variant="outline" size="sm" onClick={() => setLogo("")}>Remove logo</Button>}
           </div>
+          <p className="text-xs text-muted-foreground">Best: a black logo on a white or transparent background, as a PNG about 600&ndash;800 px wide (for example 800 &times; 300) and roughly 2&ndash;3 times wider than tall. Bigger files are shrunk to 576 px wide, transparent areas print white, and small or blurry images print poorly.</p>
           {logo && (
             <div className="flex flex-wrap items-center gap-6">
               <label className="flex items-center gap-2 text-sm">Width
