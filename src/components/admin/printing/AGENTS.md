@@ -1,2 +1,3 @@
 - Till sale receipts render via `ReceiptView`; labels via `labelHtml` with Code 128 drawn at print time, never stored. Logos are small PNG data URLs (public buckets are blocked).
 - CSV imports tag products with `import_batch_id` per file for "Latest CSV import".
+- Label print pages set no `@page size` (margin only); paper size comes from the Zebra driver defaults. Why: a landscape-shaped @page size makes Firefox override the driver's 0° orientation with 90°.

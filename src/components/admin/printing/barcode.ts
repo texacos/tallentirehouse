@@ -20,7 +20,11 @@ export async function loadBarcodeRenderer(): Promise<BarcodeSvg> {
   };
 }
 
-/** Print labels at their exact size, one label per page, through the installed label printer driver. */
+/**
+ * Print labels at their exact size, one label per page, through the installed label printer driver.
+ * No @page size: a wider-than-tall size makes Firefox force landscape (90°) on the Zebra, overriding its 0° default.
+ * The paper size comes from the printer driver's saved defaults instead.
+ */
 export async function printLabels(widthMm: number, heightMm: number, labels: string[]) {
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
@@ -31,7 +35,7 @@ export async function printLabels(widthMm: number, heightMm: number, labels: str
   if (!doc || !win) { frame.remove(); return; }
   doc.open();
   doc.write(`<!doctype html><html><head><title></title><style>
-    @page { size: ${widthMm}mm ${heightMm}mm; margin: 0; }
+    @page { margin: 0; }
     html, body { margin: 0; padding: 0; }
     .page { width: ${widthMm}mm; height: ${heightMm}mm; overflow: hidden; page-break-after: always; break-after: page; }
     .page:last-child { page-break-after: auto; break-after: auto; }
