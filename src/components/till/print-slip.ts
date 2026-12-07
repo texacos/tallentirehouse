@@ -24,7 +24,7 @@ export async function printSlip(elementId: string) {
     .shrink-0 { white-space: nowrap; } .space-y-3 > * + * { margin-top: 6px; } .sr-only { display: none; }
     /* A tiny printed mark prevents thermal drivers trimming the blank cut gap. */
     .receipt-cut-gap { height: 15mm; position: relative; break-inside: avoid; }
-    .receipt-cut-mark { position: absolute; right: 0; bottom: 0; width: 0.3mm; height: 0.3mm; }
+    .receipt-cut-mark { position: absolute; left: 50%; bottom: 0; width: 0.3mm; height: 0.3mm; transform: translateX(-50%); }
   </style></head><body>${el.outerHTML}<div class="receipt-cut-gap" aria-hidden="true"><svg class="receipt-cut-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1" fill="black" /></svg></div></body></html>`);
   doc.close();
   // Logos must finish loading before their height is included in the paper size.
