@@ -16,3 +16,17 @@ export function visibleAdminLinks(roles: readonly string[]) {
   const granted = new Set(roles);
   return ADMIN_LINKS.filter((link) => link.roles.some((role) => granted.has(role)));
 }
+
+const ROLE_LABELS: [string, string][] = [
+  ["owner", "Owner"],
+  ["admin", "Admin"],
+  ["manager", "Manager"],
+  ["accountant", "Accountant"],
+  ["assistant", "Sales assistant"],
+];
+
+/** The highest role a person holds, for menu and page headings. */
+export function roleLabel(roles: readonly string[]) {
+  const granted = new Set(roles);
+  return ROLE_LABELS.find(([role]) => granted.has(role))?.[1] ?? "Staff";
+}

@@ -1,3 +1,4 @@
+import { roleLabel } from "@/lib/admin-navigation";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -33,7 +34,7 @@ export const Route = createFileRoute("/admin/printing")({
 });
 
 function PrintingAdmin() {
-  const { user, isAdmin, loading } = useAuth();
+  const { user, isAdmin, loading, roles } = useAuth();
   const navigate = useNavigate();
   const { tab } = Route.useSearch();
   useEffect(() => { if (!loading && !user) navigate({ to: "/login" }); }, [loading, user, navigate]);
@@ -53,7 +54,7 @@ function PrintingAdmin() {
 
   return (
     <div className={cn("mx-auto max-w-7xl px-6 lg:px-10", active === "print" ? "flex flex-col pt-6 pb-2" : "py-14")}>
-      <p className="eyebrow text-foreground/60">Admin</p>
+      <p className="eyebrow text-foreground/60">{roleLabel(roles)}</p>
       <h1 className={cn("font-display text-4xl md:text-5xl", active === "print" ? "mt-2" : "mt-3")}>Printing</h1>
       {active !== "print" && <p className="mt-3 max-w-xl text-sm text-muted-foreground">Design the till receipt and the price labels, then pick products and print their labels.</p>}
       <nav aria-label="Printing sections" className={cn("flex shrink-0 flex-wrap gap-1 border-b", active === "print" ? "mt-4" : "mt-8")}>

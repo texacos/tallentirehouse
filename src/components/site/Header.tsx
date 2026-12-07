@@ -6,7 +6,7 @@ import { useAuth } from "@/lib/auth";
 import { useCategoryTree } from "@/lib/categories";
 import { SearchBox } from "@/components/site/SearchBox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { visibleAdminLinks } from "@/lib/admin-navigation";
+import { roleLabel, visibleAdminLinks } from "@/lib/admin-navigation";
 
 
 
@@ -44,7 +44,7 @@ export function Header() {
             {adminLinks.length > 0 && (
               <DropdownMenu>
                 <DropdownMenuTrigger className="flex items-center gap-1 text-foreground/60 hover:text-foreground transition-colors uppercase tracking-[0.18em]">
-                  Admin <ChevronDown size={14} />
+                  {roleLabel(roles)} <ChevronDown size={14} />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="min-w-44">
                   {adminLinks.map((l) => (
@@ -114,7 +114,7 @@ export function Header() {
           <div className="flex flex-col px-6 py-4 text-sm">
             {adminLinks.length > 0 && (
               <nav aria-label="Admin sections" className="mb-3 border-b border-border/50 pb-3">
-                <p className="py-2 text-xs uppercase tracking-[0.18em] text-foreground/50">Admin</p>
+                <p className="py-2 text-xs uppercase tracking-[0.18em] text-foreground/50">{roleLabel(roles)}</p>
                 <div className="grid grid-cols-2 gap-x-4">
                   {adminLinks.map((link) => (
                     <Link
