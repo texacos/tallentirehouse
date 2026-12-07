@@ -17,7 +17,7 @@ export async function printSlip(elementId: string) {
   doc.write(`<!doctype html><html><head><title></title><style>
     @page { margin: 0; }
     html { margin: 0; padding: 0; }
-    body { box-sizing: border-box; font: 11px/1.35 ui-monospace, Menlo, monospace; margin: 0; padding: 4mm; width: ${width}mm; color: #000; }
+    body { box-sizing: border-box; font: 11px/1.35 ui-monospace, Menlo, monospace; margin: 0; padding: 4mm 4mm 15mm; width: ${width}mm; color: #000; }
     .text-center { text-align: center; } .flex { display: flex; justify-content: space-between; gap: 6px; }
     .border-y { border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 4px 0; margin: 4px 0; }
     .text-sm { font-size: 12px; } .font-semibold { font-weight: 700; } p { margin: 0; }
