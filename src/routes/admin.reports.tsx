@@ -113,7 +113,7 @@ function ReportView({ r }: { r: Report }) {
   return (
     <div className="mt-10 grid gap-6 lg:grid-cols-2">
       {r.missingRates.length > 0 && <p role="alert" className="lg:col-span-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">No saved exchange rate for {r.missingRates.join(", ")}, so those amounts are left out of the LKR totals.</p>}
-      <Card title="Sales summary">
+      <Card title="Shop sales (Sri Lanka)">
         <Line label="Gross sales" value={lkr(s.gross)} />
         <Line label="Discounts" value={lkr(-s.discounts)} />
         <Line label="Net sales" value={lkr(s.net)} strong />
@@ -122,9 +122,8 @@ function ReportView({ r }: { r: Report }) {
         <Line label="VAT recorded" value={lkr(s.vat)} />
         <Line label="Card fees (3.25%)" value={lkr(s.cardFees)} />
         <Line label="Till sales" value={String(s.sales)} />
-        <Line label={`Website orders (${s.websiteOrders})`} value={lkr(s.website)} />
       </Card>
-      <Card title="Profit and loss">
+      <Card title="Shop profit and loss">
         <Line label="Net sales after refunds" value={lkr(p.netSales)} />
         <Line label="less VAT" value={lkr(-p.vat)} />
         <Line label="Revenue without VAT" value={lkr(p.revenueExVat)} strong />
@@ -134,7 +133,8 @@ function ReportView({ r }: { r: Report }) {
         <Line label="Margin" value={`${p.margin.toLocaleString("en-GB")}%`} />
         {p.missingCost.length > 0 && <p className="mt-3 text-xs text-destructive">No cost price for {p.missingCost.length} product{p.missingCost.length === 1 ? "" : "s"}, so the profit is too high: {p.missingCost.slice(0, 8).join(", ")}{p.missingCost.length > 8 ? "…" : ""}</p>}
       </Card>
-      <Card title="VAT by payment type">
+      <WebsiteCard w={r.website} />
+      <Card title="Shop VAT by payment type">
         <Line label="Cash (VAT invoice requested)" value={lkr(r.vat.cash)} />
         <Line label="Card (after bank fee)" value={lkr(r.vat.card)} />
         <Line label="Bank transfer" value={lkr(r.vat.bank_transfer)} />
@@ -177,5 +177,34 @@ function ReportView({ r }: { r: Report }) {
         <Line label="Balance still owed (all time)" value={lkr(r.credit.outstandingLkr)} strong />
       </Card>
     </div>
+  );
+}
+
+function WebsiteCard({ w }: { w: Report["website"] }) {
+  const usd = (n: number) => `USD ${formatAmountNumber(n)}`;
+  const u = w.uaeVat, pct = Math.min(100, (u.totalUsd / u.thresholdUsd) * 100);
+  return (
+    <div className="lg:col-span-2"><Card title="Website sales (UAE company)">
+      <div className="grid gap-6 md:grid-cols-2">
+        <div>
+          <Line label="Paid orders" value={String(w.orders)} />
+          <Line label="Sales incl. shipping" value={usd(w.salesUsd)} />
+          <Line label="of which shipping" value={usd(w.shippingUsd)} />
+          <Line label="VAT (not charged in the UAE)" value={usd(0)} />
+          <Line label="less cost of goods" value={usd(-w.cogsUsd)} />
+          <Line label="Gross profit" value={usd(w.grossProfitUsd)} strong />
+          <Line label="Margin" value={`${w.margin.toLocaleString("en-GB")}%`} />
+          {w.missingCost.length > 0 && <p className="mt-3 text-xs text-destructive">No cost price for {w.missingCost.length} product{w.missingCost.length === 1 ? "" : "s"}, so the profit is too high.</p>}
+        </div>
+        <div>
+          <p className="text-sm font-medium">UAE VAT registration threshold</p>
+          <p className="mt-1 text-xs text-muted-foreground">Website sales in the 12 months up to the end of this period, against AED 375,000 (about {usd(u.thresholdUsd)}).</p>
+          <div className="mt-3 h-2 rounded bg-muted"><div className={`h-2 rounded ${u.crossed ? "bg-destructive" : "bg-foreground/70"}`} style={{ width: `${pct}%` }} /></div>
+          <Line label="Last 12 months" value={usd(u.totalUsd)} />
+          {u.crossed ? <p role="alert" className="mt-2 text-sm text-destructive">Threshold passed: VAT registration for the UAE company is now required.</p>
+            : <Line label="Left before registration is required" value={usd(u.remainingUsd)} />}
+        </div>
+      </div>
+    </Card></div>
   );
 }

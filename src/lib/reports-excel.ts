@@ -13,13 +13,21 @@ export async function downloadReportExcel(report: Report, from: string, to: stri
     { Item: "Refunds (LKR)", Value: s.refunds }, { Item: "Net after refunds (LKR)", Value: s.netAfterRefunds },
     { Item: "VAT recorded (LKR)", Value: s.vat }, { Item: "VAT on cash (LKR)", Value: report.vat.cash }, { Item: "VAT on card (LKR)", Value: report.vat.card },
     { Item: "VAT on bank transfer (LKR)", Value: report.vat.bank_transfer }, { Item: "Card fees (LKR)", Value: s.cardFees },
-    { Item: "Till sales", Value: s.sales }, { Item: "Website orders", Value: s.websiteOrders }, { Item: "Website sales (LKR)", Value: s.website },
+    { Item: "Till sales", Value: s.sales }, { Item: "Website orders", Value: s.websiteOrders }, { Item: "Website sales (LKR, UAE company, not in Shop totals)", Value: s.website },
   ]);
   add("Profit and loss", [
     { Item: "Net sales after refunds", LKR: p.netSales }, { Item: "less VAT", LKR: -p.vat }, { Item: "Revenue without VAT", LKR: p.revenueExVat },
     { Item: "less card fees", LKR: -p.cardFees }, { Item: "less cost of goods", LKR: -p.cogs }, { Item: "Gross profit", LKR: p.grossProfit },
     { Item: "Margin %", LKR: p.margin },
     ...p.missingCost.map((n) => ({ Item: `No cost price: ${n}`, LKR: null })),
+  ]);
+  const w = report.website;
+  add("Website (UAE)", [
+    { Item: "Paid orders", USD: w.orders }, { Item: "Sales incl. shipping", USD: w.salesUsd }, { Item: "of which shipping", USD: w.shippingUsd },
+    { Item: "VAT", USD: 0 }, { Item: "Cost of goods", USD: w.cogsUsd }, { Item: "Gross profit", USD: w.grossProfitUsd }, { Item: "Margin %", USD: w.margin },
+    { Item: "Website sales last 12 months", USD: w.uaeVat.totalUsd }, { Item: "UAE VAT threshold", USD: w.uaeVat.thresholdUsd },
+    { Item: "Threshold passed", USD: w.uaeVat.crossed ? "yes" : "no" },
+    ...w.missingCost.map((n) => ({ Item: `No cost price: ${n}`, USD: null })),
   ]);
   add("Payments", report.payments.map((x) => ({ Payment: paymentLabel(x.method), Currency: x.currency, Amount: x.amount, "Value (LKR)": x.lkr })));
   add("Products", report.byProduct.map((x) => ({ Product: x.name, Category: x.category, Quantity: x.qty, Unit: x.unit, "Net sales (LKR)": x.net, "Cost (LKR)": x.missingCost ? null : x.cost, "Profit (LKR)": x.missingCost ? null : x.net - x.cost })));

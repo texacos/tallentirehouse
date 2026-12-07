@@ -16,19 +16,23 @@ export const Route = createFileRoute("/api/public/hooks/monthly-report")({
           const { from, to } = previousMonth();
           const r = await loadReport(supabaseAdmin as never, from, to, "all");
           const f = (n: number) => `LKR ${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+          const u = (n: number) => `USD ${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
           const period = new Date(`${from}T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
           const p = r.profitAndLoss;
           const rows = [
-            { label: "Net sales after refunds", value: f(p.netSales) },
+            { label: "Shop net sales after refunds", value: f(p.netSales) },
             { label: "Till sales", value: String(r.summary.sales) },
-            { label: "Website orders", value: `${r.summary.websiteOrders} (${f(r.summary.website)})` },
+
             { label: "Refunds", value: f(r.summary.refunds) },
             { label: "VAT on cash", value: f(r.vat.cash) },
             { label: "VAT on card", value: f(r.vat.card) },
             { label: "VAT on bank transfer", value: f(r.vat.bank_transfer) },
             { label: "Card fees", value: f(p.cardFees) },
             { label: "Cost of goods", value: f(p.cogs) },
-            { label: "Gross profit", value: `${f(p.grossProfit)} (${p.margin}%)`, strong: true },
+            { label: "Shop gross profit", value: `${f(p.grossProfit)} (${p.margin}%)`, strong: true },
+            { label: "Website orders (UAE, no VAT)", value: `${r.website.orders} (${u(r.website.salesUsd)})` },
+            { label: "Website gross profit", value: u(r.website.grossProfitUsd), strong: true },
+            { label: "Website sales last 12 months", value: `${u(r.website.uaeVat.totalUsd)} of ${u(r.website.uaeVat.thresholdUsd)} UAE VAT threshold` },
           ];
           const note = p.missingCost.length ? `${p.missingCost.length} products sold have no cost price, so the profit shown is too high.` : "";
           const link = `https://tallentirehouse.com/admin/reports?from=${from}&to=${to}&source=all`;

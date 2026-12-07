@@ -2416,6 +2416,28 @@ export type Database = {
           },
         ]
       }
+      uae_vat_alerts: {
+        Row: {
+          id: string
+          sent_at: string
+          threshold_usd: number
+          total_usd: number
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          sent_at?: string
+          threshold_usd: number
+          total_usd: number
+        }
+        Update: {
+          id?: string
+          sent_at?: string
+          threshold_usd?: number
+          total_usd?: number
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string

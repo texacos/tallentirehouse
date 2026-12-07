@@ -10,7 +10,7 @@
 - `inventory_movements` is append-only (trigger + no update/delete grants); money/stock writes for the till go through server-side posting functions only. Why: financial and stock integrity.
 - Categories are read from the `categories` table via `useCategoryTree()` (static lists in products.ts are only a loading fallback); stock shown/checked in shop, search, checkout and admin comes from `catalog_availability()`. Why: one source of truth for webshop and till.
 - Currency rounding lives in `currency_rounding` (admin-editable); use `roundToIncrement` from src/lib/rounding.ts. Why: rounding rules must stay editable.
-- `src/lib/locks-shim.ts` (imported first in router.tsx) runs lock-free when `navigator.locks` throws SecurityError. Why: Brave preview frame crash.
+- `locks-shim.ts` (first import in router.tsx) handles Web Locks SecurityError. Why: Brave preview crash.
 - Categories nest at most 3 levels (group › category › sub-category), enforced by a DB trigger; `useCategoryTree().resolve` includes sub-categories when filtering by a parent. Category slugs are fixed after creation (products store slugs in `products.categories`); delete is blocked while a category has children or products — hide instead. Why: renaming a slug would orphan products and links.
 - Staff accounts are created and changed only by server functions in `src/lib/staff.functions.ts` (owner/admin check, admin client); `owner` role always also grants `admin`, and at least one active owner must remain. Till PINs are PBKDF2-hashed server-side and never returned. Why: staff rows/roles must not be writable from the browser.
 - Till functions require an active selling-role account plus a hashed, host-bound PIN session, rechecking operator access and eligible location inventory; sessions and held baskets are server-only. Why: UI unlocks must not grant financial or stock authority, and this stage only creates unpaid baskets.
@@ -26,7 +26,8 @@
 - Receipt VAT visibility comes from `receiptShowsVat`/`offersCashVatInvoice`; records always keep VAT. Why: owner rule.
 - Product CSV import matches by SKU (blank = new product with generated SKU, unknown = row rejected), sends only filled cells, never changes stock, and saves each row through the same `saveProductCore` path as the editor in batches of 100. Exports include all products plus information-only Shop/Studio stock columns. Why: owner rules; stock lives per location and imports must not wipe data.
 - Till PIN PBKDF2 iterations must stay ≤ 100,000 (staff.server.ts hashPin and verifyTillPin). Why: the Worker runtime rejects higher counts, breaking PIN save and unlock.
-- Till PIN checks return ok/wrong/unavailable (`checkTillPin`); unavailable never counts as a failed attempt; each hash verifies with its stored iteration count. Why: runtime crypto changes must not lock staff out.
+- `checkTillPin` returns ok/wrong/unavailable; unavailable isn't a failed attempt. Why: crypto changes mustn't lock staff out.
 - Till sales/refunds/voucher sales attach to the open `till_days` row by trigger; closing figures are computed in `till-day.ts` and snapshotted. Why: never typed by staff.
 - Report maths lives only in `src/lib/reports.ts` (reports page, Excel, monthly email); voucher sales are liabilities, not sales. Why: one calculation.
 - Print designs: `receipt_templates`/`label_templates`, normalised in `print-templates.ts`; label search/marking in `printing.functions.ts` (admin/owner/manager). Why: one design source; managers print without variant write access.
+- Website orders (UAE company) stay out of Shop sales/VAT/P&L in `buildReport`; UAE threshold alert runs after payment, once per 365 days. Why: separate entities.

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { buildReport, rangeBounds, type ReportInput } from "./reports";
+import { toUsd, uaeVatStatus, buildReport, rangeBounds, type ReportInput } from "./reports";
 
 type Db = SupabaseClient<Database>;
 type Source = "all" | "till" | "website";
@@ -70,7 +70,9 @@ export async function loadReport(db: Db, from: string, to: string, source: Sourc
     latest.set(c.customer_id, Number(c.balance_after));
     if (c.created_at >= start) { if (Number(c.amount) > 0) issued += Number(c.amount); else spent -= Number(c.amount); }
   }
+  const websiteRolling12Usd = await websiteSalesUsd(db, new Date(new Date(end).getTime() - 365 * 86400e3).toISOString(), end, rateMap);
   return buildReport({
+    websiteRolling12Usd,
     sales, refunds, voucherSales, orders, days, products, variantProduct, skuProduct, rates: rateMap,
     vouchers: {
       issuedLkr: (vouchersIssued.data ?? []).reduce((a, v) => a + Number(v.amount_lkr), 0),
@@ -78,4 +80,34 @@ export async function loadReport(db: Db, from: string, to: string, source: Sourc
     },
     credit: { issuedLkr: issued, spentLkr: spent, outstandingLkr: [...latest.values()].reduce((a, b) => a + b, 0) },
   });
+}
+
+
+/** Paid, non-test website sales between two ISO times, in USD (UAE VAT threshold). */
+export async function websiteSalesUsd(db: Db, start: string, end: string, rates: Record<string, number>) {
+  const rows = await all<{ currency: string; total: number }>((a, b) => db.from("orders").select("currency,total").eq("status", "paid").eq("is_test", false).gte("paid_at", start).lt("paid_at", end).order("paid_at").range(a, b));
+  return rows.reduce((t, o) => t + (toUsd(Number(o.total), o.currency, rates) ?? 0), 0);
+}
+
+/** After a paid website order: emails the owner once when the last 365 days of website sales pass the UAE VAT threshold. */
+export async function checkUaeVatThreshold(db: Db) {
+  const { data: rates } = await db.from("currency_rates").select("quote,rate").eq("base", "USD").order("rate_date", { ascending: false }).limit(500);
+  const rateMap: Record<string, number> = { USD: 1 };
+  for (const r of rates ?? []) if (!(r.quote in rateMap)) rateMap[r.quote] = Number(r.rate);
+  const now = new Date();
+  const since = new Date(now.getTime() - 365 * 86400e3).toISOString();
+  const status = uaeVatStatus(await websiteSalesUsd(db, since, now.toISOString(), rateMap));
+  if (!status.crossed) return status;
+  // One alert per crossing: skip when an alert was already sent in the last 365 days.
+  const { data: prev } = await (db as any).from("uae_vat_alerts").select("id").gte("sent_at", since).limit(1);
+  if (prev?.length) return status;
+  const { data: row, error } = await (db as any).from("uae_vat_alerts").insert({ total_usd: status.totalUsd, threshold_usd: status.thresholdUsd }).select("id").single();
+  if (error || !row) return status;
+  const { sendTemplateEmail } = await import("./email-templates/send-email");
+  const usd = (n: number) => `USD ${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  await sendTemplateEmail("uae-vat-threshold", "", {
+    templateData: { total: usd(status.totalUsd), threshold: usd(status.thresholdUsd) },
+    idempotencyKey: `uae-vat-threshold-${row.id}`,
+  });
+  return status;
 }

@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import { template as contactNotification } from './contact-notification'
 import { template as monthlyReport } from './monthly-report'
+import { template as uaeVatThreshold } from './uae-vat-threshold'
 
 export interface TemplateEntry {
   component: ComponentType<any>
@@ -22,4 +23,5 @@ export interface TemplateEntry {
 export const TEMPLATES: Record<string, TemplateEntry> = {
   'contact-notification': contactNotification,
   'monthly-report': monthlyReport,
+  'uae-vat-threshold': uaeVatThreshold,
 }

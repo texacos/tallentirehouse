@@ -64,3 +64,20 @@ describe("dates", () => {
     expect(previousMonth(new Date("2026-12-01T00:30:00Z"))).toEqual({ from: "2026-11-01", to: "2026-11-30" });
   });
 });
+
+describe("website sales (UAE company)", () => {
+  const order = { id: "o", order_number: "W-1", paid_at: "2026-12-01T06:00:00Z", created_at: "2026-12-01T06:00:00Z", currency: "USD", total: 100, shipping_amount: 10, items: [{ product_id: "p", qty: 1, line_total: 90 }] };
+  const products = { p: { name: "Bag", costUsd: 30, category: "Bags" } };
+  it("are kept out of Shop sales, VAT and profit", () => {
+    const r = buildReport(base({ orders: [order], products }));
+    expect(r.summary.net).toBe(0);
+    expect(r.profitAndLoss.cogs).toBe(0);
+    expect(r.website.salesUsd).toBe(100);
+    expect(r.website.vatUsd).toBe(0);
+    expect(r.website.grossProfitUsd).toBe(70);
+  });
+  it("flag the UAE VAT threshold only above USD 102,000", () => {
+    expect(buildReport(base({ websiteRolling12Usd: 102000 })).website.uaeVat.crossed).toBe(false);
+    expect(buildReport(base({ websiteRolling12Usd: 102000.01 })).website.uaeVat.crossed).toBe(true);
+  });
+});

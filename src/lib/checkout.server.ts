@@ -272,6 +272,10 @@ export async function settleOrder(
     const fresh = { ...order, status, stock_applied: order.stock_applied };
     await applyStock(db, fresh);
     await sendOrderEmails(db, fresh);
+    try {
+      const { checkUaeVatThreshold } = await import("./reports.server");
+      await checkUaeVatThreshold(db as never);
+    } catch (e) { console.error("UAE VAT threshold check failed", e); }
   }
   return { status };
 }
