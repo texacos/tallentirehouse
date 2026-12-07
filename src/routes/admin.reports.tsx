@@ -86,7 +86,7 @@ function ReportsBody() {
       {from > to ? <p className="mt-10 text-sm text-destructive">The start date must be before the end date.</p>
         : q.isLoading ? <p className="mt-10 text-sm">Loading…</p>
         : q.isError || !r ? <p className="mt-10 text-sm text-destructive">Could not load the report.</p>
-        : <ReportView r={r} />}
+        : <ReportView r={r} source={source} />}
     </div>
   );
 }
@@ -107,12 +107,13 @@ function Table({ head, rows }: { head: string[]; rows: (string | ReactNode)[][] 
   );
 }
 
-function ReportView({ r }: { r: Report }) {
+function ReportView({ r, source }: { r: Report; source: "all" | "till" | "website" }) {
   const s = r.summary, p = r.profitAndLoss;
   const maxDay = Math.max(1, ...r.byDay.map((d) => d.total));
   return (
     <div className="mt-10 grid gap-6 lg:grid-cols-2">
       {r.missingRates.length > 0 && <p role="alert" className="lg:col-span-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">No saved exchange rate for {r.missingRates.join(", ")}, so those amounts are left out of the LKR totals.</p>}
+      {source === "website" ? <WebsiteCard w={r.website} /> : <>
       <Card title="Shop sales (Sri Lanka)">
         <Line label="Gross sales" value={lkr(s.gross)} />
         <Line label="Discounts" value={lkr(-s.discounts)} />
@@ -133,7 +134,7 @@ function ReportView({ r }: { r: Report }) {
         <Line label="Margin" value={`${p.margin.toLocaleString("en-GB")}%`} />
         {p.missingCost.length > 0 && <p className="mt-3 text-xs text-destructive">No cost price for {p.missingCost.length} product{p.missingCost.length === 1 ? "" : "s"}, so the profit is too high: {p.missingCost.slice(0, 8).join(", ")}{p.missingCost.length > 8 ? "…" : ""}</p>}
       </Card>
-      <WebsiteCard w={r.website} />
+      {source === "all" && <WebsiteCard w={r.website} />}
       <Card title="Shop VAT by payment type">
         <Line label="Cash (VAT invoice requested)" value={lkr(r.vat.cash)} />
         <Line label="Card (after bank fee)" value={lkr(r.vat.card)} />
@@ -176,6 +177,7 @@ function ReportView({ r }: { r: Report }) {
         <Line label="Spent in this period" value={lkr(r.credit.spentLkr)} />
         <Line label="Balance still owed (all time)" value={lkr(r.credit.outstandingLkr)} strong />
       </Card>
+      </>}
     </div>
   );
 }
