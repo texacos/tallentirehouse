@@ -92,9 +92,10 @@ export function TillRefund(props: {
     if (!props.rules || items.length === 0) return null;
     let sum = 0;
     for (const e of items) {
-      const p = tillPrice(e.item.usd, "LKR", props.rules);
+      // Same per-line rule as the server's ceiling.
+      const p = tillPrice(e.item.usd * e.quantity, "LKR", props.rules);
       if (p === null) return null;
-      sum += p * e.quantity;
+      sum += p;
     }
     return Math.round(sum * 100) / 100;
   }, [items, props.rules]);
@@ -308,6 +309,18 @@ export function TillRefund(props: {
     }
   };
 
+  const amountValue = parseAmountInput(amount);
+  const amountError =
+    mode !== "none" || items.length === 0
+      ? ""
+      : tillValue === null
+        ? "No LKR exchange rate saved for one of these products."
+        : !(amountValue > 0)
+          ? "Enter the amount to refund."
+          : amountValue > tillValue + 0.01
+            ? `The refund cannot be more than ${fmt(tillValue, "LKR")}, what these items cost at the till today.`
+            : "";
+
   const ready =
     !busy &&
     (mode === "receipt"
@@ -315,6 +328,7 @@ export function TillRefund(props: {
       : Boolean(
           items.length &&
             parseAmountInput(amount) > 0 &&
+            !amountError &&
             (destination === "original" || customerId),
         )) &&
     (destination === "original" || Boolean(customerId));
@@ -603,6 +617,9 @@ export function TillRefund(props: {
                         </div>
                       );
                     })}
+                    {quote && "error" in quote && (
+                      <p role="alert" className="border-t border-border pt-2 text-xs text-destructive">{quote.error}</p>
+                    )}
                     {quote && !("error" in quote) && (
                       <div className="flex justify-between border-t border-border pt-2 font-medium">
                         <span>To refund</span>
@@ -692,11 +709,14 @@ export function TillRefund(props: {
                   <Input
                     inputMode="decimal"
                     value={amount}
+                    aria-invalid={Boolean(amountError)}
                     onChange={(e) => setAmount(sanitizeAmountInput(e.target.value))}
                     onBlur={() => setAmount((prev) => formatAmountInput(prev))}
                   />
                 </label>
-                {items.length > 0 && (
+                {amountError ? (
+                  <p role="alert" className="text-xs text-destructive">{amountError}</p>
+                ) : items.length > 0 && (
                   <p className="text-xs text-muted-foreground">
                     The refund cannot be more than what these items cost at the till today
                     {tillValue !== null ? ` (${fmt(tillValue, "LKR")})` : ""}.

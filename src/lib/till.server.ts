@@ -792,21 +792,6 @@ export async function postRefund(
   } else {
     if (!data.approvalToken)
       return { error: "A refund without a receipt needs a manager's PIN." };
-    const approved = await consumeApproval(
-      db,
-      t.session.host_user_id,
-      data.approvalToken,
-      REFUND_NO_RECEIPT_ACTION,
-    );
-    if (!approved)
-      return { error: "The manager approval has expired. Ask for the PIN again." };
-    approverId = approved.staffUserId;
-    const { data: approver } = await db
-      .from("staff_profiles")
-      .select("display_name")
-      .eq("user_id", approverId)
-      .maybeSingle();
-    approverName = approver?.display_name ?? "Manager";
 
     const items = await loadTillItems(db, t.register.location_id, {
       ids: data.requests.map((r) => r.variantId),
@@ -836,6 +821,22 @@ export async function postRefund(
         error: `The refund cannot be more than LKR ${ceiling.toLocaleString("en-GB")}, what these items cost at the till today.`,
       };
     total = amount;
+    // Spend the single-use approval only once every check has passed.
+    const approved = await consumeApproval(
+      db,
+      t.session.host_user_id,
+      data.approvalToken,
+      REFUND_NO_RECEIPT_ACTION,
+    );
+    if (!approved)
+      return { error: "The manager approval has expired. Ask for the PIN again." };
+    approverId = approved.staffUserId;
+    const { data: approver } = await db
+      .from("staff_profiles")
+      .select("display_name")
+      .eq("user_id", approverId)
+      .maybeSingle();
+    approverName = approver?.display_name ?? "Manager";
   }
 
   let credit = 0;
