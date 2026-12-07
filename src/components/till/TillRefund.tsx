@@ -324,7 +324,14 @@ export function TillRefund(props: {
   const ready =
     !busy &&
     (mode === "receipt"
-      ? Boolean(sale && quote && !("error" in quote))
+      ? Boolean(
+          sale &&
+            quote &&
+            !("error" in quote) &&
+            sale.lines.every(
+              (l) => (requests[l.variantId] ?? 0) <= l.quantity - (already[l.variantId] ?? 0) + 1e-9,
+            ),
+        )
       : Boolean(
           items.length &&
             parseAmountInput(amount) > 0 &&
@@ -599,6 +606,12 @@ export function TillRefund(props: {
                               {line.sku} · {left}
                               {line.unit === "metre" ? " m" : ""} left to return
                             </p>
+                            {(requests[line.variantId] ?? 0) > left + 1e-9 && (
+                              <p role="alert" className="text-xs text-destructive">
+                                Only {left}{line.unit === "metre" ? " m" : ""} can be returned — the customer bought {line.quantity}{line.unit === "metre" ? " m" : ""}
+                                {(already[line.variantId] ?? 0) > 0 ? ` and ${already[line.variantId]} already came back` : ""}.
+                              </p>
+                            )}
                           </div>
                           <Input
                             aria-label={`Quantity to return of ${line.name}`}
@@ -609,8 +622,9 @@ export function TillRefund(props: {
                             defaultValue={0}
                             className="w-20 text-center"
                             disabled={busy || left <= 0}
-                            onBlur={(e) => {
-                              const quantity = Math.min(left, Math.max(0, Number(e.target.value)));
+                            aria-invalid={(requests[line.variantId] ?? 0) > left + 1e-9}
+                            onChange={(e) => {
+                              const quantity = Math.max(0, Number(e.target.value) || 0);
                               setRequests((prev) => ({ ...prev, [line.variantId]: quantity }));
                             }}
                           />
