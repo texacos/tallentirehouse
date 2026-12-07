@@ -246,6 +246,13 @@
       "when": 1796559022881,
       "tag": "0034_restrict_receipt_template_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796646081028,
+      "tag": "0035_restrict_label_template_reading",
+      "breakpoints": true
     }
   ]
 }
