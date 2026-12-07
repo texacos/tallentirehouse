@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { cashCurrenciesOf, tillRate } from "@/lib/till.types";
 import { useServerFn } from "@tanstack/react-start";
-import { CornerDownLeft, Printer, X } from "lucide-react";
+import { CornerDownLeft, Printer, UserPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -151,6 +151,32 @@ export function TillPayment(props: {
       setCustomerList(await customersFn({ data: { token: props.token, search: customerTerm } }));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load saved customers.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveCustomerNow = async () => {
+    if (!props.token) return;
+    const validated = customerDetailsSchema.safeParse(newCustomer);
+    if (!validated.success) {
+      setShowCustomerErrors(true);
+      setError("Check the customer details above.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const saved = await saveCustomerFn({ data: { token: props.token, id: null, ...validated.data, notes: "" } });
+      setCustomerId(saved.id);
+      setCustomer(saved.name);
+      setCustomerList([]);
+      setCustomerTerm("");
+      setSaveNewCustomer(false);
+      setNewCustomer(emptyCustomerDetails);
+      setShowCustomerErrors(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save the customer.");
     } finally {
       setBusy(false);
     }
@@ -446,71 +472,80 @@ export function TillPayment(props: {
           </label>
         )}
         <div className="space-y-2 rounded-md border border-border p-3">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-medium">Customer</p>
-            {customerId && (
+          <p className="text-sm font-medium">Customer (optional)</p>
+          {customerId ? (
+            <div className="flex items-center justify-between gap-2 text-sm">
+              <p className="min-w-0 break-words">For {customer || "Saved customer"}</p>
               <Button
                 type="button"
                 size="sm"
-                variant="ghost"
-                className="h-6 text-xs"
+                variant="outline"
+                disabled={busy}
                 onClick={() => {
                   setCustomerId(null);
-                  setCustomerList([]);
+                  setCustomer("");
                 }}
               >
-                Not a saved customer
-              </Button>
-            )}
-          </div>
-          {!customerId && (
-            <div className="flex gap-2">
-              <Input
-                placeholder="Find a saved customer"
-                maxLength={80}
-                value={customerTerm}
-                onChange={(e) => setCustomerTerm(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    void findCustomers();
-                  }
-                }}
-              />
-              <Button type="button" variant="outline" disabled={busy} onClick={() => void findCustomers()}>
-                Find
+                <X /> Cancel
               </Button>
             </div>
-          )}
-          {!customerId &&
-            customerList.map((c) => (
-              <div key={c.id} className="flex items-center justify-between gap-2 text-sm">
-                <span className="min-w-0 truncate">
-                  {c.name} · {fmt(c.credit, "LKR")} credit
-                </span>
-                <Button type="button" size="sm" variant="outline" onClick={() => chooseCustomer(c)}>
-                  Choose
+          ) : (
+            <>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Find a saved customer"
+                  maxLength={80}
+                  value={customerTerm}
+                  onChange={(e) => setCustomerTerm(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void findCustomers();
+                    }
+                  }}
+                />
+                <Button type="button" variant="outline" disabled={busy} onClick={() => void findCustomers()}>
+                  Find
                 </Button>
               </div>
-            ))}
-          <label className="block text-sm">
-            Name on the receipt (optional)
-            <Input maxLength={80} value={customer} onChange={(e) => setCustomer(e.target.value)} />
-          </label>
-          {!customerId && (
-            <div className="space-y-1">
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={saveNewCustomer}
-                  onChange={(e) => setSaveNewCustomer(e.target.checked)}
-                />
-                Save this customer
-              </label>
-              {saveNewCustomer && (
-                <CustomerDetailsFields value={newCustomer} onChange={setNewCustomer} disabled={busy} showErrors={showCustomerErrors} />
+              {customerList.map((c) => (
+                <div key={c.id} className="flex items-center justify-between gap-2 text-sm">
+                  <span className="min-w-0 truncate">
+                    {c.name} · {fmt(c.credit, "LKR")} credit
+                  </span>
+                  <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => chooseCustomer(c)}>
+                    Choose
+                  </Button>
+                </div>
+              ))}
+              {saveNewCustomer ? (
+                <div className="space-y-2 border-t border-border pt-3">
+                  <p className="text-sm font-medium">New customer</p>
+                  <CustomerDetailsFields value={newCustomer} onChange={setNewCustomer} disabled={busy} showErrors={showCustomerErrors} />
+                  <div className="flex gap-2">
+                    <Button type="button" variant="outline" disabled={busy} onClick={() => void saveCustomerNow()}>
+                      <UserPlus /> Save customer
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => {
+                        setSaveNewCustomer(false);
+                        setNewCustomer(emptyCustomerDetails);
+                        setShowCustomerErrors(false);
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setSaveNewCustomer(true)}>
+                  <UserPlus /> Add new customer
+                </Button>
               )}
-            </div>
+            </>
           )}
         </div>
         {(settleError || error) && (
