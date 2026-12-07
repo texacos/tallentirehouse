@@ -1,4 +1,5 @@
 # Roadmap — POS
+- [x] Add a clear outstanding-amount button for initial and partial till payments; format payment entry with comma separators (15 tests passed; live payment-screen check requires till PIN)
 - [x] Structured personal/company customer details with shared phone/email validation and saved fields
 - [x] Move refund limit directly beneath refund amount and verify customer entry
 - [x] Add and verify new customer entry when choosing refund store credit

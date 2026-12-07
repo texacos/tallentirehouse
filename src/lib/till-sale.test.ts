@@ -24,8 +24,30 @@ describe("till sale VAT", () => {
   });
 });
 
-import { settlePayments } from "./till-sale";
+import { outstandingPaymentAmount, settlePayments } from "./till-sale";
 const rules = { lkr: 300, eur: 0.9, lkrDate: null, eurDate: null, rounding: [{ currency: "LKR", increment: 50, mode: "nearest" as const }] };
+describe("outstanding payment entry", () => {
+  it("fills the full bill for the first payment", () => {
+    expect(outstandingPaymentAmount(13300, "LKR", "LKR", rules)).toBe(13300);
+  });
+  it("fills the remaining balance after each partial payment", () => {
+    const payments = [{ method: "cash" as const, currency: "LKR", amount: 3300 }];
+    const first = settlePayments(13300, "LKR", payments, rules);
+    if ("error" in first) throw new Error(first.error);
+    expect(outstandingPaymentAmount(first.remaining, "LKR", "LKR", rules)).toBe(10000);
+    const second = settlePayments(13300, "LKR", [...payments, { method: "bank_transfer", currency: "LKR", amount: 4000, confirmed: true }], rules);
+    if ("error" in second) throw new Error(second.error);
+    expect(outstandingPaymentAmount(second.remaining, "LKR", "LKR", rules)).toBe(6000);
+  });
+  it("uses the selected foreign cash currency", () => {
+    expect(outstandingPaymentAmount(15000, "LKR", "USD", rules)).toBe(50);
+    expect(outstandingPaymentAmount(15000, "LKR", "EUR", rules)).toBe(45);
+  });
+  it("cannot fill an amount without the required exchange rate", () => {
+    expect(outstandingPaymentAmount(15000, "LKR", "EUR", { ...rules, eur: null })).toBeNull();
+    expect(outstandingPaymentAmount(15000, "LKR", "USD", null)).toBeNull();
+  });
+});
 describe("split payments", () => {
   it("foreign cash overpayment gives change in LKR, rounded down to LKR 50", () => {
     // bill USD 21.50, customer pays USD 30 → USD 8.50 = LKR 2,550

@@ -1,20 +1,20 @@
 import { useState } from "react";
 import { cashCurrenciesOf, tillRate } from "@/lib/till.types";
 import { useServerFn } from "@tanstack/react-start";
-import { Printer, X } from "lucide-react";
+import { CornerDownLeft, Printer, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { completeTillSale, saveTillCustomer, tillCustomers, tillVoucherLookup } from "@/lib/till.functions";
 import {
   offersCashVatInvoice,
+  outstandingPaymentAmount,
   settlePayments,
   splitVat,
   type PaymentMethod,
   type SaleReceipt,
   type TillPaymentInput,
 } from "@/lib/till-sale";
-import { convertTillMoney } from "@/lib/till-discount";
 import type { TillCustomer } from "@/lib/till.server";
 import type { BasketLine, PriceRules, TillCurrency } from "@/lib/till.types";
 import type { calculateTillBasket } from "@/lib/till-discount";
@@ -24,6 +24,7 @@ import { ReceiptView } from "./ReceiptView";
 import { printSlip } from "./print-slip";
 import { useReceiptTemplate } from "@/components/admin/printing/useTemplates";
 import { DEFAULT_RECEIPT } from "@/lib/print-templates";
+import { formatAmountInput, formatAmountNumber, parseAmountInput, sanitizeAmountInput } from "@/lib/money-input";
 
 type BasketSummary = ReturnType<typeof calculateTillBasket>;
 
@@ -82,13 +83,8 @@ export function TillPayment(props: {
   const settledSoFar =
     total !== null && rules ? settlePayments(total, billCurrency, payments, rules, cashVat) : null;
   const remaining = settledSoFar && !("error" in settledSoFar) ? settledSoFar.remaining : total;
-  const remainingIn = (c: TillCurrency) => {
-    if (remaining === null || !rules) return null;
-    const v = convertTillMoney(remaining, billCurrency, c, rules);
-    // Round up foreign amounts to the cent so the payment fully covers what is left.
-    return v === null ? null : Math.ceil(v * 100 - 1e-6) / 100;
-  };
-  const amt = Number(amount);
+  const outstandingAmount = outstandingPaymentAmount(remaining, billCurrency, payCur, rules);
+  const amt = parseAmountInput(amount);
   const pending: TillPaymentInput | null =
     amount !== "" && amt > 0
       ? {
@@ -124,8 +120,7 @@ export function TillPayment(props: {
     resetEntry();
   };
   const fillRemaining = () => {
-    const v = remainingIn(payCur);
-    if (v !== null && v > 0) setAmount(String(v));
+    if (outstandingAmount !== null && outstandingAmount > 0) setAmount(formatAmountNumber(outstandingAmount));
   };
 
   const checkVoucher = async () => {
@@ -140,7 +135,7 @@ export function TillPayment(props: {
         return;
       }
       setVoucherInfo({ code: r.voucher.code, balance: r.voucher.balance });
-      setAmount(String(r.voucher.balance));
+      setAmount(formatAmountNumber(r.voucher.balance));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not check that voucher.");
     } finally {
@@ -390,22 +385,28 @@ export function TillPayment(props: {
                   : "Choose a saved customer below to pay with their store credit."}
               </p>
             )}
-            <label className="block text-sm">
+            <div className="space-y-2">
+              <label className="block space-y-1 text-sm">
               {method === "cash" ? `Cash received (${payCur})` : `Amount (${payCur})`}
-              <div className="flex gap-2">
                 <Input
                   inputMode="decimal"
-                  type="number"
-                  min={0}
-                  step="0.01"
+                  type="text"
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  onChange={(e) => setAmount(sanitizeAmountInput(e.target.value))}
+                  onBlur={() => setAmount(formatAmountInput(amount))}
                 />
-                <Button type="button" variant="outline" onClick={fillRemaining}>
-                  {remainingIn(payCur) === null ? "—" : `Due ${fmt(remainingIn(payCur)!, payCur)}`}
-                </Button>
-              </div>
-            </label>
+              </label>
+              <Button
+                type="button"
+                variant="secondary"
+                className="h-auto min-h-10 w-full flex-wrap justify-between gap-x-3 gap-y-1 py-2"
+                disabled={busy || outstandingAmount === null || outstandingAmount <= 0}
+                onClick={fillRemaining}
+              >
+                <span className="flex items-center gap-2"><CornerDownLeft className="size-4" />Fill outstanding</span>
+                <span className="tabular-nums">{outstandingAmount === null ? "—" : fmt(outstandingAmount, payCur)}</span>
+              </Button>
+            </div>
             {(method === "card" || method === "bank_transfer") && (
               <>
                 <label className="block text-sm">

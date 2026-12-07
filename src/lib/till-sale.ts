@@ -70,6 +70,18 @@ export const paymentSchema = z
 
 export type TillPaymentInput = z.input<typeof paymentSchema>;
 
+/** Amount to enter for the outstanding balance, in the selected payment currency. */
+export function outstandingPaymentAmount(
+  remaining: number | null,
+  billCurrency: TillCurrency,
+  paymentCurrency: TillCurrency,
+  rules: PriceRules | null | undefined,
+): number | null {
+  if (remaining === null || !rules) return null;
+  const converted = convertTillMoney(remaining, billCurrency, paymentCurrency, rules);
+  return converted === null ? null : Math.ceil(converted * 100 - 1e-6) / 100;
+}
+
 export type SettledPayment = {
   method: PaymentMethod;
   currency: TillCurrency;
