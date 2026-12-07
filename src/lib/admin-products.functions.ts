@@ -10,6 +10,7 @@ import {
   type AdminProduct,
   type AuditEntry,
   type ProductFacets,
+  type ProductImportBatch,
   type ProductStats,
   type RevisionEntry,
 } from "./admin-products.types";
@@ -54,7 +55,7 @@ export const adminProductMeta = createServerFn({ method: "POST" })
   .handler(
     async ({
       context,
-    }): Promise<{ stats: ProductStats; facets: ProductFacets; categories: string[] }> => {
+    }): Promise<{ stats: ProductStats; facets: ProductFacets; categories: string[]; importBatches: ProductImportBatch[] }> => {
       const db = loose(context.supabase);
       await assertAdmin(db, context.userId);
       return computeMeta(db);

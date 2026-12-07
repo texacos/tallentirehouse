@@ -114,6 +114,11 @@ function AdminProductsPage() {
     setFilters((f) => ({ ...f, ...patch }));
   }, []);
 
+  // A bulk action must never retain products selected from another import batch.
+  useEffect(() => {
+    setSelected(new Set());
+  }, [filters.importBatchId]);
+
   const rows = list.data?.rows ?? [];
   const total = list.data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / filters.pageSize));
@@ -494,6 +499,7 @@ function AdminProductsPage() {
             }
           }
           categories={meta.data?.categories ?? []}
+          importBatches={meta.data?.importBatches ?? []}
           savedFilters={savedFilters}
           onSaveFilter={(name) => {
             const next = [

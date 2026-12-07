@@ -12,6 +12,7 @@ import {
   type BulkAction,
   type ListFilters,
   type ProductFacets,
+  type ProductImportBatch,
   type ProductStats,
 } from "./admin-products.types";
 
@@ -190,6 +191,7 @@ export async function queryProducts(
   if (f.stockStatus === "low") q = q.gt("total_stock", 0).lte("total_stock", 5);
   if (f.sellOnline === "shown") q = q.eq("sell_online", true);
   if (f.sellOnline === "hidden") q = q.eq("sell_online", false);
+  if (f.importBatchId) q = q.eq("import_batch_id", f.importBatchId);
 
   const term = safeTerm(f.search);
   if (term) {
@@ -225,17 +227,39 @@ export async function queryProducts(
 
 export async function computeMeta(
   supabase: Db,
-): Promise<{ stats: ProductStats; facets: ProductFacets; categories: string[] }> {
+): Promise<{ stats: ProductStats; facets: ProductFacets; categories: string[]; importBatches: ProductImportBatch[] }> {
   const { data, error } = await supabase
     .from("products")
     .select(
-      "slug,name,status,price,cost_price,total_stock,reorder_level,brand,collection,colour,supplier,tags,categories,created_at,updated_at",
+      "slug,name,status,price,cost_price,total_stock,reorder_level,brand,collection,colour,supplier,tags,categories,import_batch_id,created_at,updated_at",
     );
   if (error) {
     console.error("[admin-products] meta failed", error);
     throw new Error("Could not load dashboard statistics");
   }
   const rows = (data ?? []) as Array<Record<string, unknown>>;
+  const { data: batches, error: batchesError } = await supabase
+    .from("product_import_batches")
+    .select("id,created_at")
+    .order("created_at", { ascending: false })
+    .limit(3);
+  if (batchesError) {
+    console.error("[admin-products] import batches failed", batchesError);
+    throw new Error("Could not load recent CSV imports");
+  }
+  const importCounts = new Map<string, number>();
+  for (const row of rows) {
+    const id = String(row["import_batch_id"] ?? "");
+    if (id) importCounts.set(id, (importCounts.get(id) ?? 0) + 1);
+  }
+  const importBatches = ((batches ?? []) as Array<Record<string, unknown>>).map((batch) => {
+    const id = String(batch["id"]);
+    return {
+      id,
+      createdAt: String(batch["created_at"]),
+      productCount: importCounts.get(id) ?? 0,
+    };
+  });
   const brands = new Set<string>();
   const collections = new Set<string>();
   const colours = new Set<string>();
@@ -308,6 +332,7 @@ export async function computeMeta(
       tags: [...tags].sort(),
     },
     categories: [...categories].sort(),
+    importBatches,
   };
 }
 

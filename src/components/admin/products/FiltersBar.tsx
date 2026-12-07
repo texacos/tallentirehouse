@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Search, X, SlidersHorizontal, Star, Save } from "lucide-react";
+import { Search, X, SlidersHorizontal, Star, Save, FileClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,6 +17,7 @@ import {
   STATUS_LABEL,
   type ListFilters,
   type ProductFacets,
+  type ProductImportBatch,
 } from "@/lib/admin-products.types";
 
 type Patch = Partial<ListFilters>;
@@ -105,6 +106,7 @@ export function FiltersBar({
   onChange,
   facets,
   categories,
+  importBatches,
   savedFilters,
   onSaveFilter,
   onDeleteFilter,
@@ -114,6 +116,7 @@ export function FiltersBar({
   onChange: (patch: Patch) => void;
   facets: ProductFacets;
   categories: string[];
+  importBatches: ProductImportBatch[];
   savedFilters: SavedFilter[];
   onSaveFilter: (name: string) => void;
   onDeleteFilter: (name: string) => void;
@@ -139,6 +142,7 @@ export function FiltersBar({
     filters.tags.length +
     (filters.stockStatus !== "any" ? 1 : 0) +
     (filters.sellOnline !== "any" ? 1 : 0) +
+    (filters.importBatchId ? 1 : 0) +
     (filters.priceMin != null || filters.priceMax != null ? 1 : 0) +
     (filters.stockMin != null || filters.stockMax != null ? 1 : 0) +
     (filters.createdFrom || filters.createdTo ? 1 : 0) +
@@ -182,6 +186,44 @@ export function FiltersBar({
           <option value="shown">Shown on Website</option>
           <option value="hidden">Hidden from Website</option>
         </select>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant={filters.importBatchId === importBatches[0]?.id ? "default" : "outline"}
+            size="sm"
+            disabled={!importBatches.length}
+            onClick={() => {
+              const latest = importBatches[0];
+              if (!latest) return;
+              onChange({
+                importBatchId: filters.importBatchId === latest.id ? null : latest.id,
+                page: 1,
+              });
+            }}
+          >
+            <FileClock /> Latest CSV import
+          </Button>
+          {importBatches.length > 1 && (
+            <select
+              value={
+                filters.importBatchId && filters.importBatchId !== importBatches[0]?.id
+                  ? filters.importBatchId
+                  : ""
+              }
+              onChange={(e) => onChange({ importBatchId: e.target.value || null, page: 1 })}
+              aria-label="Earlier CSV imports"
+              className="h-8 max-w-72 rounded-md border border-input bg-transparent px-3 text-xs font-medium"
+            >
+              <option value="">Earlier CSV imports</option>
+              {importBatches.slice(1).map((batch, index) => (
+                <option key={batch.id} value={batch.id}>
+                  {index + 2}. {new Date(batch.createdAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })} · {batch.productCount} product{batch.productCount === 1 ? "" : "s"}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
         <MultiSelect
           label="Category"
           options={categories}

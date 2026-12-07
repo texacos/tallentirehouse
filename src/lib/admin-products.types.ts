@@ -113,6 +113,7 @@ export const listFiltersSchema = z.object({
   tags: z.array(z.string().max(40)).max(40).default([]),
   stockStatus: z.enum(["any", "in", "low", "out"]).default("any"),
   sellOnline: z.enum(["any", "shown", "hidden"]).default("any"),
+  importBatchId: z.string().uuid().nullable().default(null),
   priceMin: z.number().min(0).nullable().default(null),
   priceMax: z.number().min(0).nullable().default(null),
   stockMin: z.number().int().min(0).nullable().default(null),
@@ -262,6 +263,12 @@ export type ProductFacets = {
   colours: string[];
   suppliers: string[];
   tags: string[];
+};
+
+export type ProductImportBatch = {
+  id: string;
+  createdAt: string;
+  productCount: number;
 };
 
 export type AuditEntry = {
