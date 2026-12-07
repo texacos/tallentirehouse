@@ -241,8 +241,7 @@ export async function computeMeta(
   const { data: batches, error: batchesError } = await supabase
     .from("product_import_batches")
     .select("id,created_at")
-    .order("created_at", { ascending: false })
-    .limit(3);
+    .order("created_at", { ascending: false });
   if (batchesError) {
     console.error("[admin-products] import batches failed", batchesError);
     throw new Error("Could not load recent CSV imports");
