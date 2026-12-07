@@ -631,7 +631,7 @@ export function TillRefund(props: {
                         </div>
                       );
                     })}
-                    {quote && "error" in quote && (
+                    {quote && "error" in quote && !sale.lines.some((l) => (requests[l.variantId] ?? 0) > l.quantity - (already[l.variantId] ?? 0) + 1e-9) && (
                       <p role="alert" className="border-t border-border pt-2 text-xs text-destructive">{quote.error}</p>
                     )}
                     {quote && !("error" in quote) && (
