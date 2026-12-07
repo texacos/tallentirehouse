@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 interface AuthState {
   session: Session | null;
   user: User | null;
+  roles: string[];
   isAdmin: boolean;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
@@ -25,41 +26,41 @@ const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [roles, setRoles] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const isAdmin = roles.includes("admin");
 
-  const refreshAdmin = useCallback(async (uid: string | undefined) => {
+  const refreshRoles = useCallback(async (uid: string | undefined) => {
     if (!uid) {
-      setIsAdmin(false);
+      setRoles([]);
       return;
     }
     const { data } = await supabase
       .from("user_roles")
       .select("role")
-      .eq("user_id", uid)
-      .eq("role", "admin")
-      .maybeSingle();
-    setIsAdmin(!!data);
+      .eq("user_id", uid);
+    setRoles((data ?? []).map((row) => row.role));
   }, []);
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, s) => {
       setSession(s);
       // Defer Supabase call to avoid deadlocks
-      setTimeout(() => { void refreshAdmin(s?.user?.id); }, 0);
+      setTimeout(() => { void refreshRoles(s?.user?.id); }, 0);
     });
 
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
-      void refreshAdmin(data.session?.user?.id).finally(() => setLoading(false));
+      void refreshRoles(data.session?.user?.id).finally(() => setLoading(false));
     });
 
     return () => subscription.unsubscribe();
-  }, [refreshAdmin]);
+  }, [refreshRoles]);
 
   const value = useMemo<AuthState>(() => ({
     session,
     user: session?.user ?? null,
+    roles,
     isAdmin,
     loading,
     signIn: async (email, password) => {
@@ -78,7 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) throw error;
     },
-  }), [session, isAdmin, loading]);
+  }), [session, roles, isAdmin, loading]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

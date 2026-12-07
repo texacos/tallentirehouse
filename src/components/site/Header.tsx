@@ -6,20 +6,7 @@ import { useAuth } from "@/lib/auth";
 import { useCategoryTree } from "@/lib/categories";
 import { SearchBox } from "@/components/site/SearchBox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-
-const ADMIN_LINKS = [
-  { to: "/till", label: "Shop till" },
-  { to: "/admin/products", label: "Products" },
-  { to: "/admin/orders", label: "Orders" },
-  { to: "/admin/categories", label: "Categories" },
-  { to: "/admin/staff", label: "Staff" },
-  { to: "/admin/closings", label: "Daily closings" },
-  { to: "/admin/reports", label: "Reports" },
-  { to: "/admin/printing", label: "Printing" },
-  { to: "/admin/hero", label: "Hero slider" },
-  { to: "/admin/currencies", label: "Currencies" },
-  { to: "/admin/shipping", label: "Shipping" },
-] as const;
+import { visibleAdminLinks } from "@/lib/admin-navigation";
 
 
 
@@ -28,7 +15,8 @@ export function Header() {
   const { groups: CATEGORY_GROUPS, categories: CATEGORIES } = useCategoryTree();
   const GROUPED_LEAVES = new Set(CATEGORY_GROUPS.flatMap((g) => g.children));
   const UNGROUPED = CATEGORIES.filter((c) => !GROUPED_LEAVES.has(c.slug));
-  const { user, isAdmin } = useAuth();
+  const { user, roles } = useAuth();
+  const adminLinks = visibleAdminLinks(roles);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
   const toggleGroup = (slug: string) =>
@@ -53,13 +41,13 @@ export function Header() {
           </button>
 
           <nav className="hidden lg:flex items-center text-[13px] uppercase tracking-[0.18em] text-foreground/80">
-            {isAdmin && (
+            {adminLinks.length > 0 && (
               <DropdownMenu>
                 <DropdownMenuTrigger className="flex items-center gap-1 text-foreground/60 hover:text-foreground transition-colors uppercase tracking-[0.18em]">
                   Admin <ChevronDown size={14} />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="min-w-44">
-                  {ADMIN_LINKS.map((l) => (
+                  {adminLinks.map((l) => (
                     <DropdownMenuItem key={l.to} asChild>
                       <Link to={l.to}>{l.label}</Link>
                     </DropdownMenuItem>
@@ -124,6 +112,23 @@ export function Header() {
       {mobileOpen && (
         <div className="lg:hidden border-t border-border/40 bg-background max-h-[80vh] overflow-y-auto">
           <div className="flex flex-col px-6 py-4 text-sm">
+            {adminLinks.length > 0 && (
+              <nav aria-label="Admin sections" className="mb-3 border-b border-border/50 pb-3">
+                <p className="py-2 text-xs uppercase tracking-[0.18em] text-foreground/50">Admin</p>
+                <div className="grid grid-cols-2 gap-x-4">
+                  {adminLinks.map((link) => (
+                    <Link
+                      key={link.to}
+                      to={link.to}
+                      onClick={() => setMobileOpen(false)}
+                      className="py-2.5 uppercase tracking-[0.12em] text-foreground/85"
+                    >
+                      {link.label}
+                    </Link>
+                  ))}
+                </div>
+              </nav>
+            )}
 
             {CATEGORY_GROUPS.map((g) => {
               const isOpen = openGroups.has(g.slug);

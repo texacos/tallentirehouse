@@ -1,0 +1,18 @@
+export const ADMIN_LINKS = [
+  { to: "/till", label: "Shop till", roles: ["admin", "owner", "manager", "assistant"] },
+  { to: "/admin/products", label: "Products", roles: ["admin"] },
+  { to: "/admin/orders", label: "Orders", roles: ["admin"] },
+  { to: "/admin/categories", label: "Categories", roles: ["admin"] },
+  { to: "/admin/staff", label: "Staff", roles: ["admin"] },
+  { to: "/admin/closings", label: "Daily closings", roles: ["admin"] },
+  { to: "/admin/reports", label: "Reports", roles: ["admin"] },
+  { to: "/admin/printing", label: "Printing", roles: ["admin", "owner", "manager"] },
+  { to: "/admin/hero", label: "Hero slider", roles: ["admin"] },
+  { to: "/admin/currencies", label: "Currencies", roles: ["admin"] },
+  { to: "/admin/shipping", label: "Shipping", roles: ["admin"] },
+] as const;
+
+export function visibleAdminLinks(roles: readonly string[]) {
+  const granted = new Set(roles);
+  return ADMIN_LINKS.filter((link) => link.roles.some((role) => granted.has(role)));
+}
