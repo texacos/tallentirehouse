@@ -114,7 +114,7 @@ export function LabelPrint() {
     if (!template || !list.length) return;
     const bc = await loadBarcodeRenderer();
     const labels = list.flatMap((x) => Array.from({ length: x.qty }, () => labelHtml(template, x, rates, bc)));
-    printLabels(template.width_mm, template.height_mm, labels);
+    await printLabels(template.width_mm, template.height_mm, labels);
     if (window.confirm("Did the labels print correctly? Choose OK to clear them from the reprint list.")) {
       try {
         await mark.mutateAsync({ templateId: template.id, items: list.map((x) => ({ variantId: x.variantId, quantity: x.qty })) });

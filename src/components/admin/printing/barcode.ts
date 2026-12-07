@@ -21,21 +21,28 @@ export async function loadBarcodeRenderer(): Promise<BarcodeSvg> {
 }
 
 /** Print labels at their exact size, one label per page, through the installed label printer driver. */
-export function printLabels(widthMm: number, heightMm: number, labels: string[]) {
+export async function printLabels(widthMm: number, heightMm: number, labels: string[]) {
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
-  frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+  frame.style.cssText = `position:fixed;left:0;top:0;width:${widthMm}mm;height:${heightMm}mm;border:0;visibility:hidden;pointer-events:none`;
   document.body.appendChild(frame);
-  const doc = frame.contentDocument!;
+  const doc = frame.contentDocument;
+  const win = frame.contentWindow;
+  if (!doc || !win) { frame.remove(); return; }
   doc.open();
-  doc.write(`<!doctype html><html><head><title>Labels</title><style>
+  doc.write(`<!doctype html><html><head><title></title><style>
     @page { size: ${widthMm}mm ${heightMm}mm; margin: 0; }
     html, body { margin: 0; padding: 0; }
     .page { width: ${widthMm}mm; height: ${heightMm}mm; overflow: hidden; page-break-after: always; break-after: page; }
     .page:last-child { page-break-after: auto; break-after: auto; }
   </style></head><body>${labels.map((l) => `<div class="page">${l}</div>`).join("")}</body></html>`);
   doc.close();
-  frame.contentWindow!.focus();
-  frame.contentWindow!.print();
-  setTimeout(() => frame.remove(), 1500);
+  await Promise.all(Array.from(doc.images, (image) => image.decode().catch(() => {})));
+  await doc.fonts.ready;
+  await new Promise<void>((resolve) => win.requestAnimationFrame(() => resolve()));
+  // Keep the rendered labels available while the printer dialog captures them.
+  win.addEventListener("afterprint", () => frame.remove(), { once: true });
+  setTimeout(() => frame.remove(), 300_000);
+  win.focus();
+  win.print();
 }

@@ -85,7 +85,7 @@ export function LabelDesigner() {
   async function testPrint() {
     if (!t) return;
     const bc = await loadBarcodeRenderer();
-    printLabels(t.width_mm, t.height_mm, [labelHtml(t, SAMPLE_LABEL, r, bc)]);
+    await printLabels(t.width_mm, t.height_mm, [labelHtml(t, SAMPLE_LABEL, r, bc)]);
   }
   const num = (v: string, min: number, max: number) => Math.min(max, Math.max(min, Number(v) || 0));
 
