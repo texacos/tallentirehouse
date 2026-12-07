@@ -42,9 +42,20 @@ function Contact() {
     renderedAt.current = Date.now();
   }, []);
 
+  const [touched, setTouched] = useState<Partial<Record<keyof Fields, boolean>>>({});
+  const check = (key: keyof Fields, value: string) => {
+    const r = contactSchema.shape[key].safeParse(value);
+    setErrors((prev) => ({ ...prev, [key]: r.success ? undefined : r.error.issues[0]?.message }));
+  };
+  // Inline checks: a field is checked when staff/visitors leave it, then re-checked on every keystroke.
   const set = (key: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setValues((v) => ({ ...v, [key]: e.target.value }));
-    setErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
+    if (touched[key]) check(key, e.target.value);
+  };
+  const leave = (key: keyof Fields) => (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    if (!e.target.value.trim() && !touched[key]) return;
+    setTouched((t) => ({ ...t, [key]: true }));
+    check(key, e.target.value);
   };
 
   async function onSubmit(e: React.FormEvent) {
@@ -147,6 +158,7 @@ function Contact() {
                 required
                 value={values.name}
                 onChange={set("name")}
+                onBlur={leave("name")}
                 aria-invalid={Boolean(errors.name)}
                 aria-describedby={errors.name ? "name-error" : undefined}
                 className={inputClass}
@@ -164,13 +176,14 @@ function Contact() {
                 required
                 value={values.email}
                 onChange={set("email")}
+                onBlur={leave("email")}
                 aria-invalid={Boolean(errors.email)}
                 aria-describedby={errors.email ? "email-error" : undefined}
                 className={inputClass}
               />
             </Field>
 
-            <Field id="phone" label="Phone number" error={errors.phone} hint="Optional">
+            <Field id="phone" label="Phone number" error={errors.phone} hint="Optional · with country code, e.g. +94771234567">
               <input
                 id="phone"
                 name="phone"
@@ -180,6 +193,7 @@ function Contact() {
                 maxLength={MAX.phone}
                 value={values.phone}
                 onChange={set("phone")}
+                onBlur={leave("phone")}
                 aria-invalid={Boolean(errors.phone)}
                 aria-describedby={errors.phone ? "phone-error" : undefined}
                 className={inputClass}
@@ -201,6 +215,7 @@ function Contact() {
                 required
                 value={values.message}
                 onChange={set("message")}
+                onBlur={leave("message")}
                 aria-invalid={Boolean(errors.message)}
                 aria-describedby={errors.message ? "message-error" : undefined}
                 className={`${inputClass} resize-y leading-relaxed`}

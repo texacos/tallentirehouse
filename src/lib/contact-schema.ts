@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { customerPhoneField } from "./till-customer";
 
 export const CONTACT_RECIPIENT = "carsten@tallentirehouse.com";
 
@@ -7,12 +8,11 @@ export const CONTACT_RECIPIENT = "carsten@tallentirehouse.com";
 export const MAX = {
   name: 100,
   email: 254,
-  phone: 25,
+  phone: 40,
   message: 3000,
 } as const;
 
 const NO_HTML = /^[^<>]*$/;
-const PHONE_ALLOWED = /^[0-9+()\-/\s]*$/;
 
 /** Removes any tag-like markup and control characters, preserving line breaks. */
 export function stripHtml(value: string): string {
@@ -47,14 +47,9 @@ export const contactSchema = z.object({
     .toLowerCase()
     .min(1, "Please enter your email address.")
     .max(MAX.email, `Email must be ${MAX.email} characters or fewer.`)
-    .email("Please enter a valid email address."),
-  phone: z
-    .string()
-    .trim()
-    .max(MAX.phone, `Phone must be ${MAX.phone} characters or fewer.`)
-    .regex(PHONE_ALLOWED, "Phone can only contain numbers, spaces and ( ) - / +")
-    .optional()
-    .or(z.literal("")),
+    .refine((v) => z.string().email().safeParse(v).success, "Enter a valid email address."),
+  // Same phone rule as till customers: + and country code, checked per country, stored as E.164.
+  phone: customerPhoneField,
   message: z
     .string()
     .trim()
