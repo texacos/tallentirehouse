@@ -17,12 +17,15 @@ export async function printSlip(elementId: string) {
   doc.write(`<!doctype html><html><head><title></title><style>
     @page { margin: 0; }
     html { margin: 0; padding: 0; }
-    body { box-sizing: border-box; font: 11px/1.35 ui-monospace, Menlo, monospace; margin: 0; padding: 4mm 4mm 15mm; width: ${width}mm; color: #000; }
+    body { box-sizing: border-box; font: 11px/1.35 ui-monospace, Menlo, monospace; margin: 0; padding: 4mm 4mm 0; width: ${width}mm; color: #000; }
     .text-center { text-align: center; } .flex { display: flex; justify-content: space-between; gap: 6px; }
     .border-y { border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 4px 0; margin: 4px 0; }
     .text-sm { font-size: 12px; } .font-semibold { font-weight: 700; } p { margin: 0; }
     .shrink-0 { white-space: nowrap; } .space-y-3 > * + * { margin-top: 6px; } .sr-only { display: none; }
-  </style></head><body>${el.outerHTML}</body></html>`);
+    /* A tiny printed mark prevents thermal drivers trimming the blank cut gap. */
+    .receipt-cut-gap { height: 15mm; position: relative; break-inside: avoid; }
+    .receipt-cut-mark { position: absolute; right: 0; bottom: 0; width: 0.3mm; height: 0.3mm; }
+  </style></head><body>${el.outerHTML}<div class="receipt-cut-gap" aria-hidden="true"><svg class="receipt-cut-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1" fill="black" /></svg></div></body></html>`);
   doc.close();
   // Logos must finish loading before their height is included in the paper size.
   await Promise.all(Array.from(doc.images, (image) => image.decode().catch(() => {})));
