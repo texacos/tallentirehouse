@@ -23,7 +23,7 @@
 - Variant SKUs are derived from the product SKU (`<product SKU>-<size initials>[colour]`, `src/lib/variant-sku.ts`) on every save, bulk SKU regeneration and duplicate; `alignVariantSkus` renames `product_variants` rows in place. Why: same rule as simple products, and renaming keeps variant IDs, balances and held baskets.
 - Till payments are a list (`settlePayments` in src/lib/till-sale.ts) valued in the bill currency; only cash may overpay, change is always LKR rounded down to the LKR increment, card fee/VAT apply per payment part. Why: the Shop only holds LKR change and split tenders must keep VAT rules.
 - Till refunds post only via service-role `post_till_refund`: amounts recomputed server-side (receipt: 14 days, per line, bill discount shared; no receipt: single-use manager PIN, capped at today's till price); returns go to Shop stock (damaged into on_hand and damaged); credit/vouchers are LKR, never expire. Why: browser never sets refund amounts.
-- Receipt VAT via `receiptShowsVat`/`offersCashVatInvoice`; records keep VAT (owner rule).
+- Receipt VAT via `receiptShowsVat`/`offersCashVatInvoice`; records keep VAT.
 - Product CSV import matches by SKU (blank = new product with generated SKU, unknown = row rejected), sends only filled cells, never changes stock, and saves each row through the same `saveProductCore` path as the editor in batches of 100. Exports include all products plus information-only Shop/Studio stock columns. Why: owner rules; stock lives per location and imports must not wipe data.
 - Till PIN PBKDF2 iterations must stay ≤ 100,000 (staff.server.ts hashPin and verifyTillPin). Why: Worker runtime rejects higher counts.
 - `checkTillPin` returns ok/wrong/unavailable; unavailable isn't a failed attempt. Why: crypto changes mustn't lock staff out.
@@ -31,4 +31,4 @@
 - Report maths lives only in `src/lib/reports.ts` (reports page, Excel, monthly email); voucher sales are liabilities, not sales. Why: one calculation.
 - Print designs: `receipt_templates`/`label_templates`, normalised in `print-templates.ts`; label search/marking in `printing.functions.ts` (admin/owner/manager). Why: one design source; managers print without variant write access.
 - Website orders (UAE company) stay out of Shop sales/VAT/P&L in `buildReport`; UAE threshold alert runs after payment, per UAE financial year (calendar year, UTC+4). Why: separate entities.
-- Clothing: styles in `garment_styles` (products.garment_style_id), page rules in `src/lib/clothing.ts`; first category alone sets the SKU, extras are appended. Why: no-code styles, SKUs stable.
+- Clothing: styles in `garment_styles` (products.garment_style_id), page rules in `src/lib/clothing.ts`; first category alone sets the SKU, extras appended. Why: no-code styles, stable SKUs.
