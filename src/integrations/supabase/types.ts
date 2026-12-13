@@ -1235,6 +1235,7 @@ export type Database = {
           slug: string
           status: string
           stock: number
+          stock_exact: number | null
           supplier: string
           tags: string[]
           textile_technique: string
@@ -1276,6 +1277,7 @@ export type Database = {
           slug: string
           status?: string
           stock?: number
+          stock_exact?: number | null
           supplier?: string
           tags?: string[]
           textile_technique?: string
@@ -1316,6 +1318,7 @@ export type Database = {
           slug?: string
           status?: string
           stock?: number
+          stock_exact?: number | null
           supplier?: string
           tags?: string[]
           textile_technique?: string

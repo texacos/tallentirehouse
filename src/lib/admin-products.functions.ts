@@ -70,21 +70,22 @@ type Actor = { userId: string; claims: unknown };
 /** Shared create/update path for the editor and CSV import (same SKU rules). */
 async function saveProductCore(db: Db, data: unknown, context: Actor): Promise<AdminProduct> {
     const values = parseProductValues(data);
-    if (values.variants.length === 0) {
-      const { data: category, error: categoryError } = await db
-        .from("categories")
-        .select("unit")
-        .eq("slug", values.categories[0] ?? "")
-        .maybeSingle();
-      if (categoryError) throw new Error("Could not check the product's stock unit");
-      const stockUnit = category?.unit === "metre" ? "metre" : "piece";
-      if (!validSimpleProductStock(values.stock, stockUnit)) {
-        throw new Error(
-          stockUnit === "metre"
-            ? "Fabric stock must be in metres with at most three decimal places"
-            : "Stock must be a whole number for this product",
-        );
-      }
+    const { data: category, error: categoryError } = await db
+      .from("categories")
+      .select("unit")
+      .eq("slug", values.categories[0] ?? "")
+      .maybeSingle();
+    if (categoryError) throw new Error("Could not check the product's stock unit");
+    const stockUnit = category?.unit === "metre" ? "metre" : "piece";
+    const validStock = values.variants.length === 0
+      ? validSimpleProductStock(values.stock, stockUnit)
+      : values.variants.every((variant) => validSimpleProductStock(variant.stock, stockUnit));
+    if (!validStock) {
+      throw new Error(
+        stockUnit === "metre"
+          ? "Fabric stock must be in metres with at most three decimal places"
+          : "Stock must be whole numbers for this product",
+      );
     }
     const row = toRow(values);
 
@@ -292,9 +293,26 @@ export const adminBulkAction = createServerFn({ method: "POST" })
         return { affected: copies.length, undo: [], deleted: [] };
       }
 
+      const inventoryPatches = new Map<string, Record<string, unknown>>();
+      if (data.action.type === "inventory") {
+        const slugs = [...new Set(products.map((p) => p.categories[0]).filter((slug): slug is string => !!slug))];
+        const { data: categoryRows, error: categoryError } = await db
+          .from("categories")
+          .select("slug,unit")
+          .in("slug", slugs);
+        if (categoryError) throw new Error("Could not check the selected products' stock units");
+        const units = new Map((categoryRows ?? []).map((row: { slug: string; unit: string }) => [row.slug, row.unit]));
+        // Validate the whole selection before changing anything, so mixed piece/metre selections cannot partially apply.
+        for (const p of products) {
+          const stockUnit = units.get(p.categories[0] ?? "") === "metre" ? "metre" : "piece";
+          const patch = bulkPatch(p, data.action, stockUnit);
+          if (patch) inventoryPatches.set(p.id, patch);
+        }
+      }
+
       let affected = 0;
       for (const p of products) {
-        const patch = bulkPatch(p, data.action);
+        const patch = data.action.type === "inventory" ? inventoryPatches.get(p.id) : bulkPatch(p, data.action);
         if (!patch) continue;
         // Category or design changed -> regenerate the SKU, same rule as single edits.
         if (data.action.type === "categories" || data.action.type === "brand") {
@@ -315,7 +333,11 @@ export const adminBulkAction = createServerFn({ method: "POST" })
         }
         const before: Record<string, unknown> = {};
         for (const key of Object.keys(patch)) {
-          before[key] = (p as unknown as Record<string, unknown>)[key];
+          before[key] = key === "stock"
+            ? Math.round(p.stock)
+            : key === "stock_exact"
+              ? p.stock
+              : (p as unknown as Record<string, unknown>)[key];
         }
         const { error: upErr } = await db.from("products").update(patch).eq("id", p.id);
         if (upErr) continue;
@@ -338,6 +360,7 @@ const PATCHABLE = new Set([
   "sale_price",
   "cost_price",
   "stock",
+  "stock_exact",
   "variants",
   "status",
   "sell_online",

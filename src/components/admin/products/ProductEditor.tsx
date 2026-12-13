@@ -120,11 +120,18 @@ export function ProductEditor({
         return false;
       }
       const stockUnit = categoryTree.unitOf(parsed.data.categories[0] ?? "") === "metre" ? "metre" : "piece";
-      if (parsed.data.variants.length === 0 && !validSimpleProductStock(parsed.data.stock, stockUnit)) {
-        setErrors({
+      const validStock = parsed.data.variants.length === 0
+        ? validSimpleProductStock(parsed.data.stock, stockUnit)
+        : parsed.data.variants.every((variant) => validSimpleProductStock(variant.stock, stockUnit));
+      if (!validStock) {
+        setErrors(parsed.data.variants.length === 0 ? {
           stock: stockUnit === "metre"
             ? "Enter metres with at most three decimal places"
             : "Stock must be a whole number for this product",
+        } : {
+          variants: stockUnit === "metre"
+            ? "Enter variant stock in metres with at most three decimal places"
+            : "Variant stock must be whole numbers for this product",
         });
         if (!silent) toast.error("Please fix the highlighted fields");
         return false;
@@ -594,7 +601,7 @@ export function ProductEditor({
                     id={`p-variant-stock-${i}`}
                     type="number"
                     min={0}
-                    step={1}
+                    step={simpleStockUnit === "metre" ? 0.1 : 1}
                     value={variant.stock}
                     onChange={(e) => updateVariant(i, { stock: Number(e.target.value) })}
                   />
@@ -821,7 +828,7 @@ export function ProductEditor({
                   id={`v-stock-${i}`}
                   type="number"
                   min={0}
-                  step={1}
+                  step={simpleStockUnit === "metre" ? 0.1 : 1}
                   value={v.stock}
                   onChange={(e) => updateVariant(i, { stock: Number(e.target.value) })}
                 />

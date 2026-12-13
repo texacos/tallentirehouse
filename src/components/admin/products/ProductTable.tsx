@@ -6,6 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { formatPrice, getCategoryLabel } from "@/lib/products";
+import { useCategoryTree } from "@/lib/categories";
 import { ProductImage } from "@/components/site/ProductImage";
 import {
   COLUMNS,
@@ -82,6 +83,8 @@ const Row = memo(function Row({
   onToggleFavourite: (slug: string) => void;
 }) {
   const [quick, setQuick] = useState<null | { price: string; stock: string }>(null);
+  const { unitOf } = useCategoryTree();
+  const stockUnit = unitOf(p.categories[0] ?? "") === "metre" ? "metre" : "piece";
   const level = stockLevel(p);
   const units = stockOf(p);
 
@@ -244,7 +247,7 @@ const Row = memo(function Row({
               <Input
                 type="number"
                 min={0}
-                step={1}
+                step={stockUnit === "metre" ? 0.1 : 1}
                 value={quick.stock}
                 onChange={(e) => setQuick({ ...quick, stock: e.target.value })}
                 className="h-8 w-24"
@@ -258,7 +261,7 @@ const Row = memo(function Row({
                 price: Math.max(0, Number(quick.price) || 0),
                 ...(p.variants.length
                   ? {}
-                  : { stock: Math.max(0, Math.trunc(Number(quick.stock) || 0)) }),
+                  : { stock: Math.max(0, Number(quick.stock) || 0) }),
               });
               setQuick(null);
             }}

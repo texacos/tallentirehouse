@@ -6,6 +6,7 @@ import {
   adminVariantSchema,
   listFiltersSchema,
   stockOf,
+  validSimpleProductStock,
   type AdminProduct,
   type AdminProductValues,
   type AdminVariant,
@@ -24,7 +25,7 @@ export function loose(client: unknown): Db {
 }
 
 export const PRODUCT_COLUMNS =
-  "id,slug,name,sku,barcode,brand,supplier,collection,colour,textile_technique,garment_style_id,tags,price,sale_price,cost_price,weight_kg,stock,total_stock,reorder_level,track_inventory,backorders,sell_online,location,description,care_instructions,dimensions,how_we_make_it,seo_title,seo_description,categories,images,image_alts,variants,status,published_at,created_at,updated_at";
+  "id,slug,name,sku,barcode,brand,supplier,collection,colour,textile_technique,garment_style_id,tags,price,sale_price,cost_price,weight_kg,stock,stock_exact,total_stock,reorder_level,track_inventory,backorders,sell_online,location,description,care_instructions,dimensions,how_we_make_it,seo_title,seo_description,categories,images,image_alts,variants,status,published_at,created_at,updated_at";
 
 /** Throws when the caller is not an admin. Never trust the client. */
 export async function assertAdmin(supabase: Db, userId: string): Promise<void> {
@@ -56,7 +57,7 @@ function normaliseVariant(raw: unknown): AdminVariant {
     sku: str(v["sku"]),
     barcode: str(v["barcode"]),
     price: num(v["price"]),
-    stock: Math.max(0, Math.trunc(num(v["stock"]))),
+    stock: Math.max(0, num(v["stock"])),
     weight_kg: num(v["weight_kg"]),
     image: str(v["image"]),
     attributes:
@@ -90,8 +91,8 @@ export function mapRow(row: Record<string, unknown>): AdminProduct {
     sale_price: row["sale_price"] == null ? null : num(row["sale_price"]),
     cost_price: row["cost_price"] == null ? null : num(row["cost_price"]),
     weight_kg: num(row["weight_kg"], 0.5),
-    stock: Math.trunc(num(row["stock"])),
-    total_stock: Math.trunc(num(row["total_stock"])),
+    stock: num(row["stock_exact"] ?? row["stock"]),
+    total_stock: num(row["total_stock"]),
     reorder_level: Math.trunc(num(row["reorder_level"])),
     track_inventory: row["track_inventory"] !== false,
     backorders: row["backorders"] === true,
@@ -137,7 +138,8 @@ export function toRow(values: AdminProductValues): Record<string, unknown> {
     sale_price: values.sale_price,
     cost_price: values.cost_price,
     weight_kg: values.weight_kg,
-    stock: variable ? 0 : values.stock,
+    stock: variable ? 0 : Math.round(values.stock),
+    stock_exact: variable ? null : values.stock,
     reorder_level: values.reorder_level,
     track_inventory: values.track_inventory,
     backorders: values.backorders,
@@ -407,6 +409,7 @@ function round2(n: number): number {
 export function bulkPatch(
   product: AdminProduct,
   action: BulkAction,
+  stockUnit: "metre" | "piece" = "piece",
 ): Record<string, unknown> | null {
   switch (action.type) {
     case "sell_online":
@@ -445,15 +448,23 @@ export function bulkPatch(
           let next = cur;
           if (action.mode === "set") next = action.value;
           else next = action.mode === "increase" ? cur + action.value : cur - action.value;
-          return { ...v, stock: Math.max(0, Math.trunc(next)) };
+          next = Math.max(0, next);
+          if (!validSimpleProductStock(next, stockUnit)) {
+            throw new Error(`${product.name}: ${stockUnit === "metre" ? "use at most three decimal places for metres" : "piece stock must be a whole number"}`);
+          }
+          return { ...v, stock: next };
         });
         return { variants };
       }
-      const cur = stockOf(product);
+      const cur = product.stock;
       let next = cur;
       if (action.mode === "set") next = action.value;
       else next = action.mode === "increase" ? cur + action.value : cur - action.value;
-      return { stock: Math.max(0, Math.trunc(next)) };
+      next = Math.max(0, next);
+      if (!validSimpleProductStock(next, stockUnit)) {
+        throw new Error(`${product.name}: ${stockUnit === "metre" ? "use at most three decimal places for metres" : "piece stock must be a whole number"}`);
+      }
+      return { stock: Math.round(next), stock_exact: next };
     }
     default:
       return null;

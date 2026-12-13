@@ -267,6 +267,20 @@
       "when": 1797159234062,
       "tag": "0037_clothing_garment_styles",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797162285711,
+      "tag": "0038_store_exact_simple_product_stock",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797162568268,
+      "tag": "0039_separate_exact_stock_sync",
+      "breakpoints": true
     }
   ]
 }

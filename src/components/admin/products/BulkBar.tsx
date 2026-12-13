@@ -312,11 +312,11 @@ export function BulkBar({
               </select>
             </label>
             <label className="text-sm">
-              <Label>Units</Label>
+              <Label>Quantity</Label>
               <Input
                 type="number"
                 min={0}
-                step={1}
+                step={0.1}
                 value={invForm.value}
                 onChange={(e) => setInvForm({ ...invForm, value: e.target.value })}
                 className="mt-1"
@@ -330,7 +330,7 @@ export function BulkBar({
                 run({
                   type: "inventory",
                   mode: invForm.mode,
-                  value: Math.max(0, Math.trunc(Number(invForm.value) || 0)),
+                  value: Math.max(0, Number(invForm.value) || 0),
                 })
               }
             >

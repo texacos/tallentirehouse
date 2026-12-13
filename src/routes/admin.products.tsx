@@ -239,7 +239,7 @@ function AdminProductsPage() {
       toast.error("Those values are not valid");
       return;
     }
-    const before = { price: p.price, stock: p.stock };
+    const before = { price: p.price, stock: Math.round(p.stock), stock_exact: p.stock };
     try {
       await saveProduct.mutateAsync(parsed.data);
       toast.success(`${p.name} updated`, {

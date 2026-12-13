@@ -27,7 +27,7 @@ export const adminVariantSchema = z.object({
   sku: z.string().trim().max(60).default(""),
   barcode: z.string().trim().max(60).default(""),
   price: z.coerce.number().min(0).max(1_000_000),
-  stock: z.coerce.number().int().min(0).max(10_000_000),
+  stock: z.coerce.number().min(0).max(10_000_000),
   weight_kg: z.coerce.number().min(0).max(1000).default(0),
   image: z.string().trim().max(500).default(""),
   attributes: z.record(z.string(), z.string().max(200)).default({}),
@@ -201,7 +201,7 @@ export const bulkActionSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("inventory"),
     mode: z.enum(["set", "increase", "decrease"]),
-    value: z.number().int().min(0).max(10_000_000),
+    value: z.number().min(0).max(10_000_000),
   }),
 ]);
 export type BulkAction = z.infer<typeof bulkActionSchema>;
