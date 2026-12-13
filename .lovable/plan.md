@@ -44,7 +44,7 @@ No change to how the till sells; clothing appears in the till's "Taylored Living
 
 ## Technical details
 - New table `garment_styles` (slug unique & fixed after creation, name, image_url, description, name_story, size_fit, measurements jsonb, category_slugs text[], is_active, sort_order); public read of active rows, admin write.
-- `products`: add nullable `garment_style_id` (FK, indexed), `textile_technique text default ''`. Existing `brand` column kept as textile design (UI rename only) so `generateSku` is untouched.
+- `products`: add nullable `garment_style_id` (FK, indexed), `textile_technique text default ''`. Existing `brand` column unchanged; it stays shown as "Design" (no rename) so `generateSku` is untouched.
 - Seed categories via migration under existing `women`/`men` with new slugs; depth trigger already enforces 3 levels.
 - Routes: `clothing.tsx`, `clothing.$category.tsx`, `clothing.style.$slug.tsx`, `admin.styles.tsx`; product grids reuse `catalog_availability()` and `sell_online` rules.
 - CSV mapping added in the existing import path through `saveProductCore`.
