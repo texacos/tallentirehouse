@@ -1,3 +1,4 @@
+import { RichText } from "@/components/RichText";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Minus, Plus, Loader2 } from "lucide-react";
@@ -76,25 +77,25 @@ function ProductInfoTabs({ product }: { product: Product }) {
             value="description"
             className="pt-4 text-sm leading-relaxed text-foreground/85 whitespace-pre-line"
           >
-            {product.description}
+            <RichText text={product.description} />
           </TabsContent>
           <TabsContent
             value="care"
             className="pt-4 text-sm leading-relaxed text-foreground/85 whitespace-pre-line"
           >
-            {product.care_instructions}
+            <RichText text={product.care_instructions} />
           </TabsContent>
           <TabsContent
             value="dimensions"
             className="pt-4 text-sm leading-relaxed text-foreground/85 whitespace-pre-line"
           >
-            {product.dimensions}
+            <RichText text={product.dimensions} />
           </TabsContent>
           <TabsContent
             value="how"
             className="pt-4 text-sm leading-relaxed text-foreground/85 whitespace-pre-line"
           >
-            {product.how_we_make_it}
+            <RichText text={product.how_we_make_it} />
           </TabsContent>
         </Tabs>
       </div>
@@ -115,7 +116,7 @@ function ProductInfoTabs({ product }: { product: Product }) {
               </button>
               {isOpen && (
                 <div className="pb-4 text-sm leading-relaxed text-foreground/85 whitespace-pre-line">
-                  {section.content}
+                  <RichText text={section.content} />
                 </div>
               )}
             </div>

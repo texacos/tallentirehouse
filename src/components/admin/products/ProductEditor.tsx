@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BarcodePreview } from "./BarcodePreview";
+import { FormattedTextarea } from "./FormattedTextarea";
 import { toast } from "sonner";
 import {
   Loader2,
@@ -456,12 +457,12 @@ export function ProductEditor({
                   error={errors.description}
                   htmlFor="p-desc"
                 >
-                  <Textarea
+                  <FormattedTextarea
                     id="p-desc"
                     rows={6}
                     maxLength={8000}
                     value={values.description ?? ""}
-                    onChange={(e) => patch({ description: e.target.value })}
+                    onValueChange={(v) => patch({ description: v })}
                   />
                 </Field>
               </TabsContent>
@@ -472,12 +473,12 @@ export function ProductEditor({
                   error={errors.care_instructions}
                   htmlFor="p-care"
                 >
-                  <Textarea
+                  <FormattedTextarea
                     id="p-care"
                     rows={6}
                     maxLength={8000}
                     value={values.care_instructions ?? ""}
-                    onChange={(e) => patch({ care_instructions: e.target.value })}
+                    onValueChange={(v) => patch({ care_instructions: v })}
                   />
                 </Field>
               </TabsContent>
@@ -488,12 +489,12 @@ export function ProductEditor({
                   error={errors.dimensions}
                   htmlFor="p-dims"
                 >
-                  <Textarea
+                  <FormattedTextarea
                     id="p-dims"
                     rows={6}
                     maxLength={8000}
                     value={values.dimensions ?? ""}
-                    onChange={(e) => patch({ dimensions: e.target.value })}
+                    onValueChange={(v) => patch({ dimensions: v })}
                   />
                 </Field>
               </TabsContent>
@@ -504,12 +505,12 @@ export function ProductEditor({
                   error={errors.how_we_make_it}
                   htmlFor="p-how"
                 >
-                  <Textarea
+                  <FormattedTextarea
                     id="p-how"
                     rows={6}
                     maxLength={8000}
                     value={values.how_we_make_it ?? ""}
-                    onChange={(e) => patch({ how_we_make_it: e.target.value })}
+                    onValueChange={(v) => patch({ how_we_make_it: v })}
                   />
                 </Field>
               </TabsContent>

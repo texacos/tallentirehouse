@@ -32,3 +32,4 @@
 - Print designs: `receipt_templates`/`label_templates`, normalised in `print-templates.ts`; label search/marking in `printing.functions.ts` (admin/owner/manager). Why: one design source; managers print without variant write access.
 - Website orders (UAE company) stay out of Shop sales/VAT/P&L in `buildReport`; UAE threshold alert runs after payment, per UAE financial year (calendar year, UTC+4). Why: separate entities.
 - Clothing: styles in `garment_styles` (products.garment_style_id), page rules in `src/lib/clothing.ts`; first category alone sets the SKU, extras appended. Why: no-code styles, stable SKUs.
+- Product text fields support only `**bold**`, `*italics*` and `- ` bullets, parsed by `src/lib/rich-text.ts` into React nodes (never HTML). Why: safe formatting without a markdown library.
