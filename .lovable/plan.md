@@ -5,7 +5,7 @@
 - A product can already belong to several categories, so Norman Boxer Shorts can sit in Men's and Women's Loungewear as one product with one set of sizes, codes and stock. No duplicates needed.
 - Products already have Colour, Collection, Brand and size variants with Material. There is no "garment style" yet.
 - Product codes (SKUs) are built from the **first** category (the first one listed on the product, normally the most specific sub-category, e.g. Cotton Canvas → CC), the **Brand** field (used today as the textile design, e.g. "Stem Vetiver") and Colour. This matters below.
-- Our Story and Visit pages exist; there is no Interior Design page yet.
+- Our Story and Locations pages exist; there is no Interior Design page yet.
 
 ## 1. Garment styles (new, managed in Admin)
 New Admin → Garment Styles page. Each style has: name, permanent web address (e.g. /clothing/style/esme-dress), photo, silhouette & design description, optional name story, size & fit text, measurements table (size × measurement), which categories it shows under, visible on/off and display order.
@@ -28,7 +28,7 @@ Garment names stay out of the menu; they appear as photo tiles on category pages
 - /clothing — Taylored Living landing: campaign photo, intro text, photo links to Women, Men, Loungewear, Shawls & Scarves, Bespoke.
 - Women / Men / each garment category page: photo tiles of the styles in it, then a product grid.
 - Garment style pages as in section 1.
-- Menu: SHOP › Clothing dropdown laid out as above on desktop, and a tap-to-open list on mobile. Top menu stays SHOP / OUR STORY / INTERIOR DESIGN / VISIT.
+- Menu: SHOP › Clothing dropdown laid out as above on desktop, and a tap-to-open list on mobile. The rest of the top menu stays as it is today; Locations stays in the footer.
 - Empty categories and styles are hidden automatically; the word "unisex" is never used.
 - Editorial look: large photography, clean type, balanced spacing.
 
@@ -39,7 +39,7 @@ New columns: garment_style (matched by name; unknown name rejects that row), tex
 No change to how the till sells; clothing appears in the till's Clothing category like other products. Styles are not shown in the till.
 
 ## What I need from you
-- Campaign/garment photos (or confirm I should reuse images from tallentirehouse.com).
+- Campaign/garment photos when you have them. Until then, landing, category and style pages show neutral placeholder images you replace in Admin.
 - Style descriptions, name stories and measurements — I'll create the 23 named styles (each sitting under its garment category, e.g. Dresses › Jo Dress, Esme Dress, Fiona Sundress, Priscilla Kaftan; every product is one style made in a particular textile design and colour) with placeholder text you update later in Admin.
 
 ## Technical details
@@ -51,7 +51,7 @@ No change to how the till sells; clothing appears in the till's Clothing categor
 
 ## Later (after the clothing section is running)
 - Our Clothing Story pages: About Taylored Living and A Family Thread.
-- Interior Design page.
+- Interior Design page (added to the top menu then).
 
 ## Optional ideas
 - Size guide pop-up on product pages pulled from the style's measurements.
