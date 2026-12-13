@@ -2,7 +2,7 @@
 
 ## What I found in the current setup
 - Categories already allow 3 levels (Clothing › Women › Dresses fits), and Clothing › Women, Men, Shawls & Scarves, Bespoke already exist — all empty (no clothing products yet).
-- A product can already belong to several categories, so Norman Boxer Shorts can sit in Men's and Women's Loungewear as one product with one set of sizes, codes and stock. No duplicates needed.
+- A product can already belong to several categories, so Norman Boxer Shorts can sit in Men's and Women's Loungewear as one product with one set of sizes, codes and stock. No duplicates needed. Its SKU comes only from its main category (the first one picked, e.g. Men › Loungewear); adding Women › Loungewear as a second category never changes the SKU.
 - Products already have Colour, Collection, Brand and size variants with Material. There is no "garment style" yet.
 - Product codes (SKUs) are built from the **first** category (the first one listed on the product, normally the most specific sub-category, e.g. Cotton Canvas → CC), the **Brand** field (used today as the textile design, e.g. "Stem Vetiver") and Colour. This matters below.
 - Our Story and Locations pages exist; there is no Interior Design page yet.
