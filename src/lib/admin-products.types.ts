@@ -34,6 +34,18 @@ export const adminVariantSchema = z.object({
 });
 export type AdminVariant = z.infer<typeof adminVariantSchema>;
 
+/** Fabric can be stocked in fractional metres; every other simple product uses whole units. */
+export function validSimpleProductStock(stock: number, unit: string): boolean {
+  return (
+    Number.isFinite(stock) &&
+    stock >= 0 &&
+    stock <= 10_000_000 &&
+    (unit === "metre"
+      ? Math.abs(stock * 1000 - Math.round(stock * 1000)) < 1e-8
+      : Number.isInteger(stock))
+  );
+}
+
 export const adminProductSchema = z.object({
   id: z.string().uuid().optional(),
   slug: z
@@ -56,7 +68,7 @@ export const adminProductSchema = z.object({
   sale_price: z.coerce.number().min(0).max(1_000_000).nullable().default(null),
   cost_price: z.coerce.number().min(0).max(1_000_000).nullable().default(null),
   weight_kg: z.coerce.number().min(0).max(1000),
-  stock: z.coerce.number().int().min(0).max(10_000_000),
+  stock: z.coerce.number().min(0).max(10_000_000),
   reorder_level: z.coerce.number().int().min(0).max(1_000_000).default(0),
   track_inventory: z.boolean().default(true),
   backorders: z.boolean().default(false),

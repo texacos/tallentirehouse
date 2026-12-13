@@ -8,6 +8,7 @@ import {
   adminProductSchema,
   bulkActionSchema,
   listFiltersSchema,
+  validSimpleProductStock,
   type AdminProduct,
   type AuditEntry,
   type ProductFacets,
@@ -69,6 +70,22 @@ type Actor = { userId: string; claims: unknown };
 /** Shared create/update path for the editor and CSV import (same SKU rules). */
 async function saveProductCore(db: Db, data: unknown, context: Actor): Promise<AdminProduct> {
     const values = parseProductValues(data);
+    if (values.variants.length === 0) {
+      const { data: category, error: categoryError } = await db
+        .from("categories")
+        .select("unit")
+        .eq("slug", values.categories[0] ?? "")
+        .maybeSingle();
+      if (categoryError) throw new Error("Could not check the product's stock unit");
+      const stockUnit = category?.unit === "metre" ? "metre" : "piece";
+      if (!validSimpleProductStock(values.stock, stockUnit)) {
+        throw new Error(
+          stockUnit === "metre"
+            ? "Fabric stock must be in metres with at most three decimal places"
+            : "Stock must be a whole number for this product",
+        );
+      }
+    }
     const row = toRow(values);
 
     const { data: existing } = await db

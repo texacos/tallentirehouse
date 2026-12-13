@@ -33,6 +33,7 @@ import {
   adminVariantSchema,
   emptyProduct,
   margin,
+  validSimpleProductStock,
   type AdminProduct,
   type AdminProductValues,
   type AdminVariant,
@@ -94,7 +95,8 @@ export function ProductEditor({
   const save = useSaveProduct();
   const bulk = useBulkAction();
   const revisions = useRevisions(initial?.id ?? null);
-  const { categories: CATEGORIES } = useCategoryTree();
+  const categoryTree = useCategoryTree();
+  const { categories: CATEGORIES } = categoryTree;
 
   const patch = useCallback((p: Partial<AdminProductValues>) => {
     setValues((v) => ({ ...v, ...p }));
@@ -114,6 +116,16 @@ export function ProductEditor({
           if (!next[key]) next[key] = issue.message;
         }
         setErrors(next);
+        if (!silent) toast.error("Please fix the highlighted fields");
+        return false;
+      }
+      const stockUnit = categoryTree.unitOf(parsed.data.categories[0] ?? "") === "metre" ? "metre" : "piece";
+      if (parsed.data.variants.length === 0 && !validSimpleProductStock(parsed.data.stock, stockUnit)) {
+        setErrors({
+          stock: stockUnit === "metre"
+            ? "Enter metres with at most three decimal places"
+            : "Stock must be a whole number for this product",
+        });
         if (!silent) toast.error("Please fix the highlighted fields");
         return false;
       }
@@ -227,6 +239,7 @@ export function ProductEditor({
   };
 
   const variants = (values.variants ?? []) as AdminVariant[];
+  const simpleStockUnit = categoryTree.unitOf(values.categories[0] ?? "") === "metre" ? "metre" : "piece";
   const setVariants = (next: AdminVariant[]) => patch({ variants: next });
   const updateVariant = (i: number, p: Partial<AdminVariant>) =>
     setVariants(variants.map((v, idx) => (idx === i ? { ...v, ...p } : v)));
@@ -592,12 +605,17 @@ export function ProductEditor({
               </p>
             </div>
           ) : (
-            <Field label="Stock" hint="Units on hand" htmlFor="p-stock" error={errors.stock}>
+            <Field
+              label="Stock"
+              hint={simpleStockUnit === "metre" ? "Metres on hand" : "Whole units on hand"}
+              htmlFor="p-stock"
+              error={errors.stock}
+            >
               <Input
                 id="p-stock"
                 type="number"
                 min={0}
-                step={1}
+                step={simpleStockUnit === "metre" ? 0.1 : 1}
                 value={values.stock}
                 onChange={(e) => patch({ stock: Number(e.target.value) })}
               />
