@@ -33,7 +33,7 @@ Garment names stay out of the menu; they appear as photo tiles on category pages
 - Editorial look: large photography, clean type, balanced spacing.
 
 ## 5. CSV import / export
-New columns: garment_style (matched by name; unknown name rejects that row), textile_technique, and categories as a "|"-separated list with the main category first. All existing import rules stay (SKU matching, blank cells don't wipe, stock untouched).
+New columns: garment_style (matched by name; unknown name rejects that row, so a typo never creates a duplicate style; new styles are created first in Admin → Garment Styles with an "Add style" button, then used in the import), textile_technique, and categories as a "|"-separated list with the main category first. All existing import rules stay (SKU matching, blank cells don't wipe, stock untouched).
 
 ## 6. Till
 No change to how the till sells; clothing appears in the till's "Taylored Living Clothing" category (same name as the website) like other products. Styles are not shown in the till.
