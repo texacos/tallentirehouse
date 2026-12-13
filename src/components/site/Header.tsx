@@ -19,6 +19,7 @@ export function Header() {
   const { user, roles } = useAuth();
   const adminLinks = visibleAdminLinks(roles);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [clothingOpen, setClothingOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
   const toggleGroup = (slug: string) =>
     setOpenGroups((prev) => {
@@ -97,11 +98,34 @@ export function Header() {
       <div className="hidden lg:block border-t border-border/40">
         <div className="mx-auto flex max-w-7xl items-center justify-center gap-8 px-10 py-2 text-[11px] uppercase tracking-[0.22em] text-foreground/70">
           {navGroups.map((g) => g.slug === CLOTHING_GROUP ? (
-            <div key={g.slug} className="group relative">
-              <Link to="/clothing" className="hover:text-foreground transition-colors" aria-haspopup="true">
+            <div
+              key={g.slug}
+              className="relative"
+              onMouseEnter={() => setClothingOpen(true)}
+              onMouseLeave={() => setClothingOpen(false)}
+              onFocus={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setClothingOpen(true);
+              }}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setClothingOpen(false);
+              }}
+              onClickCapture={(event) => {
+                if (event.target instanceof Element && event.target.closest("a")) setClothingOpen(false);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setClothingOpen(false);
+              }}
+            >
+              <Link to="/clothing" className="hover:text-foreground transition-colors" aria-haspopup="true" aria-expanded={clothingOpen} aria-controls="clothing-submenu">
                 {g.label}
               </Link>
-              <div className="invisible absolute left-1/2 top-full z-50 -translate-x-1/2 pt-3 opacity-0 transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+              <div
+                id="clothing-submenu"
+                aria-hidden={!clothingOpen}
+                inert={!clothingOpen}
+                className={`absolute left-1/2 top-full z-50 -translate-x-1/2 pt-3 transition-[opacity,visibility] duration-150 motion-reduce:transition-none ${clothingOpen ? "visible opacity-100" : "invisible pointer-events-none opacity-0"}`}
+                style={{ transitionDelay: clothingOpen ? "0s" : "0s, 150ms" }}
+              >
                 <div className="grid w-[40rem] grid-cols-4 gap-8 border border-border bg-background p-8 text-left normal-case tracking-normal shadow-lg">
                   {[...CATEGORIES.filter((c) => c.parent === g.slug && (c.slug === "women" || c.slug === "men"))].map((top) => (
                     <div key={top.slug}>
