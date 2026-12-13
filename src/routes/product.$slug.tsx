@@ -13,6 +13,7 @@ import {
 import { productsQueryOptions, useProduct, useProducts } from "@/lib/products-store";
 import { useCart } from "@/lib/cart";
 import { useCategoryTree } from "@/lib/categories";
+import { CLOTHING_GROUP } from "@/lib/clothing";
 import { ProductCard } from "@/components/site/ProductCard";
 import { submitRestockRequest } from "@/lib/restock.functions";
 import { useSiteSettings } from "@/lib/site-settings";
@@ -163,6 +164,8 @@ function ProductPage() {
 
   const primaryCategorySlug = product.categories[0];
   const primaryCategory = primaryCategorySlug ? categoryTree.getCategory(primaryCategorySlug) : undefined;
+  const categoryPath = categoryTree.ancestry(primaryCategorySlug);
+  const isClothing = categoryPath[0]?.slug === CLOTHING_GROUP;
 
   const related = allProducts.filter(
     (p) => p.slug !== product.slug && p.categories.some((c) => product.categories.includes(c)),
@@ -218,17 +221,25 @@ function ProductPage() {
   return (
     <div>
       <div className="border-b border-border">
-        <div className="mx-auto max-w-7xl px-6 lg:px-10 py-4 text-[11px] uppercase tracking-[0.22em] text-foreground/60">
+        <nav aria-label="Breadcrumb" className="mx-auto max-w-7xl px-6 lg:px-10 py-4 text-[11px] uppercase tracking-[0.22em] text-foreground/60">
           <Link to="/" className="hover:text-foreground">Home</Link>
           <span className="mx-2">/</span>
           <Link to="/shop" className="hover:text-foreground">Shop</Link>
-          {primaryCategory && (
-            <>
+          {categoryPath.map((category) => (
+            <span key={category.slug}>
               <span className="mx-2">/</span>
-              <Link to="/shop" search={{ category: primaryCategory.slug }} className="hover:text-foreground">{primaryCategory.label}</Link>
-            </>
-          )}
-        </div>
+              {isClothing ? (
+                category.slug === CLOTHING_GROUP ? (
+                  <Link to="/clothing" className="hover:text-foreground">{category.label}</Link>
+                ) : (
+                  <Link to="/clothing/$category" params={{ category: category.slug }} className="hover:text-foreground">{category.label}</Link>
+                )
+              ) : (
+                <Link to="/shop" search={{ category: category.slug }} className="hover:text-foreground">{category.label}</Link>
+              )}
+            </span>
+          ))}
+        </nav>
       </div>
 
       <section className="mx-auto max-w-7xl px-6 lg:px-10 py-12 lg:py-20">

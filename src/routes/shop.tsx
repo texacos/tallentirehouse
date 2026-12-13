@@ -410,9 +410,7 @@ function CategoryHierarchy({
 
 function CategoryBreadcrumbs({ activeSlug }: { activeSlug?: string }) {
   const tree = useCategoryTree();
-  const group: CategoryGroup | undefined = activeSlug
-    ? tree.groups.find((g) => g.children.includes(activeSlug))
-    : undefined;
+  const ancestors = tree.ancestry(activeSlug).filter((c) => c.slug !== activeSlug);
   const label = activeSlug ? tree.label(activeSlug) : undefined;
 
   return (
@@ -434,18 +432,18 @@ function CategoryBreadcrumbs({ activeSlug }: { activeSlug?: string }) {
               </BreadcrumbLink>
             </BreadcrumbItem>
 
-            {group && (
-              <>
+            {ancestors.map((ancestor) => (
+              <span key={ancestor.slug} className="contents">
                 <BreadcrumbSeparator />
                 <BreadcrumbItem>
                   <BreadcrumbLink asChild>
-                    <Link to="/shop" search={{ category: group.slug }}>
-                      {group.label}
+                    <Link to="/shop" search={{ category: ancestor.slug }}>
+                      {ancestor.label}
                     </Link>
                   </BreadcrumbLink>
                 </BreadcrumbItem>
-              </>
-            )}
+              </span>
+            ))}
 
             <BreadcrumbSeparator />
             <BreadcrumbItem>

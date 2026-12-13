@@ -50,6 +50,7 @@ function StylePage() {
   const items = productsForStyle(products, style.id);
   const groupLabel = tree.getGroup("group-clothing")?.label ?? "Taylored Living Clothing";
   const firstCat = style.category_slugs.map((c) => tree.getCategory(c)).find(Boolean);
+  const categoryPath = tree.ancestry(firstCat?.slug).filter((c) => c.slug !== "group-clothing");
 
   if (items.length === 0 && !isAdmin) {
     return (
@@ -65,12 +66,12 @@ function StylePage() {
     <div className="mx-auto max-w-7xl px-6 lg:px-10 py-14 md:py-20">
       <nav aria-label="Breadcrumb" className="text-xs uppercase tracking-[0.18em] text-foreground/60">
         <Link to="/clothing" className="hover:text-foreground">{groupLabel}</Link>
-        {firstCat && (
-          <>
+        {categoryPath.map((category) => (
+          <span key={category.slug}>
             <span className="mx-2">/</span>
-            <Link to="/clothing/$category" params={{ category: firstCat.slug }} className="hover:text-foreground">{firstCat.label}</Link>
-          </>
-        )}
+            <Link to="/clothing/$category" params={{ category: category.slug }} className="hover:text-foreground">{category.label}</Link>
+          </span>
+        ))}
       </nav>
       <div className="mt-8 grid gap-10 md:grid-cols-2 md:gap-16">
         <PhotoOrPlaceholder src={style.image_url} label={style.name} className="aspect-[4/5]" />

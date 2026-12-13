@@ -17,6 +17,7 @@ export type CategoryTree = {
   categories: CategoryInfo[];
   getCategory: (slug: string) => CategoryInfo | undefined;
   getGroup: (slug: string) => CategoryGroup | undefined;
+  ancestry: (slug: string | undefined) => Array<{ slug: string; label: string }>;
   resolve: (slug: string | undefined) => string[] | null;
   label: (slug: string) => string;
   /** Unit set in Admin → Categories: piece, metre or unique. */
@@ -60,6 +61,18 @@ function fromParts(
     categories,
     getCategory: (s) => c.get(s),
     getGroup: (s) => g.get(s),
+    ancestry: (slug) => {
+      const path: Array<{ slug: string; label: string }> = [];
+      const seen = new Set<string>();
+      while (slug && !seen.has(slug)) {
+        seen.add(slug);
+        const node = c.get(slug) ?? g.get(slug);
+        if (!node) break;
+        path.unshift({ slug: node.slug, label: node.label });
+        slug = "parent" in node ? node.parent : undefined;
+      }
+      return path;
+    },
     resolve: (s) => (!s ? null : g.get(s)?.children ?? (c.has(s) ? [s, ...(descendants.get(s) ?? [])] : null)),
     label: (s) => g.get(s)?.label ?? c.get(s)?.label ?? s,
     unitOf,
