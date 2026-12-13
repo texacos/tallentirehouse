@@ -10,7 +10,7 @@
 - `inventory_movements` is append-only (trigger + no update/delete grants); money/stock writes for the till go through server-side posting functions only. Why: financial and stock integrity.
 - Categories are read from the `categories` table via `useCategoryTree()` (static lists in products.ts are only a loading fallback); stock shown/checked in shop, search, checkout and admin comes from `catalog_availability()`. Why: one source of truth for webshop and till.
 - Currency rounding lives in `currency_rounding` (admin-editable); use `roundToIncrement` from src/lib/rounding.ts. Why: rounding rules must stay editable.
-- `locks-shim.ts` (first import in router.tsx) catches Web Locks SecurityError (Brave preview crash).
+- `locks-shim.ts` first in router.tsx (Brave Web Locks fix).
 - Categories nest at most 3 levels (group › category › sub-category), enforced by a DB trigger; `useCategoryTree().resolve` includes sub-categories when filtering by a parent. Category slugs are fixed after creation (products store slugs in `products.categories`); delete is blocked while a category has children or products — hide instead. Why: renaming a slug would orphan products and links.
 - Staff accounts are created and changed only by server functions in `src/lib/staff.functions.ts` (owner/admin check, admin client); `owner` role always also grants `admin`, and at least one active owner must remain. Till PINs are PBKDF2-hashed server-side and never returned. Why: staff rows/roles must not be writable from the browser.
 - Till functions require an active selling-role account plus a hashed, host-bound PIN session, rechecking operator access and eligible location inventory; sessions and held baskets are server-only. Why: UI unlocks must not grant financial or stock authority, and this stage only creates unpaid baskets.
@@ -32,4 +32,4 @@
 - Print designs: `receipt_templates`/`label_templates`, normalised in `print-templates.ts`; label search/marking in `printing.functions.ts` (admin/owner/manager). Why: one design source; managers print without variant write access.
 - Website orders (UAE company) stay out of Shop sales/VAT/P&L in `buildReport`; UAE threshold alert runs after payment, per UAE financial year (calendar year, UTC+4). Why: separate entities.
 - Clothing: styles in `garment_styles` (products.garment_style_id), page rules in `src/lib/clothing.ts`; first category alone sets the SKU, extras appended. Why: no-code styles, stable SKUs.
-- Product text formatting (bold/italic/bullets) via `rich-text.ts` → React nodes, never HTML. Why: safe.
+- Product text bold/italic/bullets: `rich-text.ts`, React nodes only.
