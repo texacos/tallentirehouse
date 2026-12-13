@@ -260,6 +260,13 @@
       "when": 1796646669404,
       "tag": "0036_uae_vat_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797159234062,
+      "tag": "0037_clothing_garment_styles",
+      "breakpoints": true
     }
   ]
 }

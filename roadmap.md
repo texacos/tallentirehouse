@@ -32,3 +32,10 @@
 - [x] Admin → Printing: receipt designer, label designer, label printing (done 6 Dec 2026)
 - [x] Remove the browser's “Slip” title and size till print pages to receipt content; verified signed-in print button and single-page PDF length (physical Epson cut still needs a sample print)
 - [ ] Later: direct Zebra printing, larger shelf/bolt labels, email receipts (after the system is running)
+
+# Roadmap — Clothing (Taylored Living)
+- [x] Clothing categories, garment styles (Admin → Garment styles), main category picker, textile technique, CSV columns
+- [x] Clothing landing, category and style pages; Clothing menu
+- [ ] Add campaign and garment photos and real style texts (waits on owner)
+- [ ] Our Clothing Story pages: About Taylored Living, A Family Thread (after clothing section is running)
+- [ ] Interior Design page and top-menu link (after clothing section is running)

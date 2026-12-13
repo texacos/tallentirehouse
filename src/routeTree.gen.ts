@@ -31,9 +31,13 @@ import { Route as AdminProductsRouteImport } from './routes/admin.products'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminShippingRouteImport } from './routes/admin.shipping'
 import { Route as AdminStaffRouteImport } from './routes/admin.staff'
+import { Route as AdminStylesRouteImport } from './routes/admin.styles'
 import { Route as CheckoutReturnRouteImport } from './routes/checkout.return'
+import { Route as ClothingIndexRouteImport } from './routes/clothing.index'
+import { Route as ClothingCategoryRouteImport } from './routes/clothing.$category'
 import { Route as ProductSlugRouteImport } from './routes/product.$slug'
 import { Route as ApiPublicZiinaWebhookRouteImport } from './routes/api/public/ziina-webhook'
+import { Route as ClothingStyleSlugRouteImport } from './routes/clothing.style.$slug'
 import { Route as ApiPublicHeroImagesSplatRouteImport } from './routes/api/public/hero-images.$'
 import { Route as ApiPublicHooksFetchUsdLkrRouteImport } from './routes/api/public/hooks/fetch-usd-lkr'
 import { Route as ApiPublicHooksMonthlyReportRouteImport } from './routes/api/public/hooks/monthly-report'
@@ -150,9 +154,24 @@ const AdminStaffRoute = AdminStaffRouteImport.update({
   path: '/admin/staff',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminStylesRoute = AdminStylesRouteImport.update({
+  id: '/admin/styles',
+  path: '/admin/styles',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CheckoutReturnRoute = CheckoutReturnRouteImport.update({
   id: '/checkout/return',
   path: '/checkout/return',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClothingIndexRoute = ClothingIndexRouteImport.update({
+  id: '/clothing/',
+  path: '/clothing/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClothingCategoryRoute = ClothingCategoryRouteImport.update({
+  id: '/clothing/$category',
+  path: '/clothing/$category',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProductSlugRoute = ProductSlugRouteImport.update({
@@ -163,6 +182,11 @@ const ProductSlugRoute = ProductSlugRouteImport.update({
 const ApiPublicZiinaWebhookRoute = ApiPublicZiinaWebhookRouteImport.update({
   id: '/api/public/ziina-webhook',
   path: '/api/public/ziina-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClothingStyleSlugRoute = ClothingStyleSlugRouteImport.update({
+  id: '/clothing/style/$slug',
+  path: '/clothing/style/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicHeroImagesSplatRoute =
@@ -219,9 +243,13 @@ export interface FileRoutesByFullPath {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/staff': typeof AdminStaffRoute
+  '/admin/styles': typeof AdminStylesRoute
   '/checkout/return': typeof CheckoutReturnRoute
+  '/clothing/$category': typeof ClothingCategoryRoute
   '/product/$slug': typeof ProductSlugRoute
+  '/clothing/': typeof ClothingIndexRoute
   '/api/public/ziina-webhook': typeof ApiPublicZiinaWebhookRoute
+  '/clothing/style/$slug': typeof ClothingStyleSlugRoute
   '/api/public/hero-images/$': typeof ApiPublicHeroImagesSplatRoute
   '/api/public/hooks/fetch-usd-lkr': typeof ApiPublicHooksFetchUsdLkrRoute
   '/api/public/hooks/monthly-report': typeof ApiPublicHooksMonthlyReportRoute
@@ -251,9 +279,13 @@ export interface FileRoutesByTo {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/staff': typeof AdminStaffRoute
+  '/admin/styles': typeof AdminStylesRoute
   '/checkout/return': typeof CheckoutReturnRoute
+  '/clothing/$category': typeof ClothingCategoryRoute
   '/product/$slug': typeof ProductSlugRoute
+  '/clothing': typeof ClothingIndexRoute
   '/api/public/ziina-webhook': typeof ApiPublicZiinaWebhookRoute
+  '/clothing/style/$slug': typeof ClothingStyleSlugRoute
   '/api/public/hero-images/$': typeof ApiPublicHeroImagesSplatRoute
   '/api/public/hooks/fetch-usd-lkr': typeof ApiPublicHooksFetchUsdLkrRoute
   '/api/public/hooks/monthly-report': typeof ApiPublicHooksMonthlyReportRoute
@@ -284,9 +316,13 @@ export interface FileRoutesById {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/staff': typeof AdminStaffRoute
+  '/admin/styles': typeof AdminStylesRoute
   '/checkout/return': typeof CheckoutReturnRoute
+  '/clothing/$category': typeof ClothingCategoryRoute
   '/product/$slug': typeof ProductSlugRoute
+  '/clothing/': typeof ClothingIndexRoute
   '/api/public/ziina-webhook': typeof ApiPublicZiinaWebhookRoute
+  '/clothing/style/$slug': typeof ClothingStyleSlugRoute
   '/api/public/hero-images/$': typeof ApiPublicHeroImagesSplatRoute
   '/api/public/hooks/fetch-usd-lkr': typeof ApiPublicHooksFetchUsdLkrRoute
   '/api/public/hooks/monthly-report': typeof ApiPublicHooksMonthlyReportRoute
@@ -318,9 +354,13 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/shipping'
     | '/admin/staff'
+    | '/admin/styles'
     | '/checkout/return'
+    | '/clothing/$category'
     | '/product/$slug'
+    | '/clothing/'
     | '/api/public/ziina-webhook'
+    | '/clothing/style/$slug'
     | '/api/public/hero-images/$'
     | '/api/public/hooks/fetch-usd-lkr'
     | '/api/public/hooks/monthly-report'
@@ -350,9 +390,13 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/shipping'
     | '/admin/staff'
+    | '/admin/styles'
     | '/checkout/return'
+    | '/clothing/$category'
     | '/product/$slug'
+    | '/clothing'
     | '/api/public/ziina-webhook'
+    | '/clothing/style/$slug'
     | '/api/public/hero-images/$'
     | '/api/public/hooks/fetch-usd-lkr'
     | '/api/public/hooks/monthly-report'
@@ -382,9 +426,13 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/shipping'
     | '/admin/staff'
+    | '/admin/styles'
     | '/checkout/return'
+    | '/clothing/$category'
     | '/product/$slug'
+    | '/clothing/'
     | '/api/public/ziina-webhook'
+    | '/clothing/style/$slug'
     | '/api/public/hero-images/$'
     | '/api/public/hooks/fetch-usd-lkr'
     | '/api/public/hooks/monthly-report'
@@ -415,9 +463,13 @@ export interface RootRouteChildren {
   AdminReportsRoute: typeof AdminReportsRoute
   AdminShippingRoute: typeof AdminShippingRoute
   AdminStaffRoute: typeof AdminStaffRoute
+  AdminStylesRoute: typeof AdminStylesRoute
   CheckoutReturnRoute: typeof CheckoutReturnRoute
+  ClothingCategoryRoute: typeof ClothingCategoryRoute
   ProductSlugRoute: typeof ProductSlugRoute
+  ClothingIndexRoute: typeof ClothingIndexRoute
   ApiPublicZiinaWebhookRoute: typeof ApiPublicZiinaWebhookRoute
+  ClothingStyleSlugRoute: typeof ClothingStyleSlugRoute
   ApiPublicHeroImagesSplatRoute: typeof ApiPublicHeroImagesSplatRoute
   ApiPublicHooksFetchUsdLkrRoute: typeof ApiPublicHooksFetchUsdLkrRoute
   ApiPublicHooksMonthlyReportRoute: typeof ApiPublicHooksMonthlyReportRoute
@@ -581,11 +633,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStaffRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/styles': {
+      id: '/admin/styles'
+      path: '/admin/styles'
+      fullPath: '/admin/styles'
+      preLoaderRoute: typeof AdminStylesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/checkout/return': {
       id: '/checkout/return'
       path: '/checkout/return'
       fullPath: '/checkout/return'
       preLoaderRoute: typeof CheckoutReturnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clothing/': {
+      id: '/clothing/'
+      path: '/clothing'
+      fullPath: '/clothing/'
+      preLoaderRoute: typeof ClothingIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clothing/$category': {
+      id: '/clothing/$category'
+      path: '/clothing/$category'
+      fullPath: '/clothing/$category'
+      preLoaderRoute: typeof ClothingCategoryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/product/$slug': {
@@ -600,6 +673,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/ziina-webhook'
       fullPath: '/api/public/ziina-webhook'
       preLoaderRoute: typeof ApiPublicZiinaWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clothing/style/$slug': {
+      id: '/clothing/style/$slug'
+      path: '/clothing/style/$slug'
+      fullPath: '/clothing/style/$slug'
+      preLoaderRoute: typeof ClothingStyleSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hero-images/$': {
@@ -663,9 +743,13 @@ const rootRouteChildren: RootRouteChildren = {
   AdminReportsRoute: AdminReportsRoute,
   AdminShippingRoute: AdminShippingRoute,
   AdminStaffRoute: AdminStaffRoute,
+  AdminStylesRoute: AdminStylesRoute,
   CheckoutReturnRoute: CheckoutReturnRoute,
+  ClothingCategoryRoute: ClothingCategoryRoute,
   ProductSlugRoute: ProductSlugRoute,
+  ClothingIndexRoute: ClothingIndexRoute,
   ApiPublicZiinaWebhookRoute: ApiPublicZiinaWebhookRoute,
+  ClothingStyleSlugRoute: ClothingStyleSlugRoute,
   ApiPublicHeroImagesSplatRoute: ApiPublicHeroImagesSplatRoute,
   ApiPublicHooksFetchUsdLkrRoute: ApiPublicHooksFetchUsdLkrRoute,
   ApiPublicHooksMonthlyReportRoute: ApiPublicHooksMonthlyReportRoute,

@@ -22,7 +22,7 @@ export const fetchAllProducts = createServerFn({ method: "GET" }).handler(
     const { data, error } = await supabase
       .from("products")
       .select(
-        "slug,name,sku,price,weight_kg,colour,description,care_instructions,dimensions,how_we_make_it,categories,images,variants,stock,created_at",
+        "slug,name,sku,price,weight_kg,colour,description,care_instructions,dimensions,how_we_make_it,categories,garment_style_id,images,variants,stock,created_at",
       )
       .eq("sell_online", true)
       .order("created_at", { ascending: false });
@@ -43,6 +43,7 @@ export const fetchAllProducts = createServerFn({ method: "GET" }).handler(
       images: ((row.images as string[] | null) ?? []) as string[],
       variants: (Array.isArray(row.variants) ? row.variants : []) as ProductVariant[],
       stock: Number(row.stock ?? 0),
+      garment_style_id: (row.garment_style_id as string | null) ?? null,
     }, avail));
   },
 );

@@ -31,3 +31,5 @@
 - Report maths lives only in `src/lib/reports.ts` (reports page, Excel, monthly email); voucher sales are liabilities, not sales. Why: one calculation.
 - Print designs: `receipt_templates`/`label_templates`, normalised in `print-templates.ts`; label search/marking in `printing.functions.ts` (admin/owner/manager). Why: one design source; managers print without variant write access.
 - Website orders (UAE company) stay out of Shop sales/VAT/P&L in `buildReport`; UAE threshold alert runs after payment, per UAE financial year (calendar year, UTC+4). Why: separate entities.
+- Garment styles live in `garment_styles` (products.garment_style_id); clothing page rules (combined Loungewear, empty pages hidden from visitors, admins see them) live in `src/lib/clothing.ts`. Why: styles are managed without code changes and one product appears in several categories.
+- A product's first category is its main category and alone drives the SKU prefix; the editor appends extra categories after it. Why: adding a second category must never change a SKU.

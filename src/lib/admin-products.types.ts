@@ -49,6 +49,8 @@ export const adminProductSchema = z.object({
   supplier: z.string().trim().max(80).default(""),
   collection: z.string().trim().max(80).default(""),
   colour: z.string().trim().max(60).default(""),
+  textile_technique: z.string().trim().max(80).default(""),
+  garment_style_id: z.string().uuid().nullable().default(null),
   tags: z.array(z.string().trim().min(1).max(40)).max(50).default([]),
   price: z.coerce.number().min(0, "Price must be 0 or more").max(1_000_000),
   sale_price: z.coerce.number().min(0).max(1_000_000).nullable().default(null),

@@ -24,7 +24,7 @@ export function loose(client: unknown): Db {
 }
 
 export const PRODUCT_COLUMNS =
-  "id,slug,name,sku,barcode,brand,supplier,collection,colour,tags,price,sale_price,cost_price,weight_kg,stock,total_stock,reorder_level,track_inventory,backorders,sell_online,location,description,care_instructions,dimensions,how_we_make_it,seo_title,seo_description,categories,images,image_alts,variants,status,published_at,created_at,updated_at";
+  "id,slug,name,sku,barcode,brand,supplier,collection,colour,textile_technique,garment_style_id,tags,price,sale_price,cost_price,weight_kg,stock,total_stock,reorder_level,track_inventory,backorders,sell_online,location,description,care_instructions,dimensions,how_we_make_it,seo_title,seo_description,categories,images,image_alts,variants,status,published_at,created_at,updated_at";
 
 /** Throws when the caller is not an admin. Never trust the client. */
 export async function assertAdmin(supabase: Db, userId: string): Promise<void> {
@@ -83,6 +83,8 @@ export function mapRow(row: Record<string, unknown>): AdminProduct {
     supplier: str(row["supplier"]),
     collection: str(row["collection"]),
     colour: str(row["colour"]),
+    textile_technique: str(row["textile_technique"]),
+    garment_style_id: row["garment_style_id"] ? String(row["garment_style_id"]) : null,
     tags: Array.isArray(row["tags"]) ? (row["tags"] as string[]) : [],
     price: num(row["price"]),
     sale_price: row["sale_price"] == null ? null : num(row["sale_price"]),
@@ -128,6 +130,8 @@ export function toRow(values: AdminProductValues): Record<string, unknown> {
     supplier: values.supplier,
     collection: values.collection,
     colour: values.colour,
+    textile_technique: values.textile_technique,
+    garment_style_id: values.garment_style_id,
     tags: values.tags,
     price: values.price,
     sale_price: values.sale_price,

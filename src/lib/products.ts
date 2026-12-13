@@ -24,6 +24,7 @@ export type Product = {
   images: string[];
   variants: ProductVariant[]; // empty = simple product
   stock: number; // units on hand for simple products (ignored when variants is set)
+  garment_style_id?: string | null;
 };
 
 /** Standard size options presented in the admin UI. */

@@ -47,3 +47,15 @@ export function applyAvailability<T extends Pick<Product, "sku" | "stock" | "var
   }
   return p.sku && avail.has(p.sku) ? { ...p, stock: avail.get(p.sku)! } : p;
 }
+
+/** Visible garment styles for the clothing pages. */
+export async function fetchStyleRows() {
+  const { mapStyleRow } = await import("./garment-styles");
+  const { data, error } = await publicClient()
+    .from("garment_styles")
+    .select("id,slug,name,image_url,description,name_story,size_fit,measurements,category_slugs,is_active,sort_order")
+    .eq("is_active", true)
+    .order("sort_order");
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as Array<Record<string, unknown>>).map(mapStyleRow);
+}

@@ -123,7 +123,12 @@ const Row = memo(function Row({
       case "category":
         return (
           <span className="line-clamp-2 break-words px-2 py-1 text-xs text-muted-foreground">
-            {p.categories.map(getCategoryLabel).join(", ") || "—"}
+            {p.categories.length === 0 ? "—" : (
+              <>
+                <span className="font-medium text-foreground" title="Main category (sets the SKU)">{getCategoryLabel(p.categories[0]!)}</span>
+                {p.categories.length > 1 && <span className="text-muted-foreground">, {p.categories.slice(1).map(getCategoryLabel).join(", ")}</span>}
+              </>
+            )}
           </span>
         );
       case "price":

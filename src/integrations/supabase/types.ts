@@ -537,6 +537,55 @@ export type Database = {
         }
         Relationships: []
       }
+      garment_styles: {
+        Row: {
+          category_slugs: string[]
+          created_at: string
+          description: string
+          id: string
+          image_url: string
+          is_active: boolean
+          measurements: NonNullable<Json>
+          name: string
+          name_story: string
+          size_fit: string
+          slug: string
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_slugs?: string[]
+          created_at?: string
+          description?: string
+          id?: string
+          image_url?: string
+          is_active?: boolean
+          measurements?: NonNullable<Json>
+          name: string
+          name_story?: string
+          size_fit?: string
+          slug: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          category_slugs?: string[]
+          created_at?: string
+          description?: string
+          id?: string
+          image_url?: string
+          is_active?: boolean
+          measurements?: NonNullable<Json>
+          name?: string
+          name_story?: string
+          size_fit?: string
+          slug?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       gift_vouchers: {
         Row: {
           amount_lkr: number
@@ -1167,6 +1216,7 @@ export type Database = {
           created_at: string
           description: string
           dimensions: string
+          garment_style_id: string | null
           how_we_make_it: string
           id: string
           image_alts: string[]
@@ -1187,6 +1237,7 @@ export type Database = {
           stock: number
           supplier: string
           tags: string[]
+          textile_technique: string
           total_stock: number
           track_inventory: boolean
           updated_at: string
@@ -1206,6 +1257,7 @@ export type Database = {
           created_at?: string
           description?: string
           dimensions?: string
+          garment_style_id?: string | null
           how_we_make_it?: string
           id?: string
           image_alts?: string[]
@@ -1226,6 +1278,7 @@ export type Database = {
           stock?: number
           supplier?: string
           tags?: string[]
+          textile_technique?: string
           total_stock?: number
           track_inventory?: boolean
           updated_at?: string
@@ -1244,6 +1297,7 @@ export type Database = {
           created_at?: string
           description?: string
           dimensions?: string
+          garment_style_id?: string | null
           how_we_make_it?: string
           id?: string
           image_alts?: string[]
@@ -1264,13 +1318,22 @@ export type Database = {
           stock?: number
           supplier?: string
           tags?: string[]
+          textile_technique?: string
           total_stock?: number
           track_inventory?: boolean
           updated_at?: string
           variants?: NonNullable<Json>
           weight_kg?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "products_garment_style_id_fkey"
+            columns: ["garment_style_id"]
+            isOneToOne: false
+            referencedRelation: "garment_styles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {

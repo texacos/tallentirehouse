@@ -2,6 +2,7 @@
 // All heavy lifting lives in admin-products.server.ts (server-fn splitting rule).
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { matchStyle } from "./garment-styles";
 import { z } from "zod";
 import {
   adminProductSchema,
@@ -518,12 +519,23 @@ export const adminImportProducts = createServerFn({ method: "POST" })
         if (k) bySku.set(k, r);
         slugs.add(String(r["slug"]));
       }
+      const { data: styleRows } = await db.from("garment_styles").select("id,name,slug");
+      const styles = (styleRows ?? []) as Array<{ id: string; name: string; slug: string }>;
       const seen = new Set<string>();
       const rejected: Array<{ row: number; error: string }> = [];
       let created = 0;
       let updated = 0;
       for (const { row, patch } of data.rows) {
-        const { stock: _ignoredStock, barcode: _ignoredBarcode, ...fields } = patch;
+        const { stock: _ignoredStock, barcode: _ignoredBarcode, garment_style: styleCell, ...fields } = patch;
+        if (typeof styleCell === "string" && styleCell.trim()) {
+          // Styles are created in Admin → Garment styles first, so a typo never creates a duplicate.
+          const style = matchStyle(styles, styleCell);
+          if (!style) {
+            rejected.push({ row, error: `Garment style "${styleCell}" was not found. Create it in Admin → Garment styles first.` });
+            continue;
+          }
+          fields["garment_style_id"] = style.id;
+        }
         const sku = String(fields["sku"] ?? "").trim();
         let merged: Record<string, unknown>;
         if (!sku) {
@@ -616,6 +628,8 @@ export const adminExportProducts = createServerFn({ method: "POST" })
     }
     const wanted = data.ids ? new Set(data.ids) : null;
     const stock = await loadLocationStock(db);
+    const { data: styleRows } = await db.from("garment_styles").select("id,name");
+    const styleName = new Map(((styleRows ?? []) as Array<{ id: string; name: string }>).map((s) => [s.id, s.name]));
     return rows.filter((p) => !wanted || wanted.has(p.id)).map((p) => {
       const lines = stock.get(p.id) ?? [];
       const shop = lines.reduce((t, l) => t + l.shop, 0);
@@ -627,11 +641,12 @@ export const adminExportProducts = createServerFn({ method: "POST" })
               .map((l) => `${l.label || l.sku}: Shop ${l.shop} / Studio ${l.studio}`)
               .join("; ")
           : "";
-      return { ...p, shop_stock: shop, studio_stock: studio, location_total: shop + studio, stock_by_variant: byVariant };
+      return { ...p, garment_style_name: p.garment_style_id ? styleName.get(p.garment_style_id) ?? "" : "", shop_stock: shop, studio_stock: studio, location_total: shop + studio, stock_by_variant: byVariant };
     });
   });
 
 export type ExportProduct = AdminProduct & {
+  garment_style_name: string;
   shop_stock: number;
   studio_stock: number;
   location_total: number;

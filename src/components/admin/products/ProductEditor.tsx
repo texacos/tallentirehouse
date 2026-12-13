@@ -23,6 +23,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { formatPrice, slugify } from "@/lib/products";
 import { useCategoryTree } from "@/lib/categories";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { adminListGarmentStyles } from "@/lib/garment-styles.functions";
 import {
   PRODUCT_STATUSES,
   STATUS_LABEL,
@@ -198,10 +201,30 @@ export function ProductEditor({
 
 
 
+  const categoryPath = useMemo(() => {
+    const bySlug = new Map(CATEGORIES.map((c) => [c.slug, c]));
+    return (slug: string) => {
+      const c = bySlug.get(slug);
+      if (!c) return slug;
+      const parent = c.depth === 2 && c.parent ? bySlug.get(c.parent) : undefined;
+      return parent ? `${parent.label} › ${c.label}` : c.label;
+    };
+  }, [CATEGORIES]);
   const sortedCategories = useMemo(
-    () => [...CATEGORIES].sort((a, b) => a.label.localeCompare(b.label)),
-    [CATEGORIES],
+    () => [...CATEGORIES].sort((a, b) => categoryPath(a.slug).localeCompare(categoryPath(b.slug))),
+    [CATEGORIES, categoryPath],
   );
+  const listStyles = useServerFn(adminListGarmentStyles);
+  const { data: garmentStyles = [] } = useQuery({ queryKey: ["admin", "garment-styles"], queryFn: () => listStyles() });
+  const setCategories = (categories: string[]) => {
+    const previousDefault = defaultProductLocation(values.categories, CATEGORIES);
+    patch({
+      categories,
+      location: productLocationValue(values.location, previousDefault) === previousDefault
+        ? defaultProductLocation(categories, CATEGORIES)
+        : values.location,
+    });
+  };
 
   const variants = (values.variants ?? []) as AdminVariant[];
   const setVariants = (next: AdminVariant[]) => patch({ variants: next });
@@ -352,6 +375,28 @@ export function ProductEditor({
               onChange={(e) => patch({ colour: e.target.value })}
             />
           </Field>
+          <Field label="Textile technique" htmlFor="p-technique">
+            <Input
+              id="p-technique"
+              value={values.textile_technique ?? ""}
+              maxLength={80}
+              placeholder="e.g. Block print"
+              onChange={(e) => patch({ textile_technique: e.target.value })}
+            />
+          </Field>
+          <Field label="Garment style" hint="Clothing only. Manage styles in Admin → Garment styles." htmlFor="p-style">
+            <select
+              id="p-style"
+              className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+              value={values.garment_style_id ?? ""}
+              onChange={(e) => patch({ garment_style_id: e.target.value || null })}
+            >
+              <option value="">No garment style</option>
+              {garmentStyles.map((g) => (
+                <option key={g.id} value={g.id}>{g.name}{g.is_active ? "" : " (hidden)"}</option>
+              ))}
+            </select>
+          </Field>
           <Field label="Supplier" htmlFor="p-supplier">
             <Input
               id="p-supplier"
@@ -451,12 +496,33 @@ export function ProductEditor({
           </div>
           <div className="md:col-span-2">
             <Field
-              label="Categories"
+              label="Main category"
               error={errors.categories}
-              hint={`${values.categories.length} selected`}
+              hint="Sets the SKU. Extra categories below only add where the product is shown."
+              htmlFor="p-main-category"
+            >
+              <select
+                id="p-main-category"
+                className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+                value={values.categories[0] ?? ""}
+                onChange={(e) => {
+                  const main = e.target.value;
+                  setCategories(main ? [main, ...values.categories.filter((x) => x !== main)] : values.categories.slice(1));
+                }}
+              >
+                <option value="">Choose a main category…</option>
+                {sortedCategories.map((c) => (
+                  <option key={c.slug} value={c.slug}>{categoryPath(c.slug)}</option>
+                ))}
+              </select>
+            </Field>
+            <div className="mt-4">
+            <Field
+              label="Extra categories"
+              hint={`${Math.max(0, values.categories.length - 1)} selected`}
             >
               <div className="grid max-h-56 grid-cols-2 gap-1.5 overflow-y-auto rounded-md border border-border p-3 md:grid-cols-3">
-                {sortedCategories.map((c) => {
+                {sortedCategories.filter((c) => c.slug !== values.categories[0]).map((c) => {
                   const checked = values.categories.includes(c.slug);
                   return (
                     <label
@@ -469,28 +535,18 @@ export function ProductEditor({
                         type="checkbox"
                         className="accent-foreground"
                         checked={checked}
-                        onChange={() => {
-                          const categories = checked
-                              ? values.categories.filter((x) => x !== c.slug)
-                              // The first category is the primary category used by
-                              // the SKU generator. A newly selected category becomes
-                              // primary so changing it immediately changes the SKU.
-                              : [c.slug, ...values.categories];
-                          const previousDefault = defaultProductLocation(values.categories, CATEGORIES);
-                          patch({
-                            categories,
-                            location: productLocationValue(values.location, previousDefault) === previousDefault
-                              ? defaultProductLocation(categories, CATEGORIES)
-                              : values.location,
-                          });
-                        }}
+                        onChange={() =>
+                          // Extra categories are added after the main one, so the SKU never changes.
+                          setCategories(checked ? values.categories.filter((x) => x !== c.slug) : [...values.categories, c.slug])
+                        }
                       />
-                      <span className="truncate">{c.label}</span>
+                      <span className="truncate">{categoryPath(c.slug)}</span>
                     </label>
                   );
                 })}
               </div>
             </Field>
+            </div>
           </div>
         </TabsContent>
 
