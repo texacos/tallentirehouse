@@ -19,7 +19,7 @@ Existing: Shawls & Scarves, Bespoke.
 Garment names stay out of the menu; they appear as photo tiles on category pages.
 
 ## 3. Separate product fields
-- **Brand**: no new field. The top category "Clothing" is renamed to "Taylored Living Clothing" (label only; its fixed web code stays), so every clothing product carries the label automatically.
+- **Brand**: no new field (the stored "Brand" field is the one shown as "Design" in Admin, so it stays the Design). The top category "Clothing" is renamed to "Taylored Living Clothing" (label only; its fixed web code stays), so every clothing product carries the label automatically.
 - **Design**: stays exactly as it is today (the field already shown as "Design"). SKUs keep using it, so no existing SKU changes.
 - **Colourway** (existing Colour), **Material**, **Textile technique** (new, e.g. block print), **Size** (existing variants), **Garment style** (new).
 - **Main category**: the first category stays the one that sets the SKU prefix; the editor will label it "Main category" so adding extra categories never changes a SKU.
