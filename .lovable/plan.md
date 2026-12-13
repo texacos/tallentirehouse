@@ -12,7 +12,7 @@ New Admin → Garment Styles page. Each style has: name, permanent web address (
 Each product gets one **Garment style** dropdown in the editor. A style page lists every visible, in-stock-or-shown product with that style automatically.
 
 ## 2. Categories to add (under existing Clothing › Women / Men)
-Women: Dresses, Tops & Shirts, Trousers & Shorts, Skirts, Jackets & Waistcoats, Loungewear.
+Women: Dresses, Tops & Shirts, Trousers & Shorts, Jackets, Loungewear.
 Men: Shirts, Trousers & Shorts, Loungewear.
 Existing: Shawls & Scarves, Bespoke.
 "Loungewear — Shop All / Women / Men" is a combined page drawing from both Loungewear categories, not a separate category.
@@ -36,7 +36,7 @@ Garment names stay out of the menu; they appear as photo tiles on category pages
 New columns: garment_style (matched by name; unknown name rejects that row), textile_technique, and categories as a "|"-separated list with the main category first. All existing import rules stay (SKU matching, blank cells don't wipe, stock untouched).
 
 ## 6. Till
-No change to how the till sells; clothing appears in the till's Clothing category like other products. Styles are not shown in the till.
+No change to how the till sells; clothing appears in the till's "Taylored Living Clothing" category (same name as the website) like other products. Styles are not shown in the till.
 
 ## What I need from you
 - Campaign/garment photos when you have them. Until then, landing, category and style pages show neutral placeholder images you replace in Admin.
