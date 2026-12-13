@@ -1,0 +1,56 @@
+# Clothing section — Taylored Living
+
+## What I found in the current setup
+- Categories already allow 3 levels (Clothing › Women › Dresses fits), and Clothing › Women, Men, Shawls & Scarves, Bespoke already exist — all empty (no clothing products yet).
+- A product can already belong to several categories, so Norman Boxer Shorts can sit in Men's and Women's Loungewear as one product with one set of sizes, codes and stock. No duplicates needed.
+- Products already have Colour, Collection, Brand and size variants with Material. There is no "garment style" yet.
+- Product codes (SKUs) are built from the **first** category, the **Brand** field (used today as the textile design, e.g. "Stem Vetiver") and Colour. This matters below.
+- Our Story and Visit pages exist; there is no Interior Design page yet.
+
+## 1. Garment styles (new, managed in Admin)
+New Admin → Garment Styles page. Each style has: name, permanent web address (e.g. /clothing/style/esme-dress), photo, silhouette & design description, optional name story, size & fit text, measurements table (size × measurement), which categories it shows under, visible on/off and display order.
+Each product gets one **Garment style** dropdown in the editor. A style page lists every visible, in-stock-or-shown product with that style automatically.
+
+## 2. Categories to add (under existing Clothing › Women / Men)
+Women: Dresses, Tops & Shirts, Trousers & Shorts, Skirts, Jackets & Waistcoats, Loungewear.
+Men: Shirts, Trousers & Shorts, Loungewear.
+Existing: Shawls & Scarves, Bespoke.
+"Loungewear — Shop All / Women / Men" is a combined page drawing from both Loungewear categories, not a separate category.
+Garment names stay out of the menu; they appear as photo tiles on category pages.
+
+## 3. Separate product fields
+- **Brand**: new field, "Taylored Living" for all clothing.
+- **Textile design**: the current "Brand" field is renamed on screen to Textile design (it already holds designs). SKUs keep using it, so no existing SKU changes.
+- **Colourway** (existing Colour), **Material**, **Textile technique** (new, e.g. block print), **Size** (existing variants), **Garment style** (new).
+- **Main category**: the first category stays the one that sets the SKU prefix; the editor will label it "Main category" so adding extra categories never changes a SKU.
+
+## 4. Pages
+- /clothing — Taylored Living landing: campaign photo, intro text, photo links to Women, Men, Loungewear, Shawls & Scarves, Bespoke.
+- Women / Men / each garment category page: photo tiles of the styles in it, then a product grid.
+- Garment style pages as in section 1.
+- Our Clothing Story: About Taylored Living and A Family Thread (text editable later; I'll start with placeholders you replace).
+- Menu: SHOP › Clothing dropdown laid out as above on desktop, and a tap-to-open list on mobile. Top menu stays SHOP / OUR STORY / INTERIOR DESIGN / VISIT (Interior Design added as a simple page).
+- Empty categories and styles are hidden automatically; the word "unisex" is never used.
+- Editorial look: large photography, clean type, balanced spacing.
+
+## 5. CSV import / export
+New columns: garment_style (matched by name; unknown name rejects that row), brand, textile_technique, and categories as a "|"-separated list with the main category first. All existing import rules stay (SKU matching, blank cells don't wipe, stock untouched).
+
+## 6. Till
+No change to how the till sells; clothing appears in the till's Clothing category like other products. Styles are not shown in the till.
+
+## What I need from you
+- Taylored Living logo and campaign/garment photos (or confirm I should reuse images from tallentirehouse.com).
+- Style descriptions, name stories and measurements — I'll create the 23 named styles with empty text you fill in Admin, unless you send the text.
+- Text for About Taylored Living, A Family Thread and Interior Design.
+
+## Technical details
+- New table `garment_styles` (slug unique & fixed after creation, name, image_url, description, name_story, size_fit, measurements jsonb, category_slugs text[], is_active, sort_order); public read of active rows, admin write.
+- `products`: add nullable `garment_style_id` (FK, indexed), `label_brand text default ''`, `textile_technique text default ''`. Existing `brand` column kept as textile design (UI rename only) so `generateSku` is untouched.
+- Seed categories via migration under existing `women`/`men` with new slugs; depth trigger already enforces 3 levels.
+- Routes: `clothing.tsx`, `clothing.$category.tsx`, `clothing.style.$slug.tsx`, `clothing.story.*`, `interior-design.tsx`, `admin.styles.tsx`; product grids reuse `catalog_availability()` and `sell_online` rules.
+- CSV mapping added in the existing import path through `saveProductCore`.
+
+## Optional ideas
+- Size guide pop-up on product pages pulled from the style's measurements.
+- Show garment style on till receipts.
