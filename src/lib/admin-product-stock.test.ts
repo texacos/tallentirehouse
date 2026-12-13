@@ -12,10 +12,10 @@ describe("simple product stock", () => {
     expect(values.stock).toBe(23.5);
   });
 
-  it("allows fractional metres with up to three decimal places", () => {
+  it("allows fractional metres with at most one decimal place", () => {
     expect(validSimpleProductStock(23.5, "metre")).toBe(true);
-    expect(validSimpleProductStock(23.125, "metre")).toBe(true);
-    expect(validSimpleProductStock(23.1234, "metre")).toBe(false);
+    expect(validSimpleProductStock(23.125, "metre")).toBe(false);
+    expect(validSimpleProductStock(23.15, "metre")).toBe(false);
   });
 
   it("requires whole units for non-fabric products", () => {

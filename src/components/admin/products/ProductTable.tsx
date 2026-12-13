@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { formatPrice, getCategoryLabel } from "@/lib/products";
 import { useCategoryTree } from "@/lib/categories";
+import { formatStockQuantity } from "@/lib/stock-quantity";
 import { ProductImage } from "@/components/site/ProductImage";
 import {
   COLUMNS,
@@ -143,7 +144,7 @@ const Row = memo(function Row({
           </span>
         );
       case "stock":
-        return <span className="tabular-nums text-sm">{units}</span>;
+        return <span className="tabular-nums text-sm">{formatStockQuantity(units, stockUnit)}</span>;
       case "stock_status":
         return (
           <span className={`text-[11px] uppercase tracking-[0.14em] ${STOCK_TONE[level]}`}>

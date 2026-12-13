@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getProductInventory, transferProductStock } from "@/lib/product-inventory.functions";
 import { validTransferQuantity } from "@/lib/inventory-transfer";
+import { formatStockQuantity } from "@/lib/stock-quantity";
 
 export function ProductInventory({ productId, disabled }: { productId: string; disabled: boolean }) {
   const read = useServerFn(getProductInventory);
@@ -41,7 +42,7 @@ export function ProductInventory({ productId, disabled }: { productId: string; d
           <div className="overflow-x-auto">
             <table className="w-full text-sm tabular-nums">
               <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="py-2 pr-3">Variant</th><th className="p-2 text-right">Studio, Mihirpenna</th><th className="p-2 text-right">Shop, Galle Fort</th><th className="py-2 pl-3 text-right">Total</th></tr></thead>
-              <tbody>{variants.map((variant) => <tr key={variant.id} className="border-b border-border"><td className="py-3 pr-3">{[variant.size, variant.colour].filter(Boolean).join(" · ") || variant.sku}</td><td className="p-2 text-right">{variant.studio.onHand}{variant.unit === "metre" ? " m" : ""}</td><td className="p-2 text-right">{variant.shop.onHand}{variant.unit === "metre" ? " m" : ""}</td><td className="py-3 pl-3 text-right">{variant.studio.onHand + variant.shop.onHand}{variant.unit === "metre" ? " m" : ""}</td></tr>)}</tbody>
+              <tbody>{variants.map((variant) => <tr key={variant.id} className="border-b border-border"><td className="py-3 pr-3">{[variant.size, variant.colour].filter(Boolean).join(" · ") || variant.sku}</td><td className="p-2 text-right">{formatStockQuantity(variant.studio.onHand, variant.unit)}{variant.unit === "metre" ? " m" : ""}</td><td className="p-2 text-right">{formatStockQuantity(variant.shop.onHand, variant.unit)}{variant.unit === "metre" ? " m" : ""}</td><td className="py-3 pl-3 text-right">{formatStockQuantity(variant.studio.onHand + variant.shop.onHand, variant.unit)}{variant.unit === "metre" ? " m" : ""}</td></tr>)}</tbody>
             </table>
           </div>
           {selected && <div className="space-y-3">
@@ -52,7 +53,7 @@ export function ProductInventory({ productId, disabled }: { productId: string; d
               <div className="min-w-32 flex-1"><Input aria-label="Transfer quantity" type="number" min={0} max={available} step={selected.unit === "metre" ? 0.1 : 1} value={quantity} onChange={(event) => setQuantity(event.target.value)} placeholder={selected.unit === "metre" ? "Metres" : "Pieces"} /></div>
               <Button disabled={disabled || mutation.isPending || !validTransferQuantity(Number(quantity), selected.unit, available)} onClick={() => mutation.mutate()}>{mutation.isPending ? <Loader2 className="animate-spin" /> : <ArrowRightLeft />}Transfer</Button>
             </div>
-            <p className="text-xs text-muted-foreground">Available at {from === "STUDIO" ? "Studio" : "Shop"}: {available}{selected.unit === "metre" ? " m" : " pieces"}</p>
+            <p className="text-xs text-muted-foreground">Available at {from === "STUDIO" ? "Studio" : "Shop"}: {formatStockQuantity(available, selected.unit)}{selected.unit === "metre" ? " m" : " pieces"}</p>
           </div>}
         </>
       )}

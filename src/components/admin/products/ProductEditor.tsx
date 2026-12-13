@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { defaultProductLocation, productLocationValue, PRODUCT_LOCATIONS } from "@/lib/product-location";
+import { formatStockQuantity } from "@/lib/stock-quantity";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { formatPrice, slugify } from "@/lib/products";
@@ -126,11 +127,11 @@ export function ProductEditor({
       if (!validStock) {
         setErrors(parsed.data.variants.length === 0 ? {
           stock: stockUnit === "metre"
-            ? "Enter metres with at most three decimal places"
+            ? "Enter metres with at most one decimal place"
             : "Stock must be a whole number for this product",
         } : {
           variants: stockUnit === "metre"
-            ? "Enter variant stock in metres with at most three decimal places"
+            ? "Enter variant stock in metres with at most one decimal place"
             : "Variant stock must be whole numbers for this product",
         });
         if (!silent) toast.error("Please fix the highlighted fields");
@@ -608,7 +609,7 @@ export function ProductEditor({
                 </Field>
               ))}
               <p className="text-sm text-muted-foreground">
-                Total stock: {variants.reduce((total, variant) => total + variant.stock, 0)}
+                Total stock: {formatStockQuantity(variants.reduce((total, variant) => total + variant.stock, 0), simpleStockUnit)}{simpleStockUnit === "metre" ? " m" : ""}
               </p>
             </div>
           ) : (
@@ -777,7 +778,7 @@ export function ProductEditor({
             </Button>
             {variants.length > 0 && (
               <span className="text-xs text-muted-foreground">
-                {variants.length} variants · {variants.reduce((n, v) => n + v.stock, 0)} units
+                {variants.length} variants · {formatStockQuantity(variants.reduce((n, v) => n + v.stock, 0), simpleStockUnit)}{simpleStockUnit === "metre" ? " m" : " units"}
               </span>
             )}
           </div>

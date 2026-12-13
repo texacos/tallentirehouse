@@ -1,4 +1,5 @@
 import type { TillCurrency } from "./till.types";
+import { roundMetres, validStockPrecision } from "./stock-quantity";
 
 /** Items can be returned within 14 days of purchase. */
 export const REFUND_WINDOW_DAYS = 14;
@@ -50,7 +51,7 @@ export function refundedQuantities(
   const out: Record<string, number> = {};
   for (const refund of refunds)
     for (const line of refund.lines ?? [])
-      out[line.variantId] = r2((out[line.variantId] ?? 0) + Number(line.quantity ?? 0));
+      out[line.variantId] = roundMetres((out[line.variantId] ?? 0) + Number(line.quantity ?? 0));
   return out;
 }
 
@@ -83,8 +84,15 @@ export function refundQuote(
     if (!(request.quantity > 0)) continue;
     const line = sale.lines.find((l) => l.variantId === request.variantId);
     if (!line) return { error: "That item is not on this receipt." };
+    if (!validStockPrecision(request.quantity, line.unit)) {
+      return {
+        error: line.unit === "metre"
+          ? "Fabric quantities must use at most one decimal place."
+          : "Piece quantities must be whole numbers.",
+      };
+    }
     const alreadyRefunded = already[line.variantId] ?? 0;
-    const stillRefundable = r2(line.quantity - alreadyRefunded);
+    const stillRefundable = roundMetres(line.quantity - alreadyRefunded);
     if (request.quantity > stillRefundable + 1e-9)
       return {
         error: `Only ${stillRefundable}${line.unit === "metre" ? " m" : ""} of ${line.name} can still be returned.`,
@@ -96,7 +104,7 @@ export function refundQuote(
       name: line.name,
       detail: line.detail,
       unit: line.unit,
-      quantity: r2(request.quantity),
+      quantity: roundMetres(request.quantity),
       refund: r2(unitPrice * request.quantity * ratio),
     });
   }

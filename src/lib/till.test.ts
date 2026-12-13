@@ -50,8 +50,9 @@ describe("till access and quantities", () => {
   });
   it("blocks inactive staff even when owners", () =>
     expect(canUseTill(["owner", "admin"], false)).toBe(false));
-  it("allows fractional metres but only whole pieces", () => {
-    expect(validTillQuantity(1.25, "metre", 2)).toBe(true);
+  it("allows one-decimal metres but only whole pieces", () => {
+    expect(validTillQuantity(1.2, "metre", 2)).toBe(true);
+    expect(validTillQuantity(1.25, "metre", 2)).toBe(false);
     expect(validTillQuantity(1.25, "piece", 2)).toBe(false);
   });
   it("does not sell more than available Shop stock", () =>

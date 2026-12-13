@@ -1,5 +1,6 @@
 // Shared, client-safe types + validation for the admin products dashboard.
 import { z } from "zod";
+import { validStockPrecision } from "./stock-quantity";
 
 export const PRODUCT_STATUSES = [
   "draft",
@@ -40,9 +41,7 @@ export function validSimpleProductStock(stock: number, unit: string): boolean {
     Number.isFinite(stock) &&
     stock >= 0 &&
     stock <= 10_000_000 &&
-    (unit === "metre"
-      ? Math.abs(stock * 1000 - Math.round(stock * 1000)) < 1e-8
-      : Number.isInteger(stock))
+    validStockPrecision(stock, unit)
   );
 }
 

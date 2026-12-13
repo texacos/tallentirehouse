@@ -68,6 +68,14 @@ describe("refund quote", () => {
     if ("error" in q) throw new Error(q.error);
     expect(q.total).toBe(100);
   });
+  it("limits fabric returns to one decimal place", () => {
+    expect(refundQuote(sale, [{ variantId: "a", quantity: 1.25 }])).toMatchObject({
+      error: "Fabric quantities must use at most one decimal place.",
+    });
+    const q = refundQuote(sale, [{ variantId: "a", quantity: 1.2 }]);
+    if ("error" in q) throw new Error(q.error);
+    expect(q.lines[0]?.quantity).toBe(1.2);
+  });
   it("needs an item", () => {
     expect(refundQuote(sale, [])).toMatchObject({ error: expect.any(String) });
     expect(refundQuote(sale, [{ variantId: "zz", quantity: 1 }])).toMatchObject({

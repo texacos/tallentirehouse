@@ -3,6 +3,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { matchStyle } from "./garment-styles";
+import { roundMetres } from "./stock-quantity";
 import { z } from "zod";
 import {
   adminProductSchema,
@@ -83,7 +84,7 @@ async function saveProductCore(db: Db, data: unknown, context: Actor): Promise<A
     if (!validStock) {
       throw new Error(
         stockUnit === "metre"
-          ? "Fabric stock must be in metres with at most three decimal places"
+          ? "Fabric stock must be in metres with at most one decimal place"
           : "Stock must be whole numbers for this product",
       );
     }
@@ -672,8 +673,8 @@ export const adminExportProducts = createServerFn({ method: "POST" })
     const styleName = new Map(((styleRows ?? []) as Array<{ id: string; name: string }>).map((s) => [s.id, s.name]));
     return rows.filter((p) => !wanted || wanted.has(p.id)).map((p) => {
       const lines = stock.get(p.id) ?? [];
-      const shop = lines.reduce((t, l) => t + l.shop, 0);
-      const studio = lines.reduce((t, l) => t + l.studio, 0);
+      const shop = roundMetres(lines.reduce((t, l) => t + l.shop, 0));
+      const studio = roundMetres(lines.reduce((t, l) => t + l.studio, 0));
       const byVariant =
         p.variants.length > 0
           ? lines
@@ -681,7 +682,7 @@ export const adminExportProducts = createServerFn({ method: "POST" })
               .map((l) => `${l.label || l.sku}: Shop ${l.shop} / Studio ${l.studio}`)
               .join("; ")
           : "";
-      return { ...p, garment_style_name: p.garment_style_id ? styleName.get(p.garment_style_id) ?? "" : "", shop_stock: shop, studio_stock: studio, location_total: shop + studio, stock_by_variant: byVariant };
+      return { ...p, garment_style_name: p.garment_style_id ? styleName.get(p.garment_style_id) ?? "" : "", shop_stock: shop, studio_stock: studio, location_total: roundMetres(shop + studio), stock_by_variant: byVariant };
     });
   });
 
@@ -709,7 +710,7 @@ async function loadLocationStock(db: Db): Promise<Map<string, StockLine[]>> {
     for (const v of (data ?? []) as Array<Record<string, unknown>>) {
       const levels = (v["inventory_levels"] ?? []) as Array<{ on_hand: number; locations: { code: string } | null }>;
       const at = (code: string) =>
-        levels.filter((l) => l.locations?.code === code).reduce((t, l) => t + Number(l.on_hand), 0);
+        roundMetres(levels.filter((l) => l.locations?.code === code).reduce((t, l) => t + Number(l.on_hand), 0));
       const line: StockLine = {
         sku: String(v["sku"] ?? ""),
         label: [v["size"], v["colour"]].filter((x) => String(x ?? "").trim()).join(" · "),

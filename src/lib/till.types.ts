@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { roundToIncrement, type RoundingMode } from "./rounding";
+import { validStockPrecision } from "./stock-quantity";
 export const TILL_IDLE_MS = 5 * 60 * 1000;
 export const TILL_ROLES = ["admin", "owner", "manager", "assistant"];
 export const canUseTill = (roles: string[], active: boolean) =>
@@ -55,9 +56,7 @@ export function validTillQuantity(quantity: number, unit: string, available: num
     Number.isFinite(quantity) &&
     quantity > 0 &&
     quantity <= available &&
-    (unit === "metre"
-      ? Math.abs(quantity * 100 - Math.round(quantity * 100)) < 1e-8
-      : Number.isInteger(quantity))
+    validStockPrecision(quantity, unit)
   );
 }
 /** Scanners type the stored code verbatim; tolerate stray whitespace and lower-case keyboard layouts. */

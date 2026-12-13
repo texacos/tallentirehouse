@@ -281,6 +281,13 @@
       "when": 1797162568268,
       "tag": "0039_separate_exact_stock_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797162925874,
+      "tag": "0040_enforce_one_decimal_metres",
+      "breakpoints": true
     }
   ]
 }

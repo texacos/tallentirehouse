@@ -10,8 +10,9 @@ describe("split stock transfers", () => {
     expect(validTransferQuantity(0, "metre", 253)).toBe(false);
     expect(validTransferQuantity(-23, "metre", 253)).toBe(false);
   });
-  it("allows fractional fabric lengths but only whole pieces", () => {
+  it("allows one-decimal fabric lengths but only whole pieces", () => {
     expect(validTransferQuantity(0.5, "metre", 23)).toBe(true);
+    expect(validTransferQuantity(0.55, "metre", 23)).toBe(false);
     expect(validTransferQuantity(0.5, "piece", 23)).toBe(false);
   });
 });

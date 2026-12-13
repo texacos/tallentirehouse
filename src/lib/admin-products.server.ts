@@ -1,6 +1,7 @@
 // Server-only helpers for the admin products dashboard.
 // Imported by admin-products.functions.ts (never by client code directly).
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { roundMetres } from "./stock-quantity";
 import {
   adminProductSchema,
   adminVariantSchema,
@@ -450,7 +451,7 @@ export function bulkPatch(
           else next = action.mode === "increase" ? cur + action.value : cur - action.value;
           next = Math.max(0, next);
           if (!validSimpleProductStock(next, stockUnit)) {
-            throw new Error(`${product.name}: ${stockUnit === "metre" ? "use at most three decimal places for metres" : "piece stock must be a whole number"}`);
+            throw new Error(`${product.name}: ${stockUnit === "metre" ? "use at most one decimal place for metres" : "piece stock must be a whole number"}`);
           }
           return { ...v, stock: next };
         });
@@ -462,7 +463,7 @@ export function bulkPatch(
       else next = action.mode === "increase" ? cur + action.value : cur - action.value;
       next = Math.max(0, next);
       if (!validSimpleProductStock(next, stockUnit)) {
-        throw new Error(`${product.name}: ${stockUnit === "metre" ? "use at most three decimal places for metres" : "piece stock must be a whole number"}`);
+        throw new Error(`${product.name}: ${stockUnit === "metre" ? "use at most one decimal place for metres" : "piece stock must be a whole number"}`);
       }
       return { stock: Math.round(next), stock_exact: next };
     }
@@ -618,7 +619,7 @@ async function withLiveStock(supabase: Db, rows: AdminProduct[]): Promise<AdminP
       const variants = p.variants.map((v) =>
         v.sku && avail.has(v.sku) ? { ...v, stock: avail.get(v.sku)! } : v,
       );
-      return { ...p, variants, total_stock: variants.reduce((n, v) => n + (Number(v.stock) || 0), 0) };
+      return { ...p, variants, total_stock: roundMetres(variants.reduce((n, v) => n + (Number(v.stock) || 0), 0)) };
     }
     if (p.sku && avail.has(p.sku)) {
       const stock = avail.get(p.sku)!;
