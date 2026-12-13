@@ -28,8 +28,7 @@ Garment names stay out of the menu; they appear as photo tiles on category pages
 - /clothing — Taylored Living landing: campaign photo, intro text, photo links to Women, Men, Loungewear, Shawls & Scarves, Bespoke.
 - Women / Men / each garment category page: photo tiles of the styles in it, then a product grid.
 - Garment style pages as in section 1.
-- Our Clothing Story: About Taylored Living and A Family Thread (text editable later; I'll start with placeholders you replace).
-- Menu: SHOP › Clothing dropdown laid out as above on desktop, and a tap-to-open list on mobile. Top menu stays SHOP / OUR STORY / INTERIOR DESIGN / VISIT (Interior Design added as a simple page).
+- Menu: SHOP › Clothing dropdown laid out as above on desktop, and a tap-to-open list on mobile. Top menu stays SHOP / OUR STORY / INTERIOR DESIGN / VISIT.
 - Empty categories and styles are hidden automatically; the word "unisex" is never used.
 - Editorial look: large photography, clean type, balanced spacing.
 
@@ -41,15 +40,18 @@ No change to how the till sells; clothing appears in the till's Clothing categor
 
 ## What I need from you
 - Taylored Living logo and campaign/garment photos (or confirm I should reuse images from tallentirehouse.com).
-- Style descriptions, name stories and measurements — I'll create the 23 named styles with empty text you fill in Admin, unless you send the text.
-- Text for About Taylored Living, A Family Thread and Interior Design.
+- Style descriptions, name stories and measurements — I'll create the 23 named styles (each sitting under its garment category, e.g. Dresses › Jo Dress, Esme Dress, Fiona Sundress, Priscilla Kaftan; every product is one style made in a particular textile design and colour) with placeholder text you update later in Admin.
 
 ## Technical details
 - New table `garment_styles` (slug unique & fixed after creation, name, image_url, description, name_story, size_fit, measurements jsonb, category_slugs text[], is_active, sort_order); public read of active rows, admin write.
 - `products`: add nullable `garment_style_id` (FK, indexed), `label_brand text default ''`, `textile_technique text default ''`. Existing `brand` column kept as textile design (UI rename only) so `generateSku` is untouched.
 - Seed categories via migration under existing `women`/`men` with new slugs; depth trigger already enforces 3 levels.
-- Routes: `clothing.tsx`, `clothing.$category.tsx`, `clothing.style.$slug.tsx`, `clothing.story.*`, `interior-design.tsx`, `admin.styles.tsx`; product grids reuse `catalog_availability()` and `sell_online` rules.
+- Routes: `clothing.tsx`, `clothing.$category.tsx`, `clothing.style.$slug.tsx`, `admin.styles.tsx`; product grids reuse `catalog_availability()` and `sell_online` rules.
 - CSV mapping added in the existing import path through `saveProductCore`.
+
+## Later (after the clothing section is running)
+- Our Clothing Story pages: About Taylored Living and A Family Thread.
+- Interior Design page.
 
 ## Optional ideas
 - Size guide pop-up on product pages pulled from the style's measurements.
