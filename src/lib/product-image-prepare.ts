@@ -71,7 +71,7 @@ async function encode(
  * Validates a candidate product image (square, at least 1200 × 1200) and
  * produces WebP + JPEG derivatives at 400 / 700 / 1200 px.
  */
-export async function prepareProductImage(file: File): Promise<PreparedProductImage> {
+export async function prepareProductImage(file: File, preserveJpeg = false): Promise<PreparedProductImage> {
   if (file.size > MAX_PRODUCT_IMAGE_BYTES) {
     throw new ProductImageError(
       `${file.name}: file is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Maximum is 8 MB.`,
@@ -101,14 +101,17 @@ export async function prepareProductImage(file: File): Promise<PreparedProductIm
   }
 
   const derivatives: PreparedAsset[] = [];
+  const originalJpeg = preserveJpeg && sniffed === "image/jpeg" && width === PRODUCT_IMAGE_SIZE
+    ? { w: width, h: height, mime: sniffed, base64: toBase64(buf), bytes: buf.byteLength }
+    : null;
   for (const w of PRODUCT_IMAGE_WIDTHS) {
     const webp = await encode(bitmap, w, "image/webp", 0.82);
     if (webp) derivatives.push(webp);
-    const jpeg = await encode(bitmap, w, "image/jpeg", 0.82);
+    const jpeg = w === PRODUCT_IMAGE_SIZE && originalJpeg ? originalJpeg : await encode(bitmap, w, "image/jpeg", 0.82);
     if (jpeg) derivatives.push(jpeg);
   }
   // Re-encoded master: identical pixels, no EXIF/metadata carried over.
-  const master = await encode(bitmap, PRODUCT_IMAGE_SIZE, "image/jpeg", 0.92);
+  const master = originalJpeg ?? await encode(bitmap, PRODUCT_IMAGE_SIZE, "image/jpeg", 0.92);
   bitmap.close();
 
   if (!master || derivatives.length === 0) {

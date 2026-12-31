@@ -1091,6 +1091,66 @@ export type Database = {
         }
         Relationships: []
       }
+      product_photo_imports: {
+        Row: {
+          actor_id: string
+          created_at: string
+          filename: string
+          id: string
+          image_id: string
+          image_url: string
+          kind: string
+          linked_at: string | null
+          product_id: string
+          sequence: number
+          sku: string
+          source_hash: string
+          state: string
+          target_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          created_at?: string
+          filename: string
+          id?: string
+          image_id: string
+          image_url: string
+          kind: string
+          linked_at?: string | null
+          product_id: string
+          sequence: number
+          sku: string
+          source_hash: string
+          state?: string
+          target_id: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          filename?: string
+          id?: string
+          image_id?: string
+          image_url?: string
+          kind?: string
+          linked_at?: string | null
+          product_id?: string
+          sequence?: number
+          sku?: string
+          source_hash?: string
+          state?: string
+          target_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_photo_imports_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_revisions: {
         Row: {
           action: string
@@ -2624,6 +2684,10 @@ export type Database = {
         Args: { _version_id: string }
         Returns: undefined
       }
+      attach_product_photos: {
+        Args: { p_expected: Json; p_ids: string[]; p_replace: boolean }
+        Returns: Json
+      }
       catalog_availability: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -2667,6 +2731,7 @@ export type Database = {
       post_online_order_stock: { Args: { p_order: string }; Returns: undefined }
       post_till_refund: { Args: { p_refund: Json }; Returns: string }
       post_till_sale: { Args: { p_sale: Json }; Returns: string }
+      register_product_photo: { Args: { p_data: Json }; Returns: Json }
       release_order_holds: { Args: { p_order: string }; Returns: undefined }
       till_catalog: {
         Args: {

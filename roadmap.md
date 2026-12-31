@@ -39,3 +39,8 @@
 - [ ] Add campaign and garment photos and real style texts (waits on owner)
 - [ ] Our Clothing Story pages: About Taylored Living, A Family Thread (after clothing section is running)
 - [ ] Interior Design page and top-menu link (after clothing section is running)
+
+# Roadmap — Bulk Photos
+- [x] Add image-only atomic attachment, persistent duplicate/resume records, and admin-only access
+- [x] Add folder/files/drop validation, thumbnails/exclusions, ADD/confirmed REPLACE, progress/retry/CSV
+- [x] Verify controlled batch ordering, repeat/variant/unmatched behavior and unrelated-data integrity; 232 tests passed, preview uploads/CSV/phone layout and lost-response replacement recovery checked; temporary test products/files removed

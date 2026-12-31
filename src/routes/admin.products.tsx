@@ -45,6 +45,7 @@ import { ProductTable, type QuickPatch } from "@/components/admin/products/Produ
 import { BulkBar } from "@/components/admin/products/BulkBar";
 import { ProductEditor } from "@/components/admin/products/ProductEditor";
 import { ImportExportPanel } from "@/components/admin/products/ImportExportPanel";
+import { BulkPhotos } from "@/components/admin/products/BulkPhotos";
 import { CommandPalette } from "@/components/admin/products/CommandPalette";
 
 export const Route = createFileRoute("/admin/products")({
@@ -393,6 +394,7 @@ function AdminProductsPage() {
           >
             <Plus /> New product
           </Button>
+          <BulkPhotos />
         </div>
       </div>
 

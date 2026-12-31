@@ -288,6 +288,27 @@
       "when": 1797162925874,
       "tag": "0040_enforce_one_decimal_metres",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798722359302,
+      "tag": "0041_bulk_product_photos",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798722657165,
+      "tag": "0042_relink_existing_bulk_photos",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798722856577,
+      "tag": "0043_idempotent_photo_replacement_retry",
+      "breakpoints": true
     }
   ]
 }

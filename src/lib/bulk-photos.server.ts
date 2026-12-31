@@ -1,0 +1,76 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { z } from "zod";
+import { parsePhotoFilename, validatePhotoBatch, type PhotoHistory, type PhotoTarget } from "./bulk-photos";
+import { bulkPhotoCheckSchema, bulkPhotoStageSchema, bulkPhotoAttachSchema } from "./bulk-photos.schemas";
+import { decodeBase64, inspectImage } from "./hero.server";
+import { MAX_PRODUCT_IMAGE_BYTES, primaryImageUrl } from "./product-images";
+import { storeProductImage, removeProductImage } from "./product-images.server";
+type Db = SupabaseClient<any, any, any>;
+
+export async function checkBulkPhotos(db: Db, data: z.infer<typeof bulkPhotoCheckSchema>) {
+  const skus = [...new Set(data.candidates.filter((c) => !c.error && parsePhotoFilename(c.filename)?.sku === c.sku).map((c) => c.sku))];
+  if (!skus.length) return validatePhotoBatch(data.candidates, [], [], data.replace);
+  const products = await db.from("products").select("id,sku,name,images").in("sku", skus);
+  const variants = await db.from("product_variants").select("id,product_id,sku,image,products(name)").in("sku", skus).eq("is_active", true).eq("is_default", false);
+  if (products.error || variants.error) throw new Error("Could not match photographs. Please validate again.");
+  const targets: PhotoTarget[] = [
+    ...(products.data ?? []).map((p: any) => ({ kind: "product" as const, id: p.id, productId: p.id, sku: p.sku, name: p.name, images: p.images ?? [], expected: p.images ?? [] })),
+    ...(variants.data ?? []).map((v: any) => ({ kind: "variant" as const, id: v.id, productId: v.product_id, sku: v.sku, name: v.products?.name ?? v.sku, images: v.image ? [v.image] : [], expected: v.image ?? "" })),
+  ];
+  if (!targets.length) return validatePhotoBatch(data.candidates, targets, [], data.replace);
+  const names = [...new Set(data.candidates.filter((c) => parsePhotoFilename(c.filename)).map((c) => c.filename))];
+  const hashes = [...new Set(data.candidates.map((c) => c.hash))];
+  const history: PhotoHistory[] = [];
+  let cursor = "";
+  for (;;) {
+    let query = db.from("product_photo_imports").select("id,target_id,kind,filename,source_hash,image_url,state").in("product_id", [...new Set(targets.map((t) => t.productId))])
+      .or(`filename.in.(${names.join(",")}),source_hash.in.(${hashes.join(",")})`).order("id").limit(500);
+    if (cursor) query = query.gt("id", cursor);
+    const result = await query;
+    if (result.error) throw new Error("Could not check previous photo uploads.");
+    if (!result.data?.length) break;
+    history.push(...result.data as PhotoHistory[]);
+    cursor = result.data[result.data.length - 1].id;
+  }
+  return validatePhotoBatch(data.candidates, targets, history, data.replace);
+}
+
+export async function stageBulkPhoto(db: Db, data: z.infer<typeof bulkPhotoStageSchema>, actorId: string) {
+  const parsed = parsePhotoFilename(data.prepared.filename);
+  if (!parsed || parsed.sku !== data.target.sku) throw new Error("Filename must match the exact SKU.");
+  const bytes = decodeBase64(data.source);
+  const info = inspectImage(bytes);
+  if (bytes.byteLength > MAX_PRODUCT_IMAGE_BYTES || !info || info.mime !== "image/jpeg" || info.width !== info.height || info.width < 1200) throw new Error("Photographs must be square JPEGs, at least 1200 × 1200 pixels, and at most 8 MB.");
+  const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  if (hash !== data.hash) throw new Error("Photo content changed since validation. Validate again.");
+  if (info.width === 1200 && (data.prepared.master.base64 !== data.source || !data.prepared.derivatives.some((d) => d.w === 1200 && d.mime === "image/jpeg" && d.base64 === data.source))) throw new Error("The original 1200px JPEG must be preserved exactly.");
+  // Recheck the target using current rows, not client display information.
+  const target = data.target.kind === "product"
+    ? await db.from("products").select("id").eq("id", data.target.id).eq("sku", parsed.sku).maybeSingle()
+    : await db.from("product_variants").select("id").eq("id", data.target.id).eq("product_id", data.target.productId).eq("sku", parsed.sku).eq("is_active", true).eq("is_default", false).maybeSingle();
+  if (target.error || !target.data || (data.target.kind === "product" && data.target.id !== data.target.productId)) throw new Error("Product or variant changed. Validate again.");
+  const previous = await db.from("product_photo_imports").select("id,source_hash,filename,image_id,image_url,state").eq("target_id", data.target.id).eq("kind", data.target.kind).or(`filename.eq.${data.prepared.filename},source_hash.eq.${hash}`);
+  if (previous.error) throw new Error("Could not check earlier uploads.");
+  if (previous.data?.some((r: any) => r.filename === data.prepared.filename && r.source_hash !== hash)) throw new Error("Filename previously uploaded with different content.");
+  const existing = previous.data?.find((r: any) => r.source_hash === hash);
+  if (existing) return { status: existing.state as "staged" | "linked", id: existing.id as string, url: existing.image_url as string, imageId: existing.image_id as string };
+  const id = crypto.randomUUID();
+  await storeProductImage(db, id, data.prepared.master, data.prepared.derivatives);
+  // Registration locks the product, preventing concurrent uploads from creating duplicate references.
+  const result = await db.rpc("register_product_photo", { p_data: { product_id: data.target.productId, target_id: data.target.id, kind: data.target.kind, sku: parsed.sku, filename: data.prepared.filename, sequence: parsed.sequence, source_hash: hash, image_id: id, image_url: primaryImageUrl(id), actor_id: actorId } });
+  if (result.error) {
+    // A lost response could follow a successful commit: leave the stored file for a safe retry.
+    throw new Error("Could not register the photograph. Retry to check whether it was saved.");
+  }
+  const value = result.data as { status: "staged" | "linked" | "conflict"; id: string; url: string; imageId: string; message?: string };
+  if (value.imageId !== id) await removeProductImage(db, id);
+  if (value.status === "conflict") throw new Error(value.message ?? "Filename conflict.");
+  return value;
+}
+
+export async function attachBulkPhotos(db: Db, data: z.infer<typeof bulkPhotoAttachSchema>) {
+  if (data.replace && !data.confirmed) throw new Error("Confirm replacement before uploading.");
+  const result = await db.rpc("attach_product_photos", { p_ids: data.ids, p_replace: data.replace, p_expected: data.expected });
+  if (result.error) throw new Error(result.error.message ?? "Could not attach photographs. Retry to resume safely.");
+  return result.data as { status: "linked"; count: number };
+}

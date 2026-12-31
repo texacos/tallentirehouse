@@ -1,0 +1,228 @@
+import { useEffect, useRef, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { FolderOpen, Images, Download, Loader2, Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { adminCheckBulkPhotos, adminStageBulkPhoto, adminAttachBulkPhotos } from "@/lib/bulk-photos.functions";
+import { MAX_BULK_PHOTOS, parsePhotoFilename, photoReportCsv, type PhotoCandidate, type PhotoValidation } from "@/lib/bulk-photos";
+import { prepareProductImage } from "@/lib/product-image-prepare";
+import { MAX_PRODUCT_IMAGE_BYTES } from "@/lib/product-images";
+
+type Row = PhotoCandidate & PhotoValidation & {
+  key: number; file: File; thumbnail: string; included: boolean;
+  phase?: "storing" | "staged" | "uploaded" | "failed"; stagedId?: string; url?: string;
+};
+function base64(buffer: ArrayBuffer) {
+  const bytes = new Uint8Array(buffer);
+  let text = "";
+  for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return btoa(text);
+}
+async function examine(file: File, key: number): Promise<Row> {
+  const parsed = parsePhotoFilename(file.name);
+  const row: Row = { key, file, thumbnail: "", included: true, filename: file.name, hash: "0".repeat(64), sku: parsed?.sku ?? "", sequence: parsed?.sequence ?? 1, error: "", status: "invalid", message: "Not validated" };
+  if (!parsed) { row.error = "Use the exact SKU followed by _01.jpg, _02.jpg, etc."; return row; }
+  if (file.size > MAX_PRODUCT_IMAGE_BYTES) { row.error = "File exceeds the 8 MB limit."; return row; }
+  try {
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    if (bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255) throw new Error("The file must contain a JPEG photograph.");
+    row.hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", buffer))].map((n) => n.toString(16).padStart(2, "0")).join("");
+    const image = await createImageBitmap(new Blob([buffer], { type: "image/jpeg" }));
+    const { width, height } = image;
+    image.close();
+    if (width !== height || width < 1200) throw new Error(`Expected square 1200+ px; received ${width} × ${height} px.`);
+    row.thumbnail = URL.createObjectURL(file);
+  } catch (error) { row.error = error instanceof Error ? error.message : "Could not read this photograph."; }
+  return row;
+}
+
+export function BulkPhotos() {
+  const [open, setOpen] = useState(false);
+  return <>
+    <Button variant="outline" onClick={() => setOpen(true)}><Images /> Bulk Photos</Button>
+    {open && <BulkPhotosDialog onClose={() => setOpen(false)} />}
+  </>;
+}
+
+function BulkPhotosDialog({ onClose }: { onClose: () => void }) {
+  const [rows, setRows] = useState<Row[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [validated, setValidated] = useState(false);
+  const [replace, setReplace] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const filesInput = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
+  const urls = useRef<string[]>([]);
+  const queryClient = useQueryClient();
+  const checkFn = useServerFn(adminCheckBulkPhotos);
+  const stageFn = useServerFn(adminStageBulkPhoto);
+  const attachFn = useServerFn(adminAttachBulkPhotos);
+  const check = useMutation({ mutationFn: checkFn });
+  const stage = useMutation({ mutationFn: stageFn });
+  const attach = useMutation({ mutationFn: attachFn });
+  useEffect(() => () => { for (const url of urls.current) URL.revokeObjectURL(url); }, []);
+
+  async function selectFiles(files: File[]) {
+    if (busy) return;
+    if (files.length > MAX_BULK_PHOTOS) { setNotice(`Select at most ${MAX_BULK_PHOTOS} photographs per batch. No files were selected.`); return; }
+    setBusy(true); setValidated(false); setConfirmed(false); setNotice("Reading photographs — nothing is uploaded yet.");
+    for (const url of urls.current) URL.revokeObjectURL(url);
+    urls.current = [];
+    const next: Row[] = [];
+    try {
+      for (const [key, file] of files.entries()) {
+        const row = await examine(file, key);
+        if (row.thumbnail) urls.current.push(row.thumbnail);
+        next.push(row);
+      }
+      setRows(next); setNotice("Photographs selected. Validate the batch before uploading.");
+    } finally { setBusy(false); }
+  }
+
+  async function validate() {
+    setBusy(true); setNotice("Checking exact SKUs and previous uploads — no photographs are being uploaded.");
+    try {
+      const included = rows.filter((r) => r.included);
+      const result = await check.mutateAsync({ data: { candidates: included.map(({ filename, hash, sku, sequence, error }) => ({ filename, hash, sku, sequence, error })), replace } });
+      const byKey = new Map(included.map((r, index) => [r.key, result[index]]));
+      setRows((old) => old.map((r) => {
+        const v = byKey.get(r.key);
+        return v ? { ...r, ...v, phase: undefined, stagedId: v.resume?.id, url: v.resume?.image_url } : r;
+      }));
+      setValidated(true); setNotice("Validation complete. Review matches and exclusions, then confirm the upload.");
+    } catch (error) { setValidated(false); setNotice(error instanceof Error ? error.message : "Validation failed. Please try again."); }
+    finally { setBusy(false); }
+  }
+
+  const update = (key: number, patch: Partial<Row>) => setRows((old) => old.map((r) => r.key === key ? { ...r, ...patch } : r));
+  async function upload(onlyKey?: number) {
+    if (!validated || (replace && !confirmed)) return;
+    const eligible = rows.filter((r) => r.included && r.status === "ready" && r.phase !== "uploaded");
+    const groups = new Map<string, Row[]>();
+    for (const row of eligible) {
+      if (!row.target) continue;
+      const key = `${row.target.kind}:${row.target.id}`;
+      groups.set(key, [...(groups.get(key) ?? []), { ...row }]);
+    }
+    const batches = [...groups.values()].filter((group) => onlyKey === undefined || group.some((r) => r.key === onlyKey));
+    if (!batches.length) return;
+    setBusy(true); setNotice("Uploading. Keep this window open; stored photographs can be resumed if interrupted.");
+    let cursor = 0;
+    async function worker() {
+      while (cursor < batches.length) {
+        const group = batches[cursor++].sort((a, b) => a.sequence - b.sequence || a.filename.localeCompare(b.filename));
+        const target = group[0].target!;
+        let failed = false;
+        for (const row of group) {
+          try {
+            if (!row.stagedId) {
+              update(row.key, { phase: "storing", message: "Saving photograph…" });
+              const prepared = await prepareProductImage(row.file, true);
+              const result = await stage.mutateAsync({ data: { target, hash: row.hash, source: base64(await row.file.arrayBuffer()), prepared } });
+              row.stagedId = result.id; row.url = result.url;
+            }
+            update(row.key, { phase: "staged", stagedId: row.stagedId, url: row.url, message: "Stored; waiting to attach this product’s photographs in order." });
+          } catch (error) {
+            failed = true;
+            update(row.key, { phase: "failed", message: error instanceof Error ? error.message : "Upload failed. Retry this photograph." });
+          }
+        }
+        if (failed) {
+          for (const row of group.filter((r) => r.stagedId)) update(row.key, { phase: "failed", message: "Stored safely. Retry after the failed photograph to attach this group in order." });
+          continue;
+        }
+        try {
+          await attach.mutateAsync({ data: { ids: group.map((r) => r.stagedId!), replace, confirmed, expected: target.expected } });
+          for (const row of group) update(row.key, { phase: "uploaded", url: row.url, message: "Successfully attached." });
+          await queryClient.invalidateQueries({ queryKey: ["admin-products"] });
+          await queryClient.invalidateQueries({ queryKey: ["products"] });
+          await queryClient.invalidateQueries({ queryKey: ["product-inventory"] });
+          await queryClient.invalidateQueries({ queryKey: ["till-catalog"] });
+        } catch (error) {
+          for (const row of group) update(row.key, { phase: "failed", message: error instanceof Error ? error.message : "Could not attach this group. Retry safely." });
+        }
+      }
+    }
+    try { await Promise.all([worker(), worker()]); setNotice("Batch finished. Review the results; failed photographs can be retried without re-uploading stored files."); }
+    finally { setBusy(false); }
+  }
+
+  function downloadReport() {
+    const csv = photoReportCsv(rows.map((r) => ({ filename: r.filename, sku: r.target?.sku ?? "", name: r.target?.name ?? "", status: !r.included ? "excluded" : r.phase ?? r.status, url: r.url ?? r.resume?.image_url ?? "", message: !r.included ? "Excluded by user" : r.error || r.message })));
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a"); link.href = url; link.download = "bulk-photo-results.csv";
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+  const ready = rows.filter((r) => r.included && r.status === "ready" && r.phase !== "uploaded").length;
+  const succeeded = rows.filter((r) => r.phase === "uploaded").length;
+  const skipped = rows.filter((r) => !r.included || (r.status !== "ready" && r.phase !== "uploaded")).length;
+  const failed = rows.filter((r) => r.phase === "failed").length;
+
+  return <Dialog open onOpenChange={(value) => { if (!value && !busy) onClose(); }}>
+    <DialogContent className="flex max-h-[92dvh] w-[calc(100%_-_2rem)] max-w-5xl flex-col gap-4 overflow-hidden p-4 sm:p-6">
+      <div className="pr-8"><DialogTitle className="font-display text-2xl">Bulk Photos</DialogTitle>
+        <DialogDescription className="mt-2">Match square JPEG photographs to exact product or variant SKUs. Up to 100 files per batch, 8 MB each.</DialogDescription></div>
+      <div className="min-h-0 space-y-4 overflow-y-auto pr-1">
+        <div className={`rounded-md border-2 border-dashed p-5 text-center ${dragging ? "border-primary bg-accent" : "border-border bg-muted/20"}`}
+          onDragOver={(event) => { event.preventDefault(); if (!busy) setDragging(true); }} onDragLeave={() => setDragging(false)}
+          onDrop={(event) => { event.preventDefault(); setDragging(false); void selectFiles([...event.dataTransfer.files]); }}>
+          <Upload className="mx-auto mb-2 size-6 text-muted-foreground" />
+          <p className="text-sm">Drop photographs here, or select files or a folder.</p>
+          <p className="mt-1 text-xs text-muted-foreground">SKU_01.jpg, SKU_02.jpg… · VARIANT-SKU_01.jpg · square 1200+ px</p>
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => filesInput.current?.click()}><Images /> Select photographs</Button>
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => folderInput.current?.click()}><FolderOpen /> Select folder</Button>
+          </div>
+          <input ref={filesInput} aria-label="Photograph files" type="file" accept="image/jpeg" multiple hidden onChange={(event) => { void selectFiles([...event.target.files ?? []]); event.target.value = ""; }} />
+          <input ref={folderInput} aria-label="Photograph folder" type="file" multiple hidden {...{ webkitdirectory: "", directory: "" }} onChange={(event) => { void selectFiles([...event.target.files ?? []]); event.target.value = ""; }} />
+        </div>
+        <fieldset disabled={busy} className="rounded-md border border-border p-3">
+          <legend className="px-1 text-sm font-medium">Existing photographs</legend>
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            <label className="flex items-center gap-2"><input type="radio" name="photo-mode" checked={!replace} onChange={() => { setReplace(false); setConfirmed(false); setValidated(false); }} /> ADD — keep existing pictures</label>
+            <label className="flex items-center gap-2"><input type="radio" name="photo-mode" checked={replace} onChange={() => { setReplace(true); setConfirmed(false); setValidated(false); }} /> REPLACE — replace matched pictures</label>
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">ADD preserves existing order and appends incoming photos by number. Variants have one photo; existing variant photos are skipped in ADD.</p>
+          {replace && <div className="mt-3 rounded border border-destructive/40 p-3 text-sm">
+            <p>Warning: REPLACE removes the existing picture references for each successfully uploaded product or variant. Other product information stays unchanged.</p>
+            <label className="mt-2 flex items-start gap-2"><Checkbox aria-label="Confirm replacing existing pictures" checked={confirmed} onCheckedChange={(v) => setConfirmed(v === true)} /><span>I confirm replacing existing pictures for the matched items.</span></label>
+          </div>}
+        </fieldset>
+        {rows.length > 0 && <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-medium">{rows.length} photographs · {ready} ready · {succeeded} uploaded · {skipped} skipped · {failed} failed</p>
+            <Button variant="outline" size="sm" disabled={busy || !rows.some((r) => r.included)} onClick={() => void validate()}>Validate batch</Button></div>
+          <div className="space-y-2" aria-label="Photo validation report">
+            {rows.map((row) => <div key={row.key} data-testid={`photo-row-${row.key}`} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-md border border-border p-3 sm:grid-cols-[auto_56px_minmax(0,1fr)_auto]">
+              <Checkbox className="mt-2" aria-label={`Include ${row.filename}`} disabled={busy || row.phase === "uploaded"} checked={row.included} onCheckedChange={(v) => { update(row.key, { included: v === true }); setValidated(false); }} />
+              {row.thumbnail ? <img src={row.thumbnail} alt="" width={56} height={56} loading="lazy" className="hidden size-14 rounded object-contain sm:block" /> : <div className="hidden size-14 items-center justify-center rounded bg-muted sm:flex"><Images className="size-5 text-muted-foreground" /></div>}
+              <div className="min-w-0 break-words text-sm">
+                <p className="font-medium break-all">{row.filename}</p>
+                {row.target && <p className="mt-1">{row.target.name} · <span className="font-mono">{row.target.sku}</span> · {row.target.kind} · {row.target.images.length} existing {row.target.images.length === 1 ? "photo" : "photos"}</p>}
+                <p className={`mt-1 ${row.error || row.phase === "failed" || row.status === "conflict" || row.status === "unmatched" ? "text-destructive" : "text-muted-foreground"}`}>{!row.included ? "Excluded — validate again to update the remaining matches." : row.error || row.message}</p>
+              </div>
+              <div className="col-start-2 flex items-center gap-2 text-xs sm:col-start-auto">
+                {row.phase === "storing" && <Loader2 className="size-4 animate-spin" />}
+                <span className="rounded bg-muted px-2 py-1">{!row.included ? "excluded" : row.phase ?? row.status}</span>
+                {row.phase === "failed" && <Button size="sm" variant="outline" disabled={busy || !validated || (replace && !confirmed)} onClick={() => void upload(row.key)}>Retry</Button>}
+              </div>
+            </div>)}
+          </div>
+        </div>}
+      </div>
+      <div className="shrink-0 border-t border-border pt-3">
+        <p role="status" className="mb-3 text-sm text-muted-foreground">{notice || "No photographs selected. Validation does not upload anything."}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button variant="outline" disabled={!rows.length || busy} onClick={downloadReport}><Download /> Download CSV report</Button>
+          <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy} onClick={onClose}>Close</Button>
+            <Button disabled={busy || !validated || !ready || (replace && !confirmed)} onClick={() => void upload()}>{busy ? <Loader2 className="animate-spin" /> : <Upload />}{failed ? "Retry failed photographs" : `Upload ${ready} photographs`}</Button></div>
+        </div>
+      </div>
+    </DialogContent>
+  </Dialog>;
+}
