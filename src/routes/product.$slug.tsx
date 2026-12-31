@@ -1,6 +1,10 @@
 import { RichText } from "@/components/RichText";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { adminPreviewProduct } from "@/lib/admin-products.functions";
+import { useAuth } from "@/lib/auth";
 import { Minus, Plus, Loader2 } from "lucide-react";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -24,9 +28,17 @@ import { ProductImage } from "@/components/site/ProductImage";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export const Route = createFileRoute("/product/$slug")({
-  head: ({ params }) => ({
+  validateSearch: (search: Record<string, unknown>): { preview?: boolean } =>
+    search["preview"] === true || search["preview"] === "true" ? { preview: true } : {},
+  head: ({ params, match }) => ({
     meta: [
       { title: `${params.slug.replace(/-/g, " ")} — Tallentire House` },
+      { name: "description", content: "Discover handcrafted textiles and home accessories from Tallentire House." },
+      { property: "og:title", content: `${params.slug.replace(/-/g, " ")} — Tallentire House` },
+      { property: "og:description", content: "Handcrafted textiles and home accessories from Tallentire House." },
+      { property: "og:type", content: "product" },
+      { name: "twitter:card", content: "summary" },
+      ...(match.search.preview ? [{ name: "robots", content: "noindex, nofollow" }] : []),
     ],
   }),
   loader: ({ context }) => context.queryClient.ensureQueryData(productsQueryOptions),
@@ -129,10 +141,22 @@ function ProductInfoTabs({ product }: { product: Product }) {
 
 function ProductPage() {
   const { slug } = Route.useParams();
+  const { preview = false } = Route.useSearch();
+  const { isAdmin, loading, user } = useAuth();
+  const fetchPreview = useServerFn(adminPreviewProduct);
+  const previewQuery = useQuery({
+    queryKey: ["admin-product-preview", user?.id, slug],
+    queryFn: () => fetchPreview({ data: { slug } }),
+    enabled: preview && isAdmin && !loading,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
   const allProducts = useProducts();
   const categoryTree = useCategoryTree();
   const unitOf = categoryTree.unitOf;
-  const product = useProduct(slug);
+  const publicProduct = useProduct(slug);
+  const product = preview ? (isAdmin ? previewQuery.data : undefined) : publicProduct;
   const { productShippingNote: shippingNote } = useSiteSettings();
 
 
@@ -152,6 +176,17 @@ function ProductPage() {
   const [email, setEmail] = useState("");
   const [submittingRestock, setSubmittingRestock] = useState(false);
   const [restockSent, setRestockSent] = useState(false);
+
+  if (preview && (loading || (isAdmin && previewQuery.isPending))) {
+    return <p className="mx-auto max-w-3xl px-6 py-32 text-center" role="status">Loading product preview…</p>;
+  }
+
+  if (preview && (!isAdmin || previewQuery.isError)) {
+    return <div className="mx-auto max-w-3xl px-6 py-32 text-center">
+      <h1 className="font-display text-3xl">Product preview unavailable</h1>
+      <p className="mt-4">{!isAdmin ? "Sign in with your admin account to preview this product." : "Could not load the preview. Please try again from Products."}</p>
+    </div>;
+  }
 
   if (!product) {
     return (
@@ -221,6 +256,7 @@ function ProductPage() {
 
   return (
     <div>
+      {preview && <p role="status" className="border-b border-border bg-muted px-6 py-4 text-center text-sm">Admin preview — this does not publish the product. Purchases are disabled.</p>}
       <div className="border-b border-border">
         <nav aria-label="Breadcrumb" className="mx-auto max-w-7xl px-6 lg:px-10 py-4 text-[11px] uppercase tracking-[0.22em] text-foreground/60">
           <Link to="/" className="hover:text-foreground">Home</Link>
@@ -338,7 +374,9 @@ function ProductPage() {
             )}
 
             {/* Add to cart OR restock form */}
-            {canAdd ? (
+            {preview ? (
+              <p className="mt-10 text-sm text-muted-foreground">Preview only — return to Products to edit or publish this item.</p>
+            ) : canAdd ? (
               <>
                 <div className="mt-10 flex items-stretch gap-3">
                   <div className="inline-flex items-center border border-foreground">

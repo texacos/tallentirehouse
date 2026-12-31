@@ -193,7 +193,7 @@ export function ProductEditor({
       toast.error("Please fix the highlighted fields before previewing");
       return;
     }
-    const url = `${window.location.origin}/product/${values.slug}`;
+    const url = `${window.location.origin}/product/${encodeURIComponent(values.slug)}?preview=true`;
     if (win) win.location.href = url;
     else window.open(url, "_blank");
   };

@@ -19,6 +19,7 @@ import {
 } from "./admin-products.types";
 import {
   assertAdmin,
+  readProductPreview,
   bulkPatch,
   computeMeta,
   copySlug,
@@ -51,6 +52,17 @@ export const adminListProducts = createServerFn({ method: "POST" })
     const db = loose(context.supabase);
     await assertAdmin(db, context.userId);
     return queryProducts(db, data);
+  });
+
+/** Private preview: never add drafts to the public catalogue. */
+export const adminPreviewProduct = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ slug: z.string() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { setResponseHeader } = await import("@tanstack/react-start/server");
+    setResponseHeader("Cache-Control", "private, no-store");
+    const db = loose(context.supabase);
+    return readProductPreview(db, context.userId, data.slug);
   });
 
 export const adminProductMeta = createServerFn({ method: "POST" })

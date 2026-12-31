@@ -40,6 +40,26 @@ export async function assertAdmin(supabase: Db, userId: string): Promise<void> {
   if (!data) throw new Error("Not authorised");
 }
 
+/** Read only display fields, after checking the caller's actual admin role. */
+export async function readProductPreview(db: Db, userId: string, slug: string) {
+  await assertAdmin(db, userId);
+  const { data: row, error } = await db.from("products")
+    .select("slug,name,sku,price,weight_kg,colour,description,care_instructions,dimensions,how_we_make_it,categories,garment_style_id,images,variants,stock,stock_exact")
+    .eq("slug", slug).maybeSingle();
+  if (error) throw new Error("Could not load the product preview");
+  if (!row) return null;
+  const product = mapRow(row);
+  return {
+    slug: product.slug, name: product.name, sku: product.sku,
+    price: product.price, weight_kg: product.weight_kg, colour: product.colour,
+    description: product.description, care_instructions: product.care_instructions,
+    dimensions: product.dimensions, how_we_make_it: product.how_we_make_it,
+    categories: product.categories, garment_style_id: product.garment_style_id,
+    images: product.images, stock: product.stock,
+    variants: product.variants.map(({ size, sku, price, stock }) => ({ size, sku, price, stock })),
+  };
+}
+
 function num(v: unknown, fallback = 0): number {
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
