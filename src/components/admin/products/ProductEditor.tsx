@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { defaultProductLocation, productLocationValue, PRODUCT_LOCATIONS } from "@/lib/product-location";
 import { formatStockQuantity } from "@/lib/stock-quantity";
@@ -184,18 +185,16 @@ export function ProductEditor({
     onClose();
   };
 
+  // Shown inside this page: a new browser tab can lose the sign-in when the
+  // admin runs embedded (browsers keep embedded and top-level storage apart).
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const preview = async () => {
-    // Open synchronously so the popup blocker allows it.
-    const win = window.open("", "_blank");
     const ok = await commit(true);
     if (!ok) {
-      win?.close();
       toast.error("Please fix the highlighted fields before previewing");
       return;
     }
-    const url = `${window.location.origin}/product/${encodeURIComponent(values.slug)}?preview=true`;
-    if (win) win.location.href = url;
-    else window.open(url, "_blank");
+    setPreviewUrl(`/product/${encodeURIComponent(values.slug)}?preview=true`);
   };
 
   const remove = async () => {
@@ -284,6 +283,17 @@ export function ProductEditor({
           <Button variant="outline" onClick={() => void preview()} disabled={save.isPending}>
             <ExternalLink /> Preview
           </Button>
+          <Dialog open={previewUrl !== null} onOpenChange={(open) => { if (!open) setPreviewUrl(null); }}>
+            <DialogContent className="flex h-[92vh] w-[96vw] max-w-6xl flex-col gap-0 p-0">
+              <DialogHeader className="border-b border-border px-5 py-3 text-left">
+                <DialogTitle className="font-display text-xl">Product preview</DialogTitle>
+                <DialogDescription>How this product looks on the website. Close to return to editing.</DialogDescription>
+              </DialogHeader>
+              {previewUrl && (
+                <iframe src={previewUrl} title="Product preview" className="min-h-0 w-full flex-1 border-0" />
+              )}
+            </DialogContent>
+          </Dialog>
           {initial && (
             <Button
               variant="destructive"
