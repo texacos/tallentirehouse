@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { ProductView } from "@/components/site/ProductView";
 import { BarcodePreview } from "./BarcodePreview";
 import { FormattedTextarea } from "./FormattedTextarea";
 import { toast } from "sonner";
@@ -29,6 +30,7 @@ import { useCategoryTree } from "@/lib/categories";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { adminListGarmentStyles } from "@/lib/garment-styles.functions";
+import { adminPreviewProduct } from "@/lib/admin-products.functions";
 import {
   PRODUCT_STATUSES,
   STATUS_LABEL,
@@ -185,16 +187,25 @@ export function ProductEditor({
     onClose();
   };
 
-  // Shown inside this page: a new browser tab can lose the sign-in when the
-  // admin runs embedded (browsers keep embedded and top-level storage apart).
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  // Shown inside this page from one small request: a new tab or an embedded
+  // copy of the site has to start the whole shop again and sign in afresh.
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const fetchPreview = useServerFn(adminPreviewProduct);
+  const previewQuery = useQuery({
+    queryKey: ["admin-product-preview", values.slug],
+    queryFn: () => fetchPreview({ data: { slug: values.slug } }),
+    enabled: previewOpen,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
   const preview = async () => {
     const ok = await commit(true);
     if (!ok) {
       toast.error("Please fix the highlighted fields before previewing");
       return;
     }
-    setPreviewUrl(`/product/${encodeURIComponent(values.slug)}?preview=true`);
+    setPreviewOpen(true);
   };
 
   const remove = async () => {
@@ -283,15 +294,32 @@ export function ProductEditor({
           <Button variant="outline" onClick={() => void preview()} disabled={save.isPending}>
             <ExternalLink /> Preview
           </Button>
-          <Dialog open={previewUrl !== null} onOpenChange={(open) => { if (!open) setPreviewUrl(null); }}>
+          <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
             <DialogContent className="flex h-[92vh] w-[96vw] max-w-6xl flex-col gap-0 p-0">
               <DialogHeader className="border-b border-border px-5 py-3 text-left">
                 <DialogTitle className="font-display text-xl">Product preview</DialogTitle>
                 <DialogDescription>How this product looks on the website. Close to return to editing.</DialogDescription>
               </DialogHeader>
-              {previewUrl && (
-                <iframe src={previewUrl} title="Product preview" className="min-h-0 w-full flex-1 border-0" />
-              )}
+              {/* Links are switched off so a click cannot leave the editor. */}
+              <div
+                className="min-h-0 flex-1 overflow-y-auto"
+                onClickCapture={(e) => {
+                  if (e.target instanceof Element && e.target.closest("a")) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }
+                }}
+              >
+                {previewQuery.isFetching ? (
+                  <p role="status" className="px-6 py-24 text-center text-sm text-muted-foreground">Loading product preview…</p>
+                ) : previewQuery.data ? (
+                  <Suspense fallback={<p role="status" className="px-6 py-24 text-center text-sm text-muted-foreground">Loading product preview…</p>}>
+                    <ProductView key={previewQuery.dataUpdatedAt} product={previewQuery.data} preview />
+                  </Suspense>
+                ) : (
+                  <p role="alert" className="px-6 py-24 text-center text-sm">Could not load the preview. Please try again.</p>
+                )}
+              </div>
             </DialogContent>
           </Dialog>
           {initial && (
