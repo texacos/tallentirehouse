@@ -1,5 +1,6 @@
 // Server-only checkout helpers: pricing, order creation and settlement.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { shippingWeightFor } from "./products";
 import { quoteShippingFor } from "./shipping-quote.server";
 import { fetchPaymentIntent, mapStatus } from "./ziina.server";
 
@@ -87,7 +88,7 @@ export async function priceBasket(
       );
     }
     const unit = money(Number(variant?.price ?? p.price) || 0);
-    const weight = Number(variant?.weight_kg ?? p.weight_kg) || 0;
+    const weight = shippingWeightFor(p, variant);
     lines.push({
       product_id: p.id as string,
       product_slug: p.slug as string,

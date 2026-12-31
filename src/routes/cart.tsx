@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertTriangle, Minus, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useCart } from "@/lib/cart";
-import { formatPrice } from "@/lib/products";
+import { formatPrice, shippingWeightFor } from "@/lib/products";
 import { useShippingDestinations, useShippingOptions } from "@/lib/shipping";
 import { createCheckout } from "@/lib/checkout.functions";
 import { CityAutocomplete } from "@/components/site/CityAutocomplete";
@@ -57,7 +57,7 @@ function CartPage() {
   const destinationsQ = useShippingDestinations();
 
   const totalWeight = useMemo(
-    () => detailed.reduce((s, i) => s + (i.product.weight_kg ?? 0) * i.qty, 0),
+    () => detailed.reduce((s, i) => s + shippingWeightFor(i.product, i.variant) * i.qty, 0),
     [detailed],
   );
 
@@ -217,7 +217,7 @@ function CartPage() {
               <li key={product.slug + "::" + (size ?? "")} className="flex gap-5 py-6">
                 <Link to="/product/$slug" params={{ slug: product.slug }} className="shrink-0">
                   <img
-                    src={product.images[0]}
+                    src={variant?.image || product.images[0]}
                     alt={product.name}
                     width={140}
                     height={140}
@@ -246,7 +246,7 @@ function CartPage() {
                         </p>
                       )}
                       <p className="text-xs text-muted-foreground mt-1">
-                        {product.weight_kg} kg each
+                        {shippingWeightFor(product, variant)} kg each
                       </p>
                     </div>
                     <button

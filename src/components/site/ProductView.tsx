@@ -9,6 +9,7 @@ import {
   isVariable,
   displayPrice,
   isOutOfStock,
+  productGalleryImages,
   type Product,
 } from "@/lib/products";
 import { useProducts } from "@/lib/products-store";
@@ -137,6 +138,15 @@ export function ProductView({ product, preview = false }: { product: Product; pr
     if (!product || !variable || !selectedSize) return undefined;
     return product.variants.find((v) => v.size === selectedSize);
   }, [product, variable, selectedSize]);
+  const galleryImages = useMemo(() => productGalleryImages(product), [product]);
+  const activeImage = galleryImages[activeImg] ?? galleryImages[0];
+
+  const selectSize = (size: string) => {
+    setSelectedSize(size);
+    const image = product.variants.find((v) => v.size === size)?.image;
+    const imageIndex = image ? galleryImages.indexOf(image) : -1;
+    setActiveImg(imageIndex >= 0 ? imageIndex : 0);
+  };
 
   const [email, setEmail] = useState("");
   const [submittingRestock, setSubmittingRestock] = useState(false);
@@ -228,26 +238,30 @@ export function ProductView({ product, preview = false }: { product: Product; pr
           {/* Images */}
           <div>
             <div className="relative bg-muted aspect-square overflow-hidden">
-              <ProductImage
-                src={product.images[activeImg]}
-                alt={product.name}
-                priority
-                sizes="(min-width: 1024px) 50vw, 100vw"
-                className={`h-full w-full object-cover ${productOutOfStock ? "opacity-80" : ""}`}
-              />
+              {activeImage ? (
+                <ProductImage
+                  src={activeImage}
+                  alt={product.name}
+                  priority
+                  sizes="(min-width: 1024px) 50vw, 100vw"
+                  className={`h-full w-full object-cover ${productOutOfStock ? "opacity-80" : ""}`}
+                />
+              ) : (
+                <div className="flex h-full items-center justify-center text-sm text-muted-foreground">No photograph</div>
+              )}
               {productOutOfStock && (
                 <span className="absolute top-4 left-4 bg-background/95 text-foreground text-[11px] uppercase tracking-[0.22em] px-3 py-1.5 border border-border">
                   Out of stock
                 </span>
               )}
             </div>
-            {product.images.length > 1 && (
+            {galleryImages.length > 1 && (
               <div className="mt-3 grid grid-cols-5 gap-2">
-                {product.images.map((src: string, i: number) => (
+                {galleryImages.map((src: string, i: number) => (
                   <button
                     key={src}
                     onClick={() => setActiveImg(i)}
-                    className={`aspect-square overflow-hidden border ${i === activeImg ? "border-foreground" : "border-transparent opacity-70 hover:opacity-100"}`}
+                    className={`aspect-square overflow-hidden border ${src === activeImage ? "border-foreground" : "border-transparent opacity-70 hover:opacity-100"}`}
                   >
                     <ProductImage
                       src={src}
@@ -298,7 +312,7 @@ export function ProductView({ product, preview = false }: { product: Product; pr
                     return (
                       <button
                         key={v.size}
-                        onClick={() => setSelectedSize(v.size)}
+                        onClick={() => selectSize(v.size)}
                         aria-pressed={active}
                         className={`px-4 py-2 text-xs border transition ${
                           active

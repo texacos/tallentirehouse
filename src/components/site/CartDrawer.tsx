@@ -63,7 +63,7 @@ export function CartDrawer() {
                   <li key={product.slug + "::" + (size ?? "")} className="flex gap-4 py-5">
                     <Link to="/product/$slug" params={{ slug: product.slug }} onClick={closeDrawer} className="shrink-0">
                       <ProductImage
-                        src={product.images[0]}
+                        src={variant?.image || product.images[0]}
                         alt={product.name}
                         sizes="88px"
                         width={88}

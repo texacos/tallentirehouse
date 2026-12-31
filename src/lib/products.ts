@@ -7,6 +7,8 @@ export type ProductVariant = {
   sku?: string;
   price: number; // USD
   stock?: number; // units on hand for this size
+  weight_kg?: number; // shipping weight; zero or missing uses the product weight
+  image?: string;
 };
 
 export type Product = {
@@ -51,6 +53,30 @@ export const totalStock = (p: Product): number => {
 
 /** True when the whole product is out of stock (no variant/simple stock left). */
 export const isOutOfStock = (p: Product): boolean => totalStock(p) <= 0;
+
+/** Shipping weight for the selected variant, with the product weight as the unset-variant fallback. */
+export function shippingWeightFor(
+  product: Pick<Product, "weight_kg">,
+  variant?: Pick<ProductVariant, "weight_kg">,
+): number {
+  const variantWeight = Number(variant?.weight_kg);
+  if (Number.isFinite(variantWeight) && variantWeight > 0) return variantWeight;
+  const productWeight = Number(product.weight_kg);
+  return Number.isFinite(productWeight) ? Math.max(0, productWeight) : 0;
+}
+
+/** Main product photographs followed by each distinct variant photograph. */
+export function productGalleryImages(product: {
+  images: string[];
+  variants: Array<Pick<ProductVariant, "image">>;
+}): string[] {
+  const images = [...product.images];
+  for (const variant of product.variants) {
+    const image = variant.image?.trim();
+    if (image && !images.includes(image)) images.push(image);
+  }
+  return images;
+}
 
 
 export type CategoryInfo = {

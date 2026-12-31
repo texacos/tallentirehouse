@@ -56,7 +56,7 @@ export async function readProductPreview(db: Db, userId: string, slug: string) {
     dimensions: product.dimensions, how_we_make_it: product.how_we_make_it,
     categories: product.categories, garment_style_id: product.garment_style_id,
     images: product.images, stock: product.stock,
-    variants: product.variants.map(({ size, sku, price, stock }) => ({ size, sku, price, stock })),
+    variants: product.variants.map(({ size, sku, price, stock, weight_kg, image }) => ({ size, sku, price, stock, weight_kg, image })),
   };
 }
 

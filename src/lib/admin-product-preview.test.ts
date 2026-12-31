@@ -12,7 +12,8 @@ function database(admin: boolean) {
         maybeSingle: async () => ({ error: null, data: table === "user_roles"
           ? (admin ? { role: "admin" } : null)
           : { slug: "draft-cushion", name: "Draft cushion", status: "draft", sell_online: false,
-              stock: 1, cost_price: 15, supplier: "Private supplier", description: "**Details**", images: ["/cushion.jpg"] } }),
+              stock: 1, cost_price: 15, supplier: "Private supplier", description: "**Details**", images: ["/cushion.jpg"],
+              variants: [{ size: "50 x 50 cm", sku: "C-1-50", price: 39, stock: 1, weight_kg: 0.17, image: "/variant.jpg" }] } }),
       };
       return query;
     },
@@ -34,6 +35,7 @@ describe("private product preview", () => {
     expect(result?.name).toBe("Draft cushion");
     expect(result?.description).toBe("**Details**");
     expect(result?.images).toEqual(["/cushion.jpg"]);
+    expect(result?.variants[0]).toMatchObject({ weight_kg: 0.17, image: "/variant.jpg" });
     expect(result).not.toHaveProperty("cost_price");
     expect(result).not.toHaveProperty("supplier");
   });
