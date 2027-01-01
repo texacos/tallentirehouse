@@ -6,17 +6,13 @@ Upload images and videos once and reuse them throughout existing admin screens w
 The audit changed no application, database or media. Implementation starts only after approval.
 
 ## Confirmed audit
-- Products use the private `product-images` bucket, public serving URLs and 400/700/1200 JPEG/WebP renditions. `ImageUploader` serves product galleries, variants and Garment styles.
-- Hero has a separate private bucket and dedicated screen: exact 1920 × 1080 images, activation, ordering, timing and transitions. Preserve these.
-- Bulk Photos already supports exact SKU filenames, numeric order, ADD/confirmed REPLACE, validation, retries and reports in 100-file batches. Duplicate detection is per product/variant, not global.
-- Bulk preserves exactly 1200 px JPEGs; larger files and regular uploads are re-encoded. CSV uses pipe-separated galleries and JSON variants, without a central resolver.
-- Website basket and till already fall back to the product image; detail gallery includes explicit variant photos. Category image fields exist but are not editable in the current category screen. Receipt logos are embedded resized PNGs.
-- Other media includes static product files and CDN pointers for About photos and signature logos. There are no dedicated collection, artisan, interior-design or general editorial admin editors. Do not create full new editors as part of media integration.
-- Live audit: 77 products, 29 gallery references (24 static/5 managed), 5 explicit variant photos in each representation, 10 active Hero slides and no Bulk Photos history. Storage has 56 product objects (~9.1 MB) and 99 Hero objects (~15.1 MB), including derivatives. These are not unique photographs. No central media/folder tables were found.
+- Private product and Hero buckets use public image-serving URLs. Products have 400/700/1200 JPEG/WebP derivatives; Hero retains exact 1920 × 1080 geometry and its dedicated ordering/timing/transition controls.
+- Shared `ImageUploader` serves galleries, variants and styles. Bulk Photos has SKU matching, numeric order, ADD/confirmed REPLACE, retries/reports and 100-file batches; duplicate checks are target-scoped.
+- Exactly 1200 px bulk JPEGs are preserved; other uploads are re-encoded. CSV uses gallery URLs and variant JSON without central resolution. Basket/till already have basic image fallback.
+- Category image storage exists without an editing field. Receipt logos are embedded PNGs. Other media lives in static files/CDN pointers; no dedicated collection, artisan, interior or general editorial admin editors exist.
+- Live audit: 77 products, 29 gallery references (24 static/5 managed), 5 explicit variant photos in each representation, 10 active Hero slides, no Bulk Photos history. Buckets contain 56 product objects (~9.1 MB) and 99 Hero objects (~15.1 MB), including derivatives. No central media/folder tables exist.
 
-Critical conflict: image removal immediately deletes files without complete usage checking; Hero replacement/deletion deletes files too. Product deletion only checks surviving galleries. Convert all these paths to safe detachment before shared reuse.
-
-Evidence covers code, schema, storage metadata and policies—not full-file hashes, every URL or browser workflows. Migration and acceptance tests cover these outstanding checks.
+Image removal and Hero replacement/deletion currently delete files; product deletion checks surviving galleries rather than every usage. Safe detachment must precede shared reuse. Code/schema/policies/storage metadata were inspected; full hashing, URL checks and browser acceptance remain for implementation.
 
 ## Proposed architecture
 
@@ -54,13 +50,11 @@ Enumerate both buckets, static files, CDN pointers, embedded logos and code-back
 Hash existing bytes; report duplicates without consolidation/deletion. Mark unavailable original filenames; missing originals cannot be reconstructed. Provide dry-run and repeatable registration reports covering files, assets, assignments, duplicates, broken references, unassigned files and errors, with checkpoints and an undo manifest.
 
 ### 3. Central interface and shared uploads
-Add Media Library navigation with grid/list views, adjustable thumbnails, multi-select, full preview/video controls and information panel: metadata, original download/copy URL, editable names/alt/description/tags, memberships and clickable usage locations.
+Add grid/list views, adjustable thumbnails, multi-select, preview/video controls and metadata/usage panel with editable names/alt/description/tags, download/copy URL and editor links. Implement all requested search/filter/sort options and saved preferences. Add nested virtual folders, multiple membership, drag/drop and bulk organisation; automatic category/section discovery supplements manual folders.
 
-Implement requested search/filter/sort options across filenames/aliases, product/SKU/variant/category, folders/tags/alt, media type, used/unused/unassigned, duplicates, section, upload date, format, orientation, size, dimensions and usage count. Save view/sort preferences. Support nested virtual folders, rename/move, drag/drop, multiple membership and bulk organisation. Automatic category/section discovery supplements manual folders using actual website categories.
+Extend the existing queue for images/videos, file/folder selection and nested paths, destination choice, progress, retries and reports. Bulk Photos remains its SKU-attachment mode with numeric order, ADD default, confirmed REPLACE and exclusions. General uploads need no SKU and never silently attach to products.
 
-Extend the existing queue for images/videos, multiple files, drag/drop and nested folders preserving relative paths, with destination choice, per-file/overall progress, retries and reports. Products Bulk Photos remains the SKU-attachment mode of the same service, retaining numeric order, ADD default, confirmed REPLACE and exclusions. General uploads need no SKU and do not silently attach to products.
-
-Server-verify hashes and claim uploads with database uniqueness against duplicate races. Reuse exact bulk duplicates and retain aliases; same filename/different content offers keep both, reuse or intentional replacement. Never merge visually similar textile images. Add original downloads and bounded streamed ZIP exports.
+Server-verified hashes and database claims prevent duplicate races. Reuse exact bulk duplicates, retain aliases, and offer keep-both/reuse/intentional replacement for filename conflicts. Never merge visually similar textiles. Add original downloads and bounded streamed ZIP exports.
 
 ### 4. Selector and Hero integration
 Selector opens without navigation or lost edits: Upload New / Select from Media Library, compatible types, search/folders/recent uploads, selected-item indication, preview and multiple selection/reordering where supported.
@@ -86,11 +80,9 @@ Replace here changes one assignment. Replace everywhere previews all usage, crea
 Recycle unused assets for 30 days with restoration. An event-triggered delayed workflow rechecks state/deadline/usage before expiry—no polling. Retain referenced versions and document version retention before cleanup. Permanent deletion requires a final locked usage check and audit entry. Folder removal changes membership only; legacy static/CDN files remain physically protected.
 
 ### 7. Testing and controlled rollout
-Test shared product/variant reuse, inheritance, overrides, gallery order, Hero continuity, SKU batches, nested folders, duplicate races/conflicts and interrupted uploads/retry. Verify CSV reconstruction/reports, external references, alt overrides, replacement/cache refresh, recycle/restore and concurrent deletion/assignment.
+Test every acceptance criterion: shared reuse, inheritance/overrides, gallery order, Hero/Bulk Photos continuity, nested folders, duplicate races, conflicts, retry, CSV round-trip/reports, external URLs, replacement/cache refresh, recycle/restore and concurrent delete/assign.
 
-Compare non-image fingerprints and inventory; exercise website, preview, till and variant weights. Test direct anonymous/POS/manager restrictions and owner/admin management; recheck receipt/label output. Use large synthetic metadata sets for tens-of-thousands pagination/search, without uploading thousands of files. Check desktop/narrow layouts in the running app.
-
-Roll out a small pilot, full registration, selectors, then replacement/deletion. Rerun migration reports at each gate.
+Compare inventory/non-image fingerprints; exercise website, preview, till, variant weights, receipt/label output and direct role restrictions. Test tens-of-thousands pagination/search with synthetic metadata and desktop/narrow layouts. Roll out pilot → registration → selectors → replacement/deletion, with reports at each gate.
 
 ## Limits, costs, dependencies and rollback
 Keep Bulk Photos at 100 files, 8 MB per photo, 30 gallery images and one custom variant image. Proposed general safeguards: resumable 100-file chunks, 100 MB per video, 250 MB active chunk; queue larger selections. Verify storage limits and workflow allowances first: these are proposed limits, not current settings.
