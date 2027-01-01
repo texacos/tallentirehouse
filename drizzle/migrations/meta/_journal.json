@@ -428,6 +428,34 @@
       "when": 1798788679196,
       "tag": "0060_media_inline_shape_labels",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798791516556,
+      "tag": "0061_media_navigation_single_catalogue_pass",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798791694774,
+      "tag": "0062_media_fast_folder_counts",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1798791936312,
+      "tag": "0063_media_inherited_variant_usage",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1798792003244,
+      "tag": "0064_media_preserve_member_tags_on_edit",
+      "breakpoints": true
     }
   ]
 }

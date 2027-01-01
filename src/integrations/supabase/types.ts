@@ -3359,6 +3359,23 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      media_human_usages: {
+        Row: {
+          asset_id: string | null
+          context_id: string | null
+          context_type: string | null
+          label: string | null
+          logical_key: string | null
+          position: number | null
+          product_id: string | null
+          product_sku: string | null
+          title: string | null
+          variant_name: string | null
+          variant_sku: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       media_logical_usages: {
         Row: {
           alt_override: string | null
@@ -3588,6 +3605,10 @@ export type Database = {
           p_ids: string[]
           p_reason: string
         }
+        Returns: undefined
+      }
+      media_set_visual_tags: {
+        Args: { p_ids: string[]; p_tags: string[] }
         Returns: undefined
       }
       media_storage_overview: {

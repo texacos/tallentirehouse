@@ -31,3 +31,5 @@ export function matchMediaReference(value: string, assets: readonly MediaAsset[]
 }
 
 export type MediaEditInput={ids:string[];name?:string;alt_text?:string;description?:string;tags?:string[];protected?:boolean;protection_reason?:string;folder?:string;removeFolder?:boolean;moveFromFolder?:string;addTag?:string;undoName?:boolean};
+
+export function changedMediaDetails(a:MediaAsset,values:{name:string;alt_text:string;description:string;tags:string[];protected:boolean;protection_reason:string}):MediaEditInput{const patch:MediaEditInput={ids:[a.id]};for(const key of ['name','alt_text','description','protection_reason'] as const)if(values[key]!==a[key])patch[key]=values[key];if(values.protected!==a.protected)patch.protected=values.protected;if(JSON.stringify(values.tags)!==JSON.stringify(a.tags))patch.tags=values.tags;return patch;}

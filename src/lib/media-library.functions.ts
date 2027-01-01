@@ -23,6 +23,7 @@ export const adminMediaEdit=createServerFn({method:'POST'}).middleware([requireS
  if(patch.name)(patch as Record<string,unknown>)['name_source']='manual';
  if(undoName)(patch as Record<string,unknown>)['name_source']='original';
  if(patch.protected&&!patch.protection_reason?.trim())throw new Error('Please provide a protection reason.');
+ if(patch.tags){const r=await db.rpc('media_set_visual_tags',{p_ids:requestedIds,p_tags:patch.tags});if(r.error)throw new Error('Could not update photograph tags.');delete patch.tags;}
  if(Object.keys(patch).length){const r=await db.from('media_assets').update(patch).in('id',ids);if(r.error)throw new Error('Could not update media details.');}
  let conflict=false;
  if(alias){const prior=await db.from('media_aliases').select('asset_id').eq('kind','filename').eq('value',alias);if(prior.error)throw new Error('Could not check alias conflicts.');conflict=(prior.data??[]).some((x:any)=>!ids.includes(x.asset_id))||ids.length>1;const r=await db.from('media_aliases').upsert(ids.map(asset_id=>({asset_id,kind:'filename',value:alias})),{onConflict:'asset_id,kind,value'});if(r.error)throw new Error('Could not save filename alias.');}

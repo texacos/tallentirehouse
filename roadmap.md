@@ -58,10 +58,11 @@
 - [x] Consolidated verification report and administrator testing access; Phase 6 remains gated
 
 # Roadmap — Phase 5B Media organisation
-- [ ] Reversible verified visual grouping, meaningful naming and distinct human-readable usage
-- [ ] Automatic category/website organisation, manual folder operations and administrator preferences
-- [ ] Compact photo-first library, sidebar, toolbar, detail panel and improved selector
-- [ ] Specific editor deep links and retained browsing context
-- [ ] Safe sequential large selections, progress and retry
-- [ ] Automated/browser acceptance, baseline reconciliation, screenshots and consolidated report
+- [x] Reversible verified visual grouping, meaningful naming and distinct human-readable usage
+- [x] Automatic category/website organisation, manual folder operations and administrator preferences
+- [x] Compact photo-first library, sidebar, toolbar, detail panel and improved selector
+- [x] Specific editor deep links and retained browsing context
+- [x] Safe sequential large selections, progress and retry
+- [x] Automated/browser acceptance, baseline reconciliation, screenshots and consolidated report (administrator-review delivery; documented limits remain)
 - [ ] Phase 6 / destructive cleanup (held for administrator review)
+- [ ] Later refinement: ranked suggestions/uncertain-family proposals, full selector badges and clickable folder breadcrumbs (requires administrator review of Phase 5B)
