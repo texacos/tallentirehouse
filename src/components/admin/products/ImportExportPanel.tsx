@@ -26,6 +26,7 @@ export function ImportExportPanel({ filters }: { filters: ListFilters }) {
   const [results, setResults] = useState<RowResult[] | null>(null);
   const importer = useImportProducts();
   const [lastRejected, setLastRejected] = useState<Array<{ row: number; error: string }>>([]);
+  const [mediaMatches, setMediaMatches] = useState<Array<{ row: number; reference: string; status: string }>>([]);
   const exporter = useExportProducts();
 
   const valid = results?.filter((r) => r.ok) ?? [];
@@ -66,6 +67,7 @@ export function ImportExportPanel({ filters }: { filters: ListFilters }) {
       const res = await importer.mutateAsync(products);
       const rejected = [...fileErrors, ...res.rejected].sort((a, b) => a.row - b.row);
       setLastRejected(rejected);
+      setMediaMatches(res.mediaMatches);
       if (rejected.length) {
         toast.warning(`Imported: ${res.created} created, ${res.updated} updated, ${rejected.length} rejected`);
       } else {
@@ -119,6 +121,7 @@ export function ImportExportPanel({ filters }: { filters: ListFilters }) {
         </p>
       </div>
 
+      {mediaMatches.length > 0 && <div className="flex flex-wrap items-center gap-3 text-sm"><span>{mediaMatches.length} media references checked in the last import</span><Button variant="outline" size="sm" onClick={() => downloadCsv(["row,reference,status", ...mediaMatches.map(m => `${m.row},"${m.reference.replaceAll('"','""')}",${m.status}`)].join("\r\n"), "media-matching-report.csv")}><Download /> Download media matching report</Button></div>}
       {lastRejected.length > 0 && headers.length === 0 && (
         <div className="space-y-2 rounded border border-destructive/40 bg-background p-3 text-xs">
           <div className="flex items-center justify-between gap-2">

@@ -8,6 +8,7 @@ export const ADMIN_LINKS = [
   { to: "/admin/closings", label: "Daily closings", roles: ["admin"] },
   { to: "/admin/reports", label: "Reports", roles: ["admin"] },
   { to: "/admin/printing", label: "Printing", roles: ["admin", "owner", "manager"] },
+  { to: "/admin/media", label: "Media Library", roles: ["admin"] },
   { to: "/admin/hero", label: "Hero slider", roles: ["admin"] },
   { to: "/admin/currencies", label: "Currencies", roles: ["admin"] },
   { to: "/admin/shipping", label: "Shipping", roles: ["admin"] },

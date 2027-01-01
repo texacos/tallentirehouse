@@ -330,6 +330,27 @@
       "when": 1798784263281,
       "tag": "0046_media_library_metadata_and_registration_staging",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798784422820,
+      "tag": "0047_media_library_services",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798784681420,
+      "tag": "0048_media_shared_posters",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798784742401,
+      "tag": "0049_media_csv_lookup",
+      "breakpoints": true
     }
   ]
 }

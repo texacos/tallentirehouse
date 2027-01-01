@@ -30,7 +30,7 @@ export type IncomingAsset = { w: number; h: number; mime: string; base64: string
 type CheckedAsset = { bytes: Uint8Array; mime: string; w: number; h: number };
 
 /** Validates one buffer: real format, declared type, square geometry. */
-function checkAsset(asset: IncomingAsset, expect: number): CheckedAsset {
+function checkAsset(asset: IncomingAsset, expect: number, original = false): CheckedAsset {
   const bytes = decodeBase64(asset.base64);
   if (bytes.byteLength > MAX_PRODUCT_IMAGE_BYTES) {
     throw new ProductImageError("Upload rejected: file exceeds the 8 MB limit.");
@@ -42,7 +42,7 @@ function checkAsset(asset: IncomingAsset, expect: number): CheckedAsset {
   if (info.mime !== asset.mime) {
     throw new ProductImageError("Upload rejected: declared file type does not match its contents.");
   }
-  if (info.width !== expect || info.height !== expect) {
+  if (original ? (info.width !== info.height || info.width < PRODUCT_IMAGE_SIZE || info.width !== asset.w || info.height !== asset.h) : (info.width !== expect || info.height !== expect)) {
     throw new ProductImageError(
       `Upload rejected: image must be exactly ${expect} × ${expect} pixels (received ${info.width} × ${info.height}).`,
     );
@@ -60,7 +60,7 @@ export async function storeProductImage(
   if (derivatives.length === 0 || derivatives.length > 12) {
     throw new ProductImageError("Upload rejected: unexpected number of image variants.");
   }
-  const checkedMaster = checkAsset(master, PRODUCT_IMAGE_SIZE);
+  const checkedMaster = checkAsset(master, PRODUCT_IMAGE_SIZE, true);
   const checked = derivatives.map((d) => {
     if (!(PRODUCT_IMAGE_WIDTHS as readonly number[]).includes(d.w)) {
       throw new ProductImageError("Upload rejected: unexpected image size.");

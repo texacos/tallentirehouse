@@ -1,3 +1,4 @@
+import { inheritedImage } from "./media-library";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import {
@@ -226,7 +227,7 @@ export async function loadTillItems(
       barcode: r.barcode ?? product.barcode,
       size: r.size,
       colour: r.colour,
-      image: r.image || product.images[0] || null,
+      image: inheritedImage(product.images, r.image) || null,
       categories: product.categories,
       unit: r.unit,
       usd: Number(

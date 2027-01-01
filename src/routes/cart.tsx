@@ -1,3 +1,4 @@
+import { inheritedImage } from "@/lib/media-library";
 import { sanitizeShippingHtml } from "@/lib/safe-html";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertTriangle, Minus, Plus, X } from "lucide-react";
@@ -217,7 +218,7 @@ function CartPage() {
               <li key={product.slug + "::" + (size ?? "")} className="flex gap-5 py-6">
                 <Link to="/product/$slug" params={{ slug: product.slug }} className="shrink-0">
                   <img
-                    src={variant?.image || product.images[0]}
+                    src={inheritedImage(product.images, variant?.image)}
                     alt={product.name}
                     width={140}
                     height={140}

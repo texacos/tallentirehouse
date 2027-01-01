@@ -1327,6 +1327,7 @@ export type Database = {
           original_url: string
           relative_path: string | null
           sha256: string | null
+          upload_state: string
           version: number
           width: number | null
         }
@@ -1347,6 +1348,7 @@ export type Database = {
           original_url: string
           relative_path?: string | null
           sha256?: string | null
+          upload_state?: string
           version: number
           width?: number | null
         }
@@ -1366,6 +1368,7 @@ export type Database = {
           original_url?: string
           relative_path?: string | null
           sha256?: string | null
+          upload_state?: string
           version?: number
           width?: number | null
         }
@@ -3150,7 +3153,17 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      media_current_references: {
+        Row: {
+          context_id: string | null
+          context_type: string | null
+          legacy_url: string | null
+          position: number | null
+          slot: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
     }
     Functions: {
       aramex_activate_rate_version: {
@@ -3199,6 +3212,36 @@ export type Database = {
       hold_order_stock: {
         Args: { p_minutes?: number; p_order: string }
         Returns: string
+      }
+      media_describe_urls: { Args: { p_urls: string[] }; Returns: Json }
+      media_library_list: {
+        Args: {
+          p_folder?: string
+          p_kind?: string
+          p_page?: number
+          p_protected?: boolean
+          p_query?: string
+          p_size?: number
+          p_sort?: string
+          p_usage?: string
+        }
+        Returns: Json
+      }
+      media_reserve_upload: {
+        Args: {
+          p_actor: string
+          p_filename: string
+          p_hash: string
+          p_kind: string
+          p_profile: string
+          p_relative: string
+        }
+        Returns: Json
+      }
+      media_resolve_reference: { Args: { p_reference: string }; Returns: Json }
+      media_storage_overview: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
       }
       post_gift_voucher_sale: { Args: { p_sale: Json }; Returns: Json }
       post_online_order_stock: { Args: { p_order: string }; Returns: undefined }

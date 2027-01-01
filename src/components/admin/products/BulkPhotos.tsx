@@ -55,6 +55,9 @@ function BulkPhotosDialog({ onClose }: { onClose: () => void }) {
   const [confirmed, setConfirmed] = useState(false);
   const [notice, setNotice] = useState("");
   const [dragging, setDragging] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [reportPage, setReportPage] = useState(0);
+  const pauseRequested = useRef(false);
   const filesInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const urls = useRef<string[]>([]);
@@ -69,7 +72,8 @@ function BulkPhotosDialog({ onClose }: { onClose: () => void }) {
 
   async function selectFiles(files: File[]) {
     if (busy) return;
-    if (files.length > MAX_BULK_PHOTOS) { setNotice(`Select at most ${MAX_BULK_PHOTOS} photographs per batch. No files were selected.`); return; }
+    pauseRequested.current = false; setPaused(false); setReportPage(0);
+    files.sort((a,b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     setBusy(true); setValidated(false); setConfirmed(false); setNotice("Reading photographs — nothing is uploaded yet.");
     for (const url of urls.current) URL.revokeObjectURL(url);
     urls.current = [];
@@ -79,6 +83,7 @@ function BulkPhotosDialog({ onClose }: { onClose: () => void }) {
         const row = await examine(file, key);
         if (row.thumbnail) urls.current.push(row.thumbnail);
         next.push(row);
+        if ((key + 1) % MAX_BULK_PHOTOS === 0) setNotice(`Reading photographs: ${key + 1} / ${files.length}. Nothing is uploaded yet.`);
       }
       setRows(next); setNotice("Photographs selected. Validate the batch before uploading.");
     } finally { setBusy(false); }
@@ -88,7 +93,30 @@ function BulkPhotosDialog({ onClose }: { onClose: () => void }) {
     setBusy(true); setNotice("Checking exact SKUs and previous uploads — no photographs are being uploaded.");
     try {
       const included = rows.filter((r) => r.included);
-      const result = await check.mutateAsync({ data: { candidates: included.map(({ filename, hash, sku, sequence, error }) => ({ filename, hash, sku, sequence, error })), replace } });
+      const result: PhotoValidation[] = [];
+      // Keep each SKU's entire set together so numeric ordering, duplicate
+      // detection and confirmed replacement do not change at batch boundaries.
+      const groups = new Map<string, Row[]>();
+      for (const row of included) groups.set(row.sku, [...(groups.get(row.sku) ?? []), row]);
+      const byRow = new Map<number, PhotoValidation>();
+      let batch: Row[] = [];
+      async function checkBatch() {
+        if (!batch.length) return;
+        const values = await check.mutateAsync({ data: { candidates: batch.map(({ filename, hash, sku, sequence, error }) => ({ filename, hash, sku, sequence, error })), replace } });
+        batch.forEach((r, i) => { const v=values[i]; if(v) byRow.set(r.key,v); });
+        setNotice(`Validated ${byRow.size} / ${included.length} photographs — no files uploaded.`);
+        batch=[];
+      }
+      for (const group of groups.values()) {
+        if (group.length > MAX_BULK_PHOTOS) {
+          for(const row of group) byRow.set(row.key, { status: "conflict", message: "Too many photographs for one SKU. A product allows 30 photos and a variant one." });
+          continue;
+        }
+        if(batch.length + group.length > MAX_BULK_PHOTOS) await checkBatch();
+        batch.push(...group);
+      }
+      await checkBatch();
+      included.forEach(r=>result.push(byRow.get(r.key) ?? { status: "invalid", message: "Validation did not return this photograph." }));
       const byKey = new Map(included.map((r, index) => [r.key, result[index]]));
       setRows((old) => old.map((r) => {
         const v = byKey.get(r.key);
@@ -111,10 +139,11 @@ function BulkPhotosDialog({ onClose }: { onClose: () => void }) {
     }
     const batches = [...groups.values()].filter((group) => onlyKey === undefined || group.some((r) => r.key === onlyKey));
     if (!batches.length) return;
+    pauseRequested.current = false; setPaused(false);
     setBusy(true); setNotice("Uploading. Keep this window open; stored photographs can be resumed if interrupted.");
     let cursor = 0;
     async function worker() {
-      while (cursor < batches.length) {
+      while (cursor < batches.length && !pauseRequested.current) {
         const group = batches[cursor++].sort((a, b) => a.sequence - b.sequence || a.filename.localeCompare(b.filename));
         const target = group[0].target!;
         let failed = false;
@@ -148,7 +177,7 @@ function BulkPhotosDialog({ onClose }: { onClose: () => void }) {
         }
       }
     }
-    try { await Promise.all([worker(), worker()]); setNotice("Batch finished. Review the results; failed photographs can be retried without re-uploading stored files."); }
+    try { await worker(); setPaused(pauseRequested.current); setNotice(pauseRequested.current ? "Paused after the current product group. Resume keeps stored files and numeric order." : "All batches finished. Review one final report; retry failures without re-uploading stored files."); }
     finally { setBusy(false); }
   }
 
@@ -167,7 +196,7 @@ function BulkPhotosDialog({ onClose }: { onClose: () => void }) {
   return <Dialog open onOpenChange={(value) => { if (!value && !busy) onClose(); }}>
     <DialogContent className="flex max-h-[92dvh] w-[calc(100%_-_2rem)] max-w-5xl flex-col gap-4 overflow-hidden p-4 sm:p-6">
       <div className="pr-8"><DialogTitle className="font-display text-2xl">Bulk Photos</DialogTitle>
-        <DialogDescription className="mt-2">Match square JPEG photographs to exact product or variant SKUs. Up to 100 files per batch, 8 MB each.</DialogDescription></div>
+        <DialogDescription className="mt-2">Match square JPEG photographs to exact product or variant SKUs. Select any number of files; automatic sequential batches of up to 100, 8 MB each.</DialogDescription></div>
       <div className="min-h-0 space-y-4 overflow-y-auto pr-1">
         <div className={`rounded-md border-2 border-dashed p-5 text-center ${dragging ? "border-primary bg-accent" : "border-border bg-muted/20"}`}
           onDragOver={(event) => { event.preventDefault(); if (!busy) setDragging(true); }} onDragLeave={() => setDragging(false)}
@@ -198,7 +227,7 @@ function BulkPhotosDialog({ onClose }: { onClose: () => void }) {
           <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-medium">{rows.length} photographs · {ready} ready · {succeeded} uploaded · {skipped} skipped · {failed} failed</p>
             <Button variant="outline" size="sm" disabled={busy || !rows.some((r) => r.included)} onClick={() => void validate()}>Validate batch</Button></div>
           <div className="space-y-2" aria-label="Photo validation report">
-            {rows.map((row) => <div key={row.key} data-testid={`photo-row-${row.key}`} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-md border border-border p-3 sm:grid-cols-[auto_56px_minmax(0,1fr)_auto]">
+            {rows.slice(reportPage * 100, (reportPage + 1) * 100).map((row) => <div key={row.key} data-testid={`photo-row-${row.key}`} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-md border border-border p-3 sm:grid-cols-[auto_56px_minmax(0,1fr)_auto]">
               <Checkbox className="mt-2" aria-label={`Include ${row.filename}`} disabled={busy || row.phase === "uploaded"} checked={row.included} onCheckedChange={(v) => { update(row.key, { included: v === true }); setValidated(false); }} />
               {row.thumbnail ? <img src={row.thumbnail} alt="" width={56} height={56} loading="lazy" className="hidden size-14 rounded object-contain sm:block" /> : <div className="hidden size-14 items-center justify-center rounded bg-muted sm:flex"><Images className="size-5 text-muted-foreground" /></div>}
               <div className="min-w-0 break-words text-sm">
@@ -213,14 +242,15 @@ function BulkPhotosDialog({ onClose }: { onClose: () => void }) {
               </div>
             </div>)}
           </div>
+          {rows.length > 100 && <div className="flex justify-between gap-2"><Button variant="outline" disabled={reportPage === 0} onClick={() => setReportPage(p=>p-1)}>Previous results</Button><span className="text-sm">Results page {reportPage+1} / {Math.ceil(rows.length/100)}</span><Button variant="outline" disabled={(reportPage+1)*100>=rows.length} onClick={() => setReportPage(p=>p+1)}>Next results</Button></div>}
         </div>}
       </div>
       <div className="shrink-0 border-t border-border pt-3">
         <p role="status" className="mb-3 text-sm text-muted-foreground">{notice || "No photographs selected. Validation does not upload anything."}</p>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Button variant="outline" disabled={!rows.length || busy} onClick={downloadReport}><Download /> Download CSV report</Button>
-          <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy} onClick={onClose}>Close</Button>
-            <Button disabled={busy || !validated || !ready || (replace && !confirmed)} onClick={() => void upload()}>{busy ? <Loader2 className="animate-spin" /> : <Upload />}{failed ? "Retry failed photographs" : `Upload ${ready} photographs`}</Button></div>
+          <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={!busy} onClick={() => { pauseRequested.current = true; setPaused(true); }}>Pause after current product</Button><Button variant="outline" disabled={busy} onClick={onClose}>Close</Button>
+            <Button disabled={busy || !validated || !ready || (replace && !confirmed)} onClick={() => void upload()}>{busy ? <Loader2 className="animate-spin" /> : <Upload />}{paused ? "Resume photographs" : failed ? "Retry failed photographs" : `Upload ${ready} photographs`}</Button></div>
         </div>
       </div>
     </DialogContent>

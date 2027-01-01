@@ -1,6 +1,9 @@
 import { RoleEyebrow } from "@/components/admin/RoleEyebrow";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { adminMediaEditorProduct } from "@/lib/media-library.functions";
 import { toast } from "sonner";
 import { Plus, Columns3, History, Loader2, Command as CommandIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -49,6 +52,7 @@ import { BulkPhotos } from "@/components/admin/products/BulkPhotos";
 import { CommandPalette } from "@/components/admin/products/CommandPalette";
 
 export const Route = createFileRoute("/admin/products")({
+  validateSearch: (s: Record<string, unknown>): { edit?: string } => typeof s["edit"] === "string" && /^[0-9a-f-]{36}$/i.test(s["edit"]) ? { edit: s["edit"] } : {},
   head: () => ({
     meta: [
       { title: "Manage products — Tallentire House" },
@@ -85,6 +89,10 @@ function AdminProductsPage() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [showAudit, setShowAudit] = useState(false);
 
+  const { edit: linkedProductId } = Route.useSearch();
+  const linkedFn = useServerFn(adminMediaEditorProduct);
+  const linked = useQuery({ queryKey: ["media", "editor-product", linkedProductId], queryFn: () => linkedFn({ data: { id: linkedProductId! } }), enabled: enabled && !!linkedProductId });
+  useEffect(() => { if (linked.data) setEditing(linked.data); }, [linked.data]);
   const list = useAdminList(filters, enabled);
   const meta = useAdminMeta(enabled);
   const prefs = useAdminPrefs(enabled);

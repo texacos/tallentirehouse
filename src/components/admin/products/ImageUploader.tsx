@@ -1,3 +1,5 @@
+import { MediaSelector } from "@/components/admin/media/MediaLibrary";
+import { mediaUrl } from "@/lib/media-library";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { GripVertical, Loader2, RotateCcw, Trash2, Upload, X } from "lucide-react";
@@ -32,6 +34,7 @@ export function ImageUploader({
   withAlts = true,
   compact = false,
   label,
+  suggestedSku,
 }: {
   images: string[];
   alts?: string[];
@@ -40,6 +43,7 @@ export function ImageUploader({
   withAlts?: boolean;
   compact?: boolean;
   label?: string;
+  suggestedSku?: string;
 }) {
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [busy, setBusy] = useState(false);
@@ -150,6 +154,18 @@ export function ImageUploader({
 
   return (
     <div className="space-y-4">
+      <MediaSelector query={suggestedSku ?? ""} onSelect={(asset) => {
+        const url = mediaUrl(asset);
+        const current = stateRef.current;
+        if (!url || current.images.includes(url)) return;
+        if (current.images.length >= max) { toast.error(`You can attach at most ${max} image${max === 1 ? "" : "s"}.`); return; }
+        const nextImages = [...current.images, url];
+        const nextAlts = [...current.alts];
+        while (nextAlts.length < current.images.length) nextAlts.push("");
+        nextAlts.push(asset.alt_text || asset.name);
+        stateRef.current = { images: nextImages, alts: nextAlts };
+        onChange(nextImages, nextAlts);
+      }} />
       <div
         onDragOver={(e) => {
           e.preventDefault();

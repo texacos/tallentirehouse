@@ -1,0 +1,45 @@
+ALTER TABLE public.media_versions ADD COLUMN upload_state text NOT NULL DEFAULT 'ready' CHECK(upload_state IN ('pending','ready'));
+CREATE VIEW public.media_current_references WITH (security_invoker=true) AS
+SELECT 'product'::text context_type,p.id::text context_id,'gallery'::text slot,i.o::integer position,i.url legacy_url FROM products p CROSS JOIN LATERAL unnest(COALESCE(p.images,'{}')) WITH ORDINALITY i(url,o)
+UNION ALL SELECT 'product_variant_json',p.id::text,'variant',v.o::integer,v.e->>'image' FROM products p CROSS JOIN LATERAL jsonb_array_elements(COALESCE(p.variants,'[]')) WITH ORDINALITY v(e,o) WHERE COALESCE(v.e->>'image','')<>''
+UNION ALL SELECT 'variant',v.id::text,'image',0,v.image FROM product_variants v WHERE COALESCE(v.image,'')<>''
+UNION ALL SELECT 'hero',h.id::text,'master',h.sort_order,'/api/public/hero-images/'||h.master_path FROM hero_slides h
+UNION ALL SELECT 'hero',h.id::text,'rendition',v.o::integer,'/api/public/hero-images/'||(v.e->>'path') FROM hero_slides h CROSS JOIN LATERAL jsonb_array_elements(COALESCE(h.variants,'[]')) WITH ORDINALITY v(e,o)
+UNION ALL SELECT 'style',id::text,'image',0,image_url FROM garment_styles WHERE COALESCE(image_url,'')<>''
+UNION ALL SELECT 'category',id::text,'image',0,image_url FROM categories WHERE COALESCE(image_url,'')<>''
+UNION ALL SELECT 'receipt',id::text,'logo',0,logo_path FROM receipt_templates WHERE COALESCE(logo_path,'')<>'';
+REVOKE ALL ON public.media_current_references FROM PUBLIC,anon,authenticated; GRANT SELECT ON public.media_current_references TO service_role;
+CREATE FUNCTION private.refresh_media_usages() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE c text; key text; BEGIN
+c:=CASE TG_TABLE_NAME WHEN 'products' THEN 'product' WHEN 'product_variants' THEN 'variant' WHEN 'hero_slides' THEN 'hero' WHEN 'categories' THEN 'category' WHEN 'garment_styles' THEN 'style' ELSE 'receipt' END;
+key:=CASE WHEN TG_OP='DELETE' THEN OLD.id::text ELSE NEW.id::text END;
+DELETE FROM media_usages WHERE context_id=key AND (context_type=c OR (c='product' AND context_type='product_variant_json'));
+INSERT INTO media_usages(asset_id,version_id,context_type,context_id,slot,position,legacy_url)
+SELECT v.asset_id,v.id,r.context_type,r.context_id,r.slot,r.position,r.legacy_url FROM media_current_references r JOIN media_versions v ON v.original_url=r.legacy_url
+WHERE r.context_id=key AND (r.context_type=c OR (c='product' AND r.context_type='product_variant_json'))
+UNION ALL SELECT v.asset_id,v.id,r.context_type,r.context_id,r.slot,r.position,r.legacy_url FROM media_current_references r JOIN media_derivatives d ON d.url=r.legacy_url JOIN media_versions v ON v.id=d.version_id WHERE r.context_id=key AND (r.context_type=c OR (c='product' AND r.context_type='product_variant_json')) ON CONFLICT(context_type,context_id,slot,position) DO UPDATE SET asset_id=EXCLUDED.asset_id,version_id=EXCLUDED.version_id,legacy_url=EXCLUDED.legacy_url;
+RETURN NULL; END $$;
+REVOKE ALL ON FUNCTION private.refresh_media_usages() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER media_track_products AFTER INSERT OR UPDATE OF images,variants OR DELETE ON products FOR EACH ROW EXECUTE FUNCTION private.refresh_media_usages();
+CREATE TRIGGER media_track_variants AFTER INSERT OR UPDATE OF image OR DELETE ON product_variants FOR EACH ROW EXECUTE FUNCTION private.refresh_media_usages();
+CREATE TRIGGER media_track_hero AFTER INSERT OR UPDATE OF master_path,variants,sort_order OR DELETE ON hero_slides FOR EACH ROW EXECUTE FUNCTION private.refresh_media_usages();
+CREATE TRIGGER media_track_categories AFTER INSERT OR UPDATE OF image_url OR DELETE ON categories FOR EACH ROW EXECUTE FUNCTION private.refresh_media_usages();
+CREATE TRIGGER media_track_styles AFTER INSERT OR UPDATE OF image_url OR DELETE ON garment_styles FOR EACH ROW EXECUTE FUNCTION private.refresh_media_usages();
+CREATE FUNCTION public.media_reserve_upload(p_hash text,p_profile text,p_filename text,p_relative text,p_actor uuid,p_kind text) RETURNS jsonb LANGUAGE plpgsql SET search_path=public,pg_temp AS $$
+DECLARE a media_assets; v media_versions; k text; loc text; ident uuid; BEGIN
+IF p_hash !~ '^[0-9a-f]{64}$' OR p_profile NOT IN ('product','hero','raw') OR p_kind NOT IN ('image','video') THEN RAISE EXCEPTION 'Invalid media upload'; END IF;
+k:='upload:'||p_hash||':'||p_profile; PERFORM pg_advisory_xact_lock(hashtextextended(k,0));
+SELECT * INTO a FROM media_assets WHERE registration_key=k;
+IF NOT FOUND THEN ident:=gen_random_uuid(); INSERT INTO media_assets(id,kind,name,created_by,registration_key,search_text) VALUES(ident,p_kind,p_filename,p_actor,k,p_filename||' '||COALESCE(p_relative,'')) RETURNING * INTO a;
+loc:=CASE WHEN p_profile='hero' THEN '/api/public/hero-images/' ELSE '/api/public/product-images/' END||a.id::text||'/original/source';
+INSERT INTO media_versions(asset_id,version,original_url,bucket_id,object_path,original_filename,relative_path,sha256,created_by,upload_state) VALUES(a.id,1,loc,CASE WHEN p_profile='hero' THEN 'hero-slides' ELSE 'product-images' END,a.id::text||'/original/source',p_filename,NULLIF(p_relative,''),p_hash,p_actor,'pending') RETURNING * INTO v;
+ELSE SELECT * INTO v FROM media_versions WHERE asset_id=a.id AND version=1; END IF;
+INSERT INTO media_aliases(asset_id,kind,value) VALUES(a.id,'filename',p_filename) ON CONFLICT DO NOTHING;
+IF COALESCE(p_relative,'')<>'' THEN INSERT INTO media_aliases(asset_id,kind,value) VALUES(a.id,'relative_path',p_relative) ON CONFLICT DO NOTHING; END IF;
+RETURN jsonb_build_object('asset',to_jsonb(a),'version',to_jsonb(v),'reused',v.upload_state='ready'); END $$;
+REVOKE ALL ON FUNCTION public.media_reserve_upload(text,text,text,text,uuid,text) FROM PUBLIC,anon,authenticated; GRANT EXECUTE ON FUNCTION public.media_reserve_upload(text,text,text,text,uuid,text) TO service_role;
+CREATE FUNCTION public.media_library_list(p_query text DEFAULT '',p_kind text DEFAULT '',p_protected boolean DEFAULT false,p_usage text DEFAULT '',p_folder uuid DEFAULT NULL,p_sort text DEFAULT 'newest',p_page integer DEFAULT 1,p_size integer DEFAULT 48) RETURNS jsonb LANGUAGE sql STABLE SET search_path=public,pg_temp AS $$
+WITH filtered AS (SELECT a.* FROM media_assets a WHERE a.state='active' AND (p_kind='' OR a.kind=p_kind) AND (NOT p_protected OR a.protected) AND (p_folder IS NULL OR EXISTS(SELECT 1 FROM media_folder_assets f WHERE f.asset_id=a.id AND f.folder_id=p_folder)) AND (p_usage='' OR (p_usage='used')=EXISTS(SELECT 1 FROM media_usages u WHERE u.asset_id=a.id)) AND (p_query='' OR a.name ILIKE '%'||p_query||'%' OR a.search_text ILIKE '%'||p_query||'%' OR EXISTS(SELECT 1 FROM media_aliases x WHERE x.asset_id=a.id AND x.value ILIKE '%'||p_query||'%'))), paged AS (SELECT * FROM filtered ORDER BY CASE WHEN p_sort='name' THEN name END ASC,CASE WHEN p_sort='oldest' THEN created_at END ASC,created_at DESC,id LIMIT LEAST(GREATEST(p_size,1),100) OFFSET (GREATEST(p_page,1)-1)*LEAST(GREATEST(p_size,1),100)) SELECT jsonb_build_object('total',(SELECT count(*) FROM filtered),'items',COALESCE((SELECT jsonb_agg(to_jsonb(p)||jsonb_build_object('versions',(SELECT jsonb_agg(v ORDER BY version DESC) FROM media_versions v WHERE v.asset_id=p.id),'derivatives',(SELECT jsonb_agg(d) FROM media_derivatives d JOIN media_versions v ON v.id=d.version_id WHERE v.asset_id=p.id),'usages',(SELECT jsonb_agg(u) FROM media_usages u WHERE u.asset_id=p.id),'aliases',(SELECT jsonb_agg(x) FROM media_aliases x WHERE x.asset_id=p.id),'folders',(SELECT jsonb_agg(folder_id) FROM media_folder_assets f WHERE f.asset_id=p.id))) FROM paged p),'[]')) $$;
+REVOKE ALL ON FUNCTION public.media_library_list(text,text,boolean,text,uuid,text,integer,integer) FROM PUBLIC,anon,authenticated; GRANT EXECUTE ON FUNCTION public.media_library_list(text,text,boolean,text,uuid,text,integer,integer) TO service_role;
+CREATE FUNCTION public.media_storage_overview() RETURNS jsonb LANGUAGE sql STABLE SET search_path=public,pg_temp AS $$ WITH files AS (SELECT bytes,sha256,bucket_id FROM media_versions UNION ALL SELECT bytes,sha256,bucket_id FROM media_derivatives), duplicates AS (SELECT sum(bytes)-max(bytes) saving FROM files WHERE sha256 IS NOT NULL GROUP BY sha256 HAVING count(*)>1) SELECT jsonb_build_object('assets',(SELECT count(*) FROM media_assets),'originals',(SELECT COALESCE(sum(bytes),0) FROM media_versions),'derivatives',(SELECT COALESCE(sum(bytes),0) FROM media_derivatives),'cloud',(SELECT COALESCE(sum(bytes),0) FROM files WHERE bucket_id IS NOT NULL),'static_cdn',(SELECT COALESCE(sum(bytes),0) FROM files WHERE bucket_id IS NULL),'protected',(SELECT count(*) FROM media_assets WHERE protected),'unassigned',(SELECT count(*) FROM media_assets a WHERE NOT EXISTS(SELECT 1 FROM media_usages u WHERE u.asset_id=a.id)),'duplicate_savings_estimate',(SELECT COALESCE(sum(saving),0) FROM duplicates),'unverified',(SELECT count(*) FROM media_assets WHERE provenance='unverified CDN rendition')) $$;
+REVOKE ALL ON FUNCTION public.media_storage_overview() FROM PUBLIC,anon,authenticated; GRANT EXECUTE ON FUNCTION public.media_storage_overview() TO service_role;

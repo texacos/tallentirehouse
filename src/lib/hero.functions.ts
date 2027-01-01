@@ -96,7 +96,10 @@ export const adminHeroCreate = createServerFn({ method: "POST" })
     }
 
     const slideId = crypto.randomUUID();
-    const stored = await storeSlideAssets(db, slideId, data.master, data.derivatives);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { storeSharedImage } = await import("./media-library.server");
+    const shared = await storeSharedImage(supabaseAdmin, context.userId, data, "hero");
+    const stored = { basePath: shared.masterPath.split("/")[0]!, masterPath: shared.masterPath, variants: shared.variants };
     const values = {
       base_path: stored.basePath,
       master_path: stored.masterPath,
@@ -212,3 +215,23 @@ export const adminHeroSaveSettings = createServerFn({ method: "POST" })
     await assertAdmin(db, context.userId);
     return writeSettings(db, data);
   });
+
+/** Assign a ready Hero representation without another upload; retain the slide's settings. */
+export const adminHeroUseMedia = createServerFn({ method: 'POST' })
+ .middleware([requireSupabaseAuth])
+ .inputValidator((v: unknown) => z.object({assetId:z.string().uuid(),replaceSlideId:z.string().uuid().optional()}).parse(v))
+ .handler(async({data,context}):Promise<HeroSlide>=>{
+  const userDb=loose(context.supabase);await assertAdmin(userDb,context.userId);
+  const {supabaseAdmin:typed}=await import('@/integrations/supabase/client.server');const db=loose(typed);
+  const version=await db.from('media_versions').select('*').eq('asset_id',data.assetId).eq('upload_state','ready').order('version',{ascending:false}).limit(1).single();
+  if(version.error||version.data?.bucket_id!=='hero-slides')throw new HeroError('Select a Hero image with existing 1920 × 1080 representations.');
+  const derivatives=await db.from('media_derivatives').select('*').eq('version_id',version.data.id).eq('role','rendition');
+  if(derivatives.error||!derivatives.data?.length)throw new HeroError('This image does not have the required Hero representations.');
+  const variants=derivatives.data.map((d:any)=>({w:Number(d.width),h:Number(d.height),path:d.object_path,mime:d.mime_type,bytes:Number(d.bytes)}));
+  if(!variants.some((d:any)=>d.w===1920&&d.h===1080))throw new HeroError('This image is missing the 1920 × 1080 Hero representation.');
+  const values={base_path:version.data.object_path.split('/')[0],master_path:version.data.object_path,variants,width:1920,height:1080,mime_type:version.data.mime_type??'image/jpeg',file_size:Number(version.data.bytes),original_filename:version.data.original_filename};
+  if(data.replaceSlideId){const r=await db.from('hero_slides').update(values).eq('id',data.replaceSlideId).select(SLIDE_COLUMNS).single();if(r.error)throw new HeroError('Could not assign this Hero image.');return mapSlide(r.data);}
+  if(await countActive(db)>=MAX_SLIDES)throw new HeroError(`The Hero slider already has ${MAX_SLIDES} active slides.`);
+  const asset=await db.from('media_assets').select('name,alt_text').eq('id',data.assetId).single();if(asset.error)throw new HeroError('Could not read media details.');
+  const r=await db.from('hero_slides').insert({id:crypto.randomUUID(),...values,title:asset.data.name.slice(0,120),alt_text:asset.data.alt_text,is_active:true,sort_order:await nextSortOrder(db)}).select(SLIDE_COLUMNS).single();if(r.error)throw new HeroError('Could not add the shared Hero image.');return mapSlide(r.data);
+ });

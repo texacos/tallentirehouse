@@ -1,3 +1,4 @@
+import { inheritedImage } from "@/lib/media-library";
 import { RichText } from "@/components/RichText";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
@@ -143,7 +144,7 @@ export function ProductView({ product, preview = false }: { product: Product; pr
 
   const selectSize = (size: string) => {
     setSelectedSize(size);
-    const image = product.variants.find((v) => v.size === size)?.image;
+    const image = inheritedImage(product.images, product.variants.find((v) => v.size === size)?.image);
     const imageIndex = image ? galleryImages.indexOf(image) : -1;
     setActiveImg(imageIndex >= 0 ? imageIndex : 0);
   };

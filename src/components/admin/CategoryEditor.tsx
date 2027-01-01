@@ -1,3 +1,5 @@
+import { MediaSelector } from "@/components/admin/media/MediaLibrary";
+import { mediaUrl } from "@/lib/media-library";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -15,6 +17,7 @@ type Cat = {
   sort_order: number;
   unit: string;
   is_active: boolean;
+  image_url: string | null;
 };
 
 const KEY = ["admin-categories"];
@@ -26,7 +29,7 @@ export function CategoryEditor() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("categories")
-        .select("id,slug,label,parent_id,sort_order,unit,is_active")
+        .select("id,slug,label,parent_id,sort_order,unit,is_active,image_url")
         .order("sort_order");
       if (error) throw error;
       return data as Cat[];
@@ -119,6 +122,7 @@ export function CategoryEditor() {
             cat={g}
             isGroup
             count={childrenOf(g.id).reduce((n, c) => n + (usage.data?.get(c.slug) ?? 0), 0)}
+            onImage={(image_url) => update(g.id, { image_url })}
             onRename={(label) => update(g.id, { label })}
             onUnit={(unit) => update(g.id, { unit })}
             onToggle={() => update(g.id, { is_active: !g.is_active })}
@@ -136,6 +140,7 @@ export function CategoryEditor() {
                   cat={c}
                   depth={1}
                   count={(usage.data?.get(c.slug) ?? 0) + childrenOf(c.id).reduce((n, x) => n + (usage.data?.get(x.slug) ?? 0), 0)}
+                  onImage={(image_url) => update(c.id, { image_url })}
                   onRename={(label) => update(c.id, { label })}
                   onUnit={(unit) => update(c.id, { unit })}
                   onToggle={() => update(c.id, { is_active: !c.is_active })}
@@ -151,6 +156,7 @@ export function CategoryEditor() {
                     cat={sc}
                     depth={2}
                     count={usage.data?.get(sc.slug) ?? 0}
+                    onImage={(image_url) => update(sc.id, { image_url })}
                     onRename={(label) => update(sc.id, { label })}
                     onUnit={(unit) => update(sc.id, { unit })}
                     onToggle={() => update(sc.id, { is_active: !sc.is_active })}
@@ -181,6 +187,7 @@ function Row(props: {
   count: number;
   depth: 0 | 1 | 2;
   parents: { id: string; label: string }[];
+  onImage: (url: string) => void;
   onRename: (l: string) => void;
   onUnit: (u: string) => void;
   onToggle: () => void;
@@ -224,6 +231,8 @@ function Row(props: {
           ))}
         </select>
       )}
+      <MediaSelector label={`Image for ${cat.label}`} query={`category:${cat.slug}`} onSelect={a=>props.onImage(mediaUrl(a))}/>
+      {cat.image_url && <Button size="sm" variant="ghost" onClick={()=>props.onImage("")}>Detach image</Button>}
       <div className="flex shrink-0 gap-1">
         <Button size="icon" variant="ghost" aria-label="Move up" onClick={props.onUp}><ArrowUp className="h-4 w-4" /></Button>
         <Button size="icon" variant="ghost" aria-label="Move down" onClick={props.onDown}><ArrowDown className="h-4 w-4" /></Button>

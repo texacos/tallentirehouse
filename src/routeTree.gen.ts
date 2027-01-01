@@ -25,6 +25,7 @@ import { Route as AdminCategoriesRouteImport } from './routes/admin.categories'
 import { Route as AdminClosingsRouteImport } from './routes/admin.closings'
 import { Route as AdminCurrenciesRouteImport } from './routes/admin.currencies'
 import { Route as AdminHeroRouteImport } from './routes/admin.hero'
+import { Route as AdminMediaRouteImport } from './routes/admin.media'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
 import { Route as AdminPrintingRouteImport } from './routes/admin.printing'
 import { Route as AdminProductsRouteImport } from './routes/admin.products'
@@ -122,6 +123,11 @@ const AdminCurrenciesRoute = AdminCurrenciesRouteImport.update({
 const AdminHeroRoute = AdminHeroRouteImport.update({
   id: '/admin/hero',
   path: '/admin/hero',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminMediaRoute = AdminMediaRouteImport.update({
+  id: '/admin/media',
+  path: '/admin/media',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminOrdersRoute = AdminOrdersRouteImport.update({
@@ -237,6 +243,7 @@ export interface FileRoutesByFullPath {
   '/admin/closings': typeof AdminClosingsRoute
   '/admin/currencies': typeof AdminCurrenciesRoute
   '/admin/hero': typeof AdminHeroRoute
+  '/admin/media': typeof AdminMediaRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/printing': typeof AdminPrintingRoute
   '/admin/products': typeof AdminProductsRoute
@@ -273,6 +280,7 @@ export interface FileRoutesByTo {
   '/admin/closings': typeof AdminClosingsRoute
   '/admin/currencies': typeof AdminCurrenciesRoute
   '/admin/hero': typeof AdminHeroRoute
+  '/admin/media': typeof AdminMediaRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/printing': typeof AdminPrintingRoute
   '/admin/products': typeof AdminProductsRoute
@@ -310,6 +318,7 @@ export interface FileRoutesById {
   '/admin/closings': typeof AdminClosingsRoute
   '/admin/currencies': typeof AdminCurrenciesRoute
   '/admin/hero': typeof AdminHeroRoute
+  '/admin/media': typeof AdminMediaRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/printing': typeof AdminPrintingRoute
   '/admin/products': typeof AdminProductsRoute
@@ -348,6 +357,7 @@ export interface FileRouteTypes {
     | '/admin/closings'
     | '/admin/currencies'
     | '/admin/hero'
+    | '/admin/media'
     | '/admin/orders'
     | '/admin/printing'
     | '/admin/products'
@@ -384,6 +394,7 @@ export interface FileRouteTypes {
     | '/admin/closings'
     | '/admin/currencies'
     | '/admin/hero'
+    | '/admin/media'
     | '/admin/orders'
     | '/admin/printing'
     | '/admin/products'
@@ -420,6 +431,7 @@ export interface FileRouteTypes {
     | '/admin/closings'
     | '/admin/currencies'
     | '/admin/hero'
+    | '/admin/media'
     | '/admin/orders'
     | '/admin/printing'
     | '/admin/products'
@@ -457,6 +469,7 @@ export interface RootRouteChildren {
   AdminClosingsRoute: typeof AdminClosingsRoute
   AdminCurrenciesRoute: typeof AdminCurrenciesRoute
   AdminHeroRoute: typeof AdminHeroRoute
+  AdminMediaRoute: typeof AdminMediaRoute
   AdminOrdersRoute: typeof AdminOrdersRoute
   AdminPrintingRoute: typeof AdminPrintingRoute
   AdminProductsRoute: typeof AdminProductsRoute
@@ -589,6 +602,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/hero'
       fullPath: '/admin/hero'
       preLoaderRoute: typeof AdminHeroRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/media': {
+      id: '/admin/media'
+      path: '/admin/media'
+      fullPath: '/admin/media'
+      preLoaderRoute: typeof AdminMediaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/orders': {
@@ -737,6 +757,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminClosingsRoute: AdminClosingsRoute,
   AdminCurrenciesRoute: AdminCurrenciesRoute,
   AdminHeroRoute: AdminHeroRoute,
+  AdminMediaRoute: AdminMediaRoute,
   AdminOrdersRoute: AdminOrdersRoute,
   AdminPrintingRoute: AdminPrintingRoute,
   AdminProductsRoute: AdminProductsRoute,

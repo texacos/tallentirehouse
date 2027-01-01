@@ -2,9 +2,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { productImageDeleteSchema, productImageUploadSchema } from "./product-images.schemas";
-import { primaryImageUrl } from "./product-images";
 import { assertAdmin } from "./admin-products.server";
-import { removeProductImage, storeProductImage } from "./product-images.server";
+import { removeProductImage } from "./product-images.server";
 
 export const adminProductImageUpload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -12,9 +11,10 @@ export const adminProductImageUpload = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{ id: string; url: string }> => {
     const db = context.supabase as never;
     await assertAdmin(db, context.userId);
-    const id = crypto.randomUUID();
-    await storeProductImage(db, id, data.master, data.derivatives);
-    return { id, url: primaryImageUrl(id) };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { storeSharedImage } = await import("./media-library.server");
+    const stored = await storeSharedImage(supabaseAdmin, context.userId, data, "product");
+    return { id: stored.id, url: stored.url };
   });
 
 export const adminProductImageDelete = createServerFn({ method: "POST" })

@@ -114,11 +114,13 @@ export async function prepareHeroImage(file: File): Promise<PreparedHeroImage> {
   for (const w of HERO_WIDTHS) {
     const webp = await encode(bitmap, w, "image/webp", 0.82);
     if (webp) derivatives.push(webp);
-    const jpeg = await encode(bitmap, w, "image/jpeg", 0.82);
+    const jpeg = w === HERO_WIDTH && sniffed === "image/jpeg"
+      ? { w: bitmap.width, h: bitmap.height, mime: sniffed, base64: toBase64(buf), bytes: buf.byteLength }
+      : await encode(bitmap, w, "image/jpeg", 0.82);
     if (jpeg) derivatives.push(jpeg);
   }
-  // Re-encoded master: identical pixels, no EXIF/metadata carried over.
-  const master = await encode(bitmap, HERO_WIDTH, "image/jpeg", 0.92);
+  // Preserve the uploaded original including its colour profile and metadata.
+  const master = { w: bitmap.width, h: bitmap.height, mime: sniffed, base64: toBase64(buf), bytes: buf.byteLength };
   bitmap.close();
 
   if (!master || derivatives.length === 0) {

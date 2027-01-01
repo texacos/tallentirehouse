@@ -544,7 +544,7 @@ export const adminImportProducts = createServerFn({ method: "POST" })
     async ({
       data,
       context,
-    }): Promise<{ created: number; updated: number; rejected: Array<{ row: number; error: string }> }> => {
+    }): Promise<{ created: number; updated: number; rejected: Array<{ row: number; error: string }>; mediaMatches: Array<{ row: number; reference: string; status: string }> }> => {
       const db = loose(context.supabase);
       await assertAdmin(db, context.userId);
       // Each file is one batch so label printing can select "Latest CSV import".
@@ -568,6 +568,7 @@ export const adminImportProducts = createServerFn({ method: "POST" })
       const styles = (styleRows ?? []) as Array<{ id: string; name: string; slug: string }>;
       const seen = new Set<string>();
       const rejected: Array<{ row: number; error: string }> = [];
+      const mediaMatches: Array<{ row: number; reference: string; status: string }> = [];
       let created = 0;
       let updated = 0;
       for (const { row, patch } of data.rows) {
@@ -580,6 +581,15 @@ export const adminImportProducts = createServerFn({ method: "POST" })
             continue;
           }
           fields["garment_style_id"] = style.id;
+        }
+        try {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { resolveCsvMedia } = await import("./media-library.server");
+          const matches = await resolveCsvMedia(supabaseAdmin, fields);
+          mediaMatches.push(...matches.map(m => ({ row, reference: m.reference, status: m.status })));
+        } catch (e) {
+          rejected.push({ row, error: e instanceof Error ? e.message : "Could not match CSV media references." });
+          continue;
         }
         const sku = String(fields["sku"] ?? "").trim();
         let merged: Record<string, unknown>;
@@ -642,7 +652,7 @@ export const adminImportProducts = createServerFn({ method: "POST" })
         action: "product.import",
         summary: `Imported CSV: ${created} created, ${updated} updated, ${rejected.length} rejected`,
       });
-      return { created, updated, rejected };
+      return { created, updated, rejected, mediaMatches };
     },
   );
 
@@ -675,6 +685,11 @@ export const adminExportProducts = createServerFn({ method: "POST" })
     const stock = await loadLocationStock(db);
     const { data: styleRows } = await db.from("garment_styles").select("id,name");
     const styleName = new Map(((styleRows ?? []) as Array<{ id: string; name: string }>).map((s) => [s.id, s.name]));
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const urls = [...new Set(rows.flatMap(p => [...p.images, ...p.variants.map(v => v.image).filter(Boolean)]))] as string[];
+    const media = urls.length ? await supabaseAdmin.rpc("media_describe_urls", { p_urls: urls }) : { data: {}, error: null };
+    if (media.error) throw new Error("Could not load media references for the export");
+    const mediaMap = media.data as unknown as Record<string, { id: string; filename: string | null }>;
     return rows.filter((p) => !wanted || wanted.has(p.id)).map((p) => {
       const lines = stock.get(p.id) ?? [];
       const shop = roundMetres(lines.reduce((t, l) => t + l.shop, 0));
@@ -686,11 +701,14 @@ export const adminExportProducts = createServerFn({ method: "POST" })
               .map((l) => `${l.label || l.sku}: Shop ${l.shop} / Studio ${l.studio}`)
               .join("; ")
           : "";
-      return { ...p, garment_style_name: p.garment_style_id ? styleName.get(p.garment_style_id) ?? "" : "", shop_stock: shop, studio_stock: studio, location_total: roundMetres(shop + studio), stock_by_variant: byVariant };
+      return { ...p, image_filenames: p.images.map(url => mediaMap[url]?.filename ?? ""), image_media_ids: p.images.map(url => mediaMap[url] ? `media:${mediaMap[url]!.id}` : ""), variant_media_references: p.variants.map(v => ({ sku: v.sku, mode: v.image ? "explicit" : "inherited", reference: v.image && mediaMap[v.image] ? `media:${mediaMap[v.image]!.id}` : v.image ?? "", filename: v.image ? mediaMap[v.image]?.filename ?? "" : "" })), garment_style_name: p.garment_style_id ? styleName.get(p.garment_style_id) ?? "" : "", shop_stock: shop, studio_stock: studio, location_total: roundMetres(shop + studio), stock_by_variant: byVariant };
     });
   });
 
 export type ExportProduct = AdminProduct & {
+  image_filenames?: string[];
+  image_media_ids?: string[];
+  variant_media_references?: Array<{ sku: string; mode: string; reference: string; filename: string }>;
   garment_style_name: string;
   shop_stock: number;
   studio_stock: number;

@@ -35,6 +35,7 @@ import {
   heroErrorMessage,
   useAdminHero,
   useHeroCreate,
+  useHeroSharedMedia,
   useHeroDelete,
   useHeroReorder,
   useHeroSettingsSave,
@@ -43,6 +44,7 @@ import {
 } from "@/lib/hero-client";
 import type { PreparedHeroImage } from "@/lib/hero-image";
 import { HeroSlideCard } from "@/components/admin/hero/HeroSlideCard";
+import { MediaSelector } from "@/components/admin/media/MediaLibrary";
 import { HeroUpload } from "@/components/admin/hero/HeroUpload";
 import { HeroSlider } from "@/components/site/HeroSlider";
 import heroInterior from "@/assets/hero-interior.jpg.asset.json";
@@ -81,6 +83,7 @@ function AdminHeroPage() {
 
   const query = useAdminHero(enabled);
   const create = useHeroCreate();
+  const shared = useHeroSharedMedia();
   const update = useHeroUpdate();
   const remove = useHeroDelete();
   const reorder = useHeroReorder();
@@ -109,7 +112,7 @@ function AdminHeroPage() {
   }, [query.data, order]);
 
   const activeCount = slides.filter((s) => s.isActive).length;
-  const busy =
+  const busy = shared.isPending ||
     create.isPending ||
     update.isPending ||
     remove.isPending ||
@@ -236,6 +239,7 @@ function AdminHeroPage() {
                     onError: (err) => toast.error(heroErrorMessage(err)),
                   })
                 }
+                onShared={async (assetId) => { try { await shared.mutateAsync({ assetId, replaceSlideId: slide.id }); toast.success("Shared Hero image assigned"); } catch(e) { toast.error(heroErrorMessage(e)); } }}
                 onReplace={(prepared) =>
                   handleUpload(prepared, slide.id, {
                     title: slide.title,
@@ -272,7 +276,7 @@ function AdminHeroPage() {
               another.
             </p>
           ) : (
-            <HeroUpload busy={busy} onPrepared={(p) => handleUpload(p)} />
+            <div className="space-y-3"><MediaSelector label="Choose shared Hero image" onSelect={(a) => shared.mutate({ assetId: a.id }, { onError: (e) => toast.error(heroErrorMessage(e)), onSuccess: () => toast.success("Shared Hero image added") })} /><HeroUpload busy={busy} onPrepared={(p) => handleUpload(p)} /></div>
           )}
         </div>
       </section>

@@ -40,7 +40,7 @@ export const CSV_COLUMNS = [
 export type CsvColumn = (typeof CSV_COLUMNS)[number];
 
 /** Information-only columns in exports; imports ignore them (stock changes go through Inventory). */
-export const EXPORT_ONLY_COLUMNS = ["shop_stock", "studio_stock", "total_stock", "stock_by_variant"] as const;
+export const EXPORT_ONLY_COLUMNS = ["shop_stock", "studio_stock", "total_stock", "stock_by_variant", "image_filenames", "image_media_ids", "variant_media_references"] as const;
 
 export function productToCsvRow(
   p: ExportProduct,
@@ -81,6 +81,9 @@ export function productToCsvRow(
     studio_stock: String(p.studio_stock),
     total_stock: String(p.location_total),
     stock_by_variant: p.stock_by_variant,
+    image_filenames: (p.image_filenames ?? []).join("|"),
+    image_media_ids: (p.image_media_ids ?? []).join("|"),
+    variant_media_references: p.variant_media_references ? JSON.stringify(p.variant_media_references) : "",
   };
 }
 

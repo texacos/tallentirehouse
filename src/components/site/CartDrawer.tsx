@@ -1,3 +1,4 @@
+import { inheritedImage } from "@/lib/media-library";
 import { ProductImage } from "@/components/site/ProductImage";
 import { Link } from "@tanstack/react-router";
 import { X, Minus, Plus } from "lucide-react";
@@ -63,7 +64,7 @@ export function CartDrawer() {
                   <li key={product.slug + "::" + (size ?? "")} className="flex gap-4 py-5">
                     <Link to="/product/$slug" params={{ slug: product.slug }} onClick={closeDrawer} className="shrink-0">
                       <ProductImage
-                        src={variant?.image || product.images[0]}
+                        src={inheritedImage(product.images, variant?.image)}
                         alt={product.name}
                         sizes="88px"
                         width={88}

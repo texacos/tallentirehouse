@@ -6,7 +6,7 @@ import { createFileRoute } from "@tanstack/react-router";
 // Only two shapes are accepted: legacy flat uploads and pipeline folders.
 const LEGACY = /^[A-Za-z0-9._-]{1,120}\.(jpg|jpeg|png|webp|avif)$/i;
 const MANAGED =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(original|optimized)\/[A-Za-z0-9_-]+\.(jpg|png|webp)$/i;
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(original|optimized)\/[A-Za-z0-9_-]+\.(jpg|png|webp|mp4|webm)$/i;
 
 export const Route = createFileRoute("/api/public/product-images/$")({
   server: {

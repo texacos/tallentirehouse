@@ -212,7 +212,7 @@ export function ProductEditor({
     if (!initial) return;
     if (
       !window.confirm(
-        `Delete "${initial.name}" permanently? Its uploaded images and all generated sizes will be removed too.`,
+        `Delete "${initial.name}"? Its stored images will be retained for recovery.`,
       )
     )
       return;
@@ -220,7 +220,7 @@ export function ProductEditor({
       await bulk.mutateAsync({ ids: [initial.id], action: { type: "delete" } });
       setDirty(false);
       toast.success("Product deleted", {
-        description: "Its images and derivatives were permanently removed.",
+        description: "Its stored images and derivatives were retained for recovery.",
       });
       onClose();
     } catch (e) {
@@ -789,6 +789,7 @@ export function ProductEditor({
         {/* IMAGES */}
         <TabsContent value="images" className="space-y-4 pt-4">
           <ImageUploader
+            suggestedSku={values.sku ?? ""}
             images={values.images ?? []}
             alts={values.image_alts ?? []}
             onChange={(images, image_alts) => patch({ images, image_alts })}
@@ -887,8 +888,10 @@ export function ProductEditor({
               <div className="grid gap-4 border-t border-border pt-3 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)_auto] md:items-start">
               <div className="min-w-0">
                 <Label>Variant image</Label>
+                {!v.image && <p className="text-xs text-muted-foreground">Inherits the main product photograph dynamically. Choose a shared image to make this variant explicit.</p>}
                 <div className="mt-1.5">
                   <ImageUploader
+                    suggestedSku={v.sku || values.sku || ""}
                     images={v.image ? [v.image] : []}
                     onChange={(imgs) => updateVariant(i, { image: imgs[0] ?? "" })}
                     max={1}

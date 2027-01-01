@@ -4,7 +4,7 @@ import { parsePhotoFilename, validatePhotoBatch, type PhotoHistory, type PhotoTa
 import { bulkPhotoCheckSchema, bulkPhotoStageSchema, bulkPhotoAttachSchema } from "./bulk-photos.schemas";
 import { decodeBase64, inspectImage } from "./hero.server";
 import { MAX_PRODUCT_IMAGE_BYTES, primaryImageUrl } from "./product-images";
-import { storeProductImage, removeProductImage } from "./product-images.server";
+import { removeProductImage } from "./product-images.server";
 type Db = SupabaseClient<any, any, any>;
 
 export async function checkBulkPhotos(db: Db, data: z.infer<typeof bulkPhotoCheckSchema>) {
@@ -54,10 +54,13 @@ export async function stageBulkPhoto(db: Db, data: z.infer<typeof bulkPhotoStage
   if (previous.data?.some((r: any) => r.filename === data.prepared.filename && r.source_hash !== hash)) throw new Error("Filename previously uploaded with different content.");
   const existing = previous.data?.find((r: any) => r.source_hash === hash);
   if (existing) return { status: existing.state as "staged" | "linked", id: existing.id as string, url: existing.image_url as string, imageId: existing.image_id as string };
-  const id = crypto.randomUUID();
-  await storeProductImage(db, id, data.prepared.master, data.prepared.derivatives);
+  if (data.prepared.master.base64 !== data.source) throw new Error("Original photograph bytes must be preserved.");
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { storeSharedImage } = await import("./media-library.server");
+  const stored = await storeSharedImage(supabaseAdmin, actorId, data.prepared, "product");
+  const id = stored.id;
   // Registration locks the product, preventing concurrent uploads from creating duplicate references.
-  const result = await db.rpc("register_product_photo", { p_data: { product_id: data.target.productId, target_id: data.target.id, kind: data.target.kind, sku: parsed.sku, filename: data.prepared.filename, sequence: parsed.sequence, source_hash: hash, image_id: id, image_url: primaryImageUrl(id), actor_id: actorId } });
+  const result = await db.rpc("register_product_photo", { p_data: { product_id: data.target.productId, target_id: data.target.id, kind: data.target.kind, sku: parsed.sku, filename: data.prepared.filename, sequence: parsed.sequence, source_hash: hash, image_id: id, image_url: stored.url, actor_id: actorId } });
   if (result.error) {
     // A lost response could follow a successful commit: leave the stored file for a safe retry.
     throw new Error("Could not register the photograph. Retry to check whether it was saved.");

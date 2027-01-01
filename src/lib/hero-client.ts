@@ -7,6 +7,7 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import {
   adminHeroCreate,
+  adminHeroUseMedia,
   adminHeroDelete,
   adminHeroList,
   adminHeroReorder,
@@ -101,4 +102,9 @@ export function heroErrorMessage(err: unknown): string {
     return "Something went wrong. Please try again.";
   }
   return raw;
+}
+
+export function useHeroSharedMedia() {
+ const fn = useServerFn(adminHeroUseMedia);
+ return useHeroMutation((data: { assetId: string; replaceSlideId?: string }) => fn({ data }));
 }

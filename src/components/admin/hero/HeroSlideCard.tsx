@@ -32,6 +32,7 @@ import {
 } from "@/lib/hero";
 import type { HeroUpdateInput } from "@/lib/hero-client";
 import type { PreparedHeroImage } from "@/lib/hero-image";
+import { MediaSelector } from "@/components/admin/media/MediaLibrary";
 import { HeroUpload } from "./HeroUpload";
 
 export function HeroSlideCard({
@@ -43,6 +44,7 @@ export function HeroSlideCard({
   onUpdate,
   onDelete,
   onReplace,
+  onShared,
   dragHandlers,
 }: {
   slide: HeroSlide;
@@ -53,6 +55,7 @@ export function HeroSlideCard({
   onUpdate: (patch: HeroUpdateInput) => void;
   onDelete: () => void;
   onReplace: (prepared: PreparedHeroImage) => Promise<void>;
+  onShared: (id: string) => Promise<void>;
   dragHandlers: {
     draggable: boolean;
     onDragStart: () => void;
@@ -245,7 +248,7 @@ export function HeroSlideCard({
           </div>
 
           {replacing && (
-            <HeroUpload
+            <div className="space-y-3"><MediaSelector label="Choose shared replacement" onSelect={a=>void onShared(a.id).then(()=>setReplacing(false))}/><HeroUpload
               busy={busy}
               compact
               label="Choose replacement"
@@ -253,7 +256,7 @@ export function HeroSlideCard({
                 await onReplace(prepared);
                 setReplacing(false);
               }}
-            />
+            /></div>
           )}
         </div>
       </div>
