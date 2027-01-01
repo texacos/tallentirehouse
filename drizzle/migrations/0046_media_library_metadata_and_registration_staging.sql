@@ -1,0 +1,15 @@
+ALTER TABLE public.media_assets ADD COLUMN protected boolean NOT NULL DEFAULT false, ADD COLUMN protection_reason text NOT NULL DEFAULT '', ADD COLUMN provenance text NOT NULL DEFAULT 'uploaded', ADD COLUMN registration_key text UNIQUE, ADD COLUMN search_text text NOT NULL DEFAULT '';
+ALTER TABLE public.media_derivatives ADD COLUMN sha256 text;
+CREATE INDEX media_assets_protected ON public.media_assets(protected,id);
+CREATE INDEX media_assets_search ON public.media_assets USING gin(to_tsvector('simple',search_text));
+CREATE UNIQUE INDEX media_version_url ON public.media_versions(original_url);
+CREATE UNIQUE INDEX media_derivative_url ON public.media_derivatives(url);
+CREATE TABLE public.media_registration_staging (source_key text PRIMARY KEY,payload jsonb NOT NULL);
+REVOKE ALL ON public.media_registration_staging FROM PUBLIC,anon,authenticated;
+GRANT ALL ON public.media_registration_staging TO service_role;
+ALTER TABLE public.media_registration_staging ENABLE ROW LEVEL SECURITY;
+CREATE FUNCTION private.media_no_destructive_actions() RETURNS trigger LANGUAGE plpgsql SET search_path=public,pg_temp AS $$ BEGIN IF TG_OP='DELETE' OR NEW.state='recycled' THEN RAISE EXCEPTION 'Media deletion and recycling are disabled pending final acceptance'; END IF; RETURN NEW; END $$;
+REVOKE ALL ON FUNCTION private.media_no_destructive_actions() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER media_assets_no_cleanup BEFORE DELETE OR UPDATE OF state ON public.media_assets FOR EACH ROW EXECUTE FUNCTION private.media_no_destructive_actions();
+COMMENT ON TABLE public.media_assets IS 'Shared library review gate. Unassigned assets retained indefinitely; legacy files never consolidated. Protection and all destructive operations enforced server-side.';
+UPDATE public.media_rollout SET previous_version_retention_days=90,retention_approved_at=now() WHERE id=true;

@@ -323,6 +323,13 @@
       "when": 1798783715100,
       "tag": "0045_restrict_media_foundation_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1798784263281,
+      "tag": "0046_media_library_metadata_and_registration_staging",
+      "breakpoints": true
     }
   ]
 }

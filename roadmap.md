@@ -49,4 +49,8 @@
 - [x] Phase 1: private foundation, assignment/settings snapshots, recoverable detachment and physical deletion protection
 - [x] Phase 2: repeatable read-only migration dry-run; 336 files hashed, current references checked, no registration
 - [x] Verify safety: 242 tests, browser detachment/Hero/Bulk Photos entry checks, live snapshot triggers and unchanged baselines; report saved
-- [ ] Later phases / existing-media registration: waiting for owner review of this gate
+- [ ] Approved registration: repeatable catalogue registration, reconcile against baseline before dependent work
+- [ ] Phases 3–5: Media Library, protection/aliases/folders/storage/video, shared selectors and upload integrations
+- [ ] Original-byte preservation across product, variant, Bulk Photos and Hero uploads
+- [ ] CSV media matching and isolated Feather Cushion inheritance acceptance
+- [ ] Consolidated verification report and administrator testing access; Phase 6 remains gated

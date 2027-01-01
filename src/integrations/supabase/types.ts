@@ -945,7 +945,12 @@ export type Database = {
           id: string
           kind: string
           name: string
+          protected: boolean
+          protection_reason: string
+          provenance: string
           recycled_at: string | null
+          registration_key: string | null
+          search_text: string
           state: string
           tags: string[]
         }
@@ -958,7 +963,12 @@ export type Database = {
           id?: string
           kind: string
           name: string
+          protected?: boolean
+          protection_reason?: string
+          provenance?: string
           recycled_at?: string | null
+          registration_key?: string | null
+          search_text?: string
           state?: string
           tags?: string[]
         }
@@ -970,7 +980,12 @@ export type Database = {
           id?: string
           kind?: string
           name?: string
+          protected?: boolean
+          protection_reason?: string
+          provenance?: string
           recycled_at?: string | null
+          registration_key?: string | null
+          search_text?: string
           state?: string
           tags?: string[]
         }
@@ -985,6 +1000,7 @@ export type Database = {
           mime_type: string | null
           object_path: string | null
           role: string
+          sha256: string | null
           url: string
           version_id: string
           width: number | null
@@ -998,6 +1014,7 @@ export type Database = {
           mime_type?: string | null
           object_path?: string | null
           role: string
+          sha256?: string | null
           url: string
           version_id: string
           width?: number | null
@@ -1010,6 +1027,7 @@ export type Database = {
           mime_type?: string | null
           object_path?: string | null
           role?: string
+          sha256?: string | null
           url?: string
           version_id?: string
           width?: number | null
@@ -1159,6 +1177,22 @@ export type Database = {
           mode?: string
           state?: string
           summary?: NonNullable<Json>
+        }
+        Relationships: []
+      }
+      media_registration_staging: {
+        Row: {
+          payload: NonNullable<Json>
+          source_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          payload: NonNullable<Json>
+          source_key: string
+        }
+        Update: {
+          payload?: NonNullable<Json>
+          source_key?: string
         }
         Relationships: []
       }
