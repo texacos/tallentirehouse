@@ -57,11 +57,9 @@ Extend the existing queue for images/videos, file/folder selection and nested pa
 Server-verified hashes and database claims prevent duplicate races. Reuse exact bulk duplicates, retain aliases, and offer keep-both/reuse/intentional replacement for filename conflicts. Never merge visually similar textiles. Add original downloads and bounded streamed ZIP exports.
 
 ### 4. Selector and Hero integration
-Selector opens without navigation or lost edits: Upload New / Select from Media Library, compatible types, search/folders/recent uploads, selected-item indication, preview and multiple selection/reordering where supported.
+Add a compatible-type selector with Upload New / Select from Media Library, search/folders/recent uploads, previews, selection indication and gallery reordering—without navigation or lost edits. Integrate products, variants, styles, categories, receipt logos and scoped existing static-content/branding slots, not new editorial systems.
 
-Integrate products, galleries, variants, styles, categories and receipt logos. Add scoped assignments for existing static page/branding media, not full new editorial systems.
-
-Keep Hero controls, assignments and 1920 × 1080 compatibility. Register Hero uploads and reuse compatible library assets without copying originals. Preserve timing, transitions and responsive renditions. Library videos do not silently become supported Hero/product-photo content.
+Keep Hero controls, assignments, geometry and responsive renditions. Register uploads and reuse compatible assets without copying originals. Video library support does not add Hero/product-photo video playback.
 
 ### 5. Inheritance and CSV
 Empty variant image means dynamic “Use main product image”; offer inherited preview, select/upload and remove-custom/revert. Never copy the main URL to inheriting variants. Share image resolution across editor, shop/detail, basket, checkout and both till paths; preserve explicit photos and shipping weight fallback.
