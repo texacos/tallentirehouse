@@ -70,20 +70,20 @@ Integrate products, galleries, variants, styles, categories and receipt logos. A
 Keep Hero controls, assignments and 1920 × 1080 compatibility. Register Hero uploads and reuse compatible library assets without copying originals. Preserve timing, transitions and responsive renditions. Library videos do not silently become supported Hero/product-photo content.
 
 ### 5. Inheritance and CSV
-Empty variant image means “Use main product image”; show inherited preview with select/upload/remove-custom/revert controls. Never copy the main URL into every inheriting variant. Share effective-image resolution across editor, shop/detail, selection, basket, checkout and both till catalogue paths. Preserve explicit images and weight fallback.
+Empty variant image means dynamic “Use main product image”; offer inherited preview, select/upload and remove-custom/revert. Never copy the main URL to inheriting variants. Share image resolution across editor, shop/detail, basket, checkout and both till paths; preserve explicit photos and shipping weight fallback.
 
-Resolve CSV media in order: stable ID, existing URL, exact relative path, unique filename/alias. Flag ambiguous/missing matches; show preview and downloadable matching/error report before import. Preserve gallery order, JSON compatibility, external references, SKU rules, blank-cell behaviour, inventory protection and publication defaults. Existing media URLs never trigger re-downloads. Export stable references and inheritance versus explicit assignment.
+Resolve CSV in order: stable ID, existing URL, exact relative path, unique filename/alias. Preview matches and report missing/ambiguous references before import. Preserve gallery order, variant JSON, external URLs, SKU/blank-cell/inventory/publication rules. Never re-download known media. Export stable references and inherited versus explicit assignments.
 
-Optional cushion matching applies only to reliable product/category identity: 50x50 square can serve 60x60; 60x40 needs its own rectangular photo. Explicit CSV assignments take precedence; no rule applies to unrelated products.
+Optional cushion matching requires reliable product/category identity: 50x50 square may serve 60x60; 60x40 needs its own rectangular photo. Explicit assignments win; unrelated products are excluded.
 
 ### 6. Originals, replacement and recovery
-Store original bytes unchanged, retaining embedded profiles. Generate separate aspect-preserving, non-upscaled JPEG/WebP thumbnails and responsive/context renditions. No crop, colour enhancement, distortion, background removal or unnecessary original recompression. Test textile/profile fixtures: browser derivative processing is not by itself a guarantee of identical colour handling.
+Store original bytes/profiles unchanged. Generate separate non-upscaled, aspect-preserving JPEG/WebP thumbnails and context renditions. No crop, colour enhancement, distortion or background removal; verify textile/profile fixtures before trusting browser-generated derivatives.
 
-Support MP4/WebM playback and poster extraction where the browser can decode the file; report unsupported codecs. No transcoding/adaptive streaming dependency is included.
+Support browser-compatible MP4/WebM playback/posters; report unsupported codecs. No transcoding/adaptive streaming service is included.
 
-Replace here changes one assignment. Replace everywhere previews all affected usages, creates an immutable recoverable version and updates supported references atomically. Code-backed slots must be writable or explicitly block global replacement—never partially replace. Versioned URLs and query invalidation prevent stale images.
+Replace here changes one assignment. Replace everywhere previews all usage, creates a recoverable immutable version and updates supported references atomically. Code-backed slots must be writable or block global replacement. Versioned URLs and query invalidation prevent stale display.
 
-Recycle only unused assets and allow restoration for 30 days. An event-triggered delayed workflow rechecks usage, state and deadline at expiry, without recurring polling. Retain referenced versions; document replacement-version retention before enabling cleanup. Permanent deletion performs a final locked usage check and audit entry. Folder removal only removes membership. Static/CDN files remain physically protected during initial rollout.
+Recycle unused assets for 30 days with restoration. An event-triggered delayed workflow rechecks state/deadline/usage before expiry—no polling. Retain referenced versions and document version retention before cleanup. Permanent deletion requires a final locked usage check and audit entry. Folder removal changes membership only; legacy static/CDN files remain physically protected.
 
 ### 7. Testing and controlled rollout
 Test shared product/variant reuse, inheritance, overrides, gallery order, Hero continuity, SKU batches, nested folders, duplicate races/conflicts and interrupted uploads/retry. Verify CSV reconstruction/reports, external references, alt overrides, replacement/cache refresh, recycle/restore and concurrent deletion/assignment.
@@ -93,8 +93,8 @@ Compare non-image fingerprints and inventory; exercise website, preview, till an
 Roll out a small pilot, full registration, selectors, then replacement/deletion. Rerun migration reports at each gate.
 
 ## Limits, costs, dependencies and rollback
-Keep Bulk Photos at 100 files, 8 MB per product photograph, 30 gallery images and one custom variant image. Proposed general-upload safeguards: resumable 100-file chunks, 100 MB per video, 250 MB active chunk; larger selections queue. These are proposals, not verified current global upload limits. Check storage limits and workflow allowances before implementation.
+Keep Bulk Photos at 100 files, 8 MB per photo, 30 gallery images and one custom variant image. Proposed general safeguards: resumable 100-file chunks, 100 MB per video, 250 MB active chunk; queue larger selections. Verify storage limits and workflow allowances first: these are proposed limits, not current settings.
 
-Originals, derivatives, retained versions, catalogue queries, video delivery/download traffic and recovery runs increase Lovable Cloud costs. Initial duplicate copies remain, so immediate storage savings are not promised. No new external media service is required; later transcoding needs separate permission/cost review. Browser folder-drag/codec support varies: provide folder-picker fallback and clear errors. ZIP exports need streaming and browser testing.
+Originals, derivatives, retained versions, queries, video delivery/downloads and recovery runs increase Lovable Cloud costs. Initial duplicates remain, so immediate savings are not promised. No new external processing service is required; later transcoding needs separate permission/cost review. Folder-drag/codec support varies: provide picker fallback and per-file errors. Large ZIP downloads require streaming and browser tests.
 
-Rollback disables new entry points/selectors, restores assignment/settings snapshots and leaves legacy files/URLs intact. Registration undo removes only introduced metadata. Code rollback does not reverse database changes; reverse additive changes explicitly only after checking new usages. Destructive cleanup stays disabled until final acceptance. Full new editorial/collection/artisan/interior editors and physical consolidation of legacy static/CDN assets are outside this implementation.
+Rollback disables new entry points/selectors, restores assignment/settings snapshots and leaves legacy URLs/files untouched. Registration undo removes only new metadata. Code rollback does not reverse database changes; reverse additive changes explicitly after checking dependencies. Destructive cleanup remains disabled until final acceptance. Full new editorial/collection/artisan/interior editors and physical legacy consolidation are excluded.
