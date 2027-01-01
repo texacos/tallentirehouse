@@ -30,7 +30,7 @@ Media Library / existing fields / Hero / Products Bulk Photos
  Existing buckets, static URLs and CDN files stay in place
 ```
 
-One catalogue does not require one bucket. Existing files keep their locations. New general media uses private Lovable Cloud storage. Every upload entry point shares registration and duplicate checks; compatible existing originals are reused across contexts. Context-specific derivatives belong to the original asset.
+Existing files stay in place. New general media uses private Lovable Cloud storage; all entry points share hash, registration and upload services. Reuse originals across contexts; derivatives remain part of one asset.
 
 ### Technical details
 Add media-only tables for assets (stable ID, editable metadata, current version/recycle state), immutable versions (locator, verified hash, dimensions/duration, format, uploader), derivatives/posters, filename/path aliases, nested folders/multiple memberships, usages/context alt overrides, batches/item reports and saved administrator preferences.
@@ -42,7 +42,7 @@ Enforce existing owner/admin authority in handlers, database policies and privat
 ## Implementation phases
 
 ### 1. Baseline and safety foundation
-Capture assignments, gallery order, Hero settings, product/variant non-image fingerprints and inventory totals. Add catalogue and image-only attachment services behind a rollout flag. Convert product, variant, style and Hero removal to detachment; protect product deletion too. Make deletion versus assignment transaction-safe. Keep existing files throughout rollout.
+Snapshot assignments, order, Hero settings, non-image fingerprints and inventory. Add catalogue/attachment services behind a rollout flag. Convert all removal paths to detachment and protect product deletion. Lock deletion against concurrent assignment; retain existing files.
 
 ### 2. Non-destructive migration
 Enumerate both buckets, static files, CDN pointers, embedded logos and code-backed page media in bounded batches. Group known originals/derivatives without moving anything. Register gallery order, both variant representations, Hero, category/style/template and static-content usages.
