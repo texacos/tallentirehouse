@@ -1,9 +1,7 @@
 # Central Media Library
 
 ## Goal
-Upload images and videos once and reuse them throughout existing admin screens without duplicate originals. Preserve website URLs, product information, inventory, variant shipping weights, Hero behaviour and Bulk Photos.
-
-The audit changed no application, database or media. Implementation starts only after approval.
+Centralise images/videos and reuse originals; preserve URLs, inventory, product data, variant weights, Hero and Bulk Photos. The audit made no app/data changes. Implementation awaits approval.
 
 ## Confirmed audit
 - Private product and Hero buckets use public image-serving URLs. Products have 400/700/1200 JPEG/WebP derivatives; Hero retains exact 1920 × 1080 geometry and its dedicated ordering/timing/transition controls.
