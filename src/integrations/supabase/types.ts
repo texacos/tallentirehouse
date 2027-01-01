@@ -906,6 +906,445 @@ export type Database = {
         }
         Relationships: []
       }
+      media_aliases: {
+        Row: {
+          asset_id: string
+          id: string
+          kind: string
+          value: string
+        }
+        ComputedFields: never
+        Insert: {
+          asset_id: string
+          id?: string
+          kind: string
+          value: string
+        }
+        Update: {
+          asset_id?: string
+          id?: string
+          kind?: string
+          value?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_aliases_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "media_assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      media_assets: {
+        Row: {
+          alt_text: string
+          created_at: string
+          created_by: string | null
+          description: string
+          id: string
+          kind: string
+          name: string
+          recycled_at: string | null
+          state: string
+          tags: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          alt_text?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          id?: string
+          kind: string
+          name: string
+          recycled_at?: string | null
+          state?: string
+          tags?: string[]
+        }
+        Update: {
+          alt_text?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          id?: string
+          kind?: string
+          name?: string
+          recycled_at?: string | null
+          state?: string
+          tags?: string[]
+        }
+        Relationships: []
+      }
+      media_derivatives: {
+        Row: {
+          bucket_id: string | null
+          bytes: number | null
+          height: number | null
+          id: string
+          mime_type: string | null
+          object_path: string | null
+          role: string
+          url: string
+          version_id: string
+          width: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          bucket_id?: string | null
+          bytes?: number | null
+          height?: number | null
+          id?: string
+          mime_type?: string | null
+          object_path?: string | null
+          role: string
+          url: string
+          version_id: string
+          width?: number | null
+        }
+        Update: {
+          bucket_id?: string | null
+          bytes?: number | null
+          height?: number | null
+          id?: string
+          mime_type?: string | null
+          object_path?: string | null
+          role?: string
+          url?: string
+          version_id?: string
+          width?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_derivatives_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "media_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      media_folder_assets: {
+        Row: {
+          asset_id: string
+          folder_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          asset_id: string
+          folder_id: string
+        }
+        Update: {
+          asset_id?: string
+          folder_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_folder_assets_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "media_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_folder_assets_folder_id_fkey"
+            columns: ["folder_id"]
+            isOneToOne: false
+            referencedRelation: "media_folders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      media_folders: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          parent_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          parent_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          parent_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_folders_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "media_folders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      media_migration_items: {
+        Row: {
+          asset_id: string | null
+          details: NonNullable<Json>
+          id: string
+          run_id: string
+          source_key: string
+          state: string
+        }
+        ComputedFields: never
+        Insert: {
+          asset_id?: string | null
+          details?: NonNullable<Json>
+          id?: string
+          run_id: string
+          source_key: string
+          state: string
+        }
+        Update: {
+          asset_id?: string | null
+          details?: NonNullable<Json>
+          id?: string
+          run_id?: string
+          source_key?: string
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_migration_items_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "media_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_migration_items_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "media_migration_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      media_migration_runs: {
+        Row: {
+          checkpoint: NonNullable<Json>
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          mode: string
+          state: string
+          summary: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          checkpoint?: NonNullable<Json>
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          mode: string
+          state?: string
+          summary?: NonNullable<Json>
+        }
+        Update: {
+          checkpoint?: NonNullable<Json>
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          mode?: string
+          state?: string
+          summary?: NonNullable<Json>
+        }
+        Relationships: []
+      }
+      media_rollout: {
+        Row: {
+          automatic_purge_enabled: boolean
+          consolidation_enabled: boolean
+          id: boolean
+          permanent_delete_enabled: boolean
+          previous_version_retention_days: number | null
+          retention_approved_at: string | null
+          shared_reuse_enabled: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          automatic_purge_enabled?: boolean
+          consolidation_enabled?: boolean
+          id?: boolean
+          permanent_delete_enabled?: boolean
+          previous_version_retention_days?: number | null
+          retention_approved_at?: string | null
+          shared_reuse_enabled?: boolean
+        }
+        Update: {
+          automatic_purge_enabled?: boolean
+          consolidation_enabled?: boolean
+          id?: boolean
+          permanent_delete_enabled?: boolean
+          previous_version_retention_days?: number | null
+          retention_approved_at?: string | null
+          shared_reuse_enabled?: boolean
+        }
+        Relationships: []
+      }
+      media_safety_snapshots: {
+        Row: {
+          created_at: string
+          id: string
+          reason: string
+          row_data: NonNullable<Json>
+          source_key: string
+          source_table: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          reason: string
+          row_data: NonNullable<Json>
+          source_key: string
+          source_table: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          reason?: string
+          row_data?: NonNullable<Json>
+          source_key?: string
+          source_table?: string
+        }
+        Relationships: []
+      }
+      media_usages: {
+        Row: {
+          alt_override: string | null
+          asset_id: string
+          context_id: string
+          context_type: string
+          created_at: string
+          id: string
+          legacy_url: string
+          position: number
+          slot: string
+          version_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          alt_override?: string | null
+          asset_id: string
+          context_id: string
+          context_type: string
+          created_at?: string
+          id?: string
+          legacy_url: string
+          position?: number
+          slot: string
+          version_id: string
+        }
+        Update: {
+          alt_override?: string | null
+          asset_id?: string
+          context_id?: string
+          context_type?: string
+          created_at?: string
+          id?: string
+          legacy_url?: string
+          position?: number
+          slot?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_usages_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "media_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_usages_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "media_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      media_versions: {
+        Row: {
+          asset_id: string
+          bucket_id: string | null
+          bytes: number | null
+          created_at: string
+          created_by: string | null
+          duration_seconds: number | null
+          height: number | null
+          id: string
+          mime_type: string | null
+          object_path: string | null
+          original_available: boolean
+          original_filename: string | null
+          original_url: string
+          relative_path: string | null
+          sha256: string | null
+          version: number
+          width: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          asset_id: string
+          bucket_id?: string | null
+          bytes?: number | null
+          created_at?: string
+          created_by?: string | null
+          duration_seconds?: number | null
+          height?: number | null
+          id?: string
+          mime_type?: string | null
+          object_path?: string | null
+          original_available?: boolean
+          original_filename?: string | null
+          original_url: string
+          relative_path?: string | null
+          sha256?: string | null
+          version: number
+          width?: number | null
+        }
+        Update: {
+          asset_id?: string
+          bucket_id?: string | null
+          bytes?: number | null
+          created_at?: string
+          created_by?: string | null
+          duration_seconds?: number | null
+          height?: number | null
+          id?: string
+          mime_type?: string | null
+          object_path?: string | null
+          original_available?: boolean
+          original_filename?: string | null
+          original_url?: string
+          relative_path?: string | null
+          sha256?: string | null
+          version?: number
+          width?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_versions_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "media_assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_items: {
         Row: {
           created_at: string

@@ -263,7 +263,7 @@ export function HeroSlideCard({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this Hero slide?</AlertDialogTitle>
             <AlertDialogDescription>
-              This image will be removed from the Hero Slider and can no longer be displayed.
+              This slide will be removed from the Hero Slider. Its stored image and previous settings will be kept for recovery.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -3,7 +3,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { decodeBase64, inspectImage } from "./hero.server";
 import {
-  managedImageId,
   MAX_PRODUCT_IMAGE_BYTES,
   PRODUCT_IMAGE_BUCKET,
   PRODUCT_IMAGE_SIZE,
@@ -51,7 +50,7 @@ function checkAsset(asset: IncomingAsset, expect: number): CheckedAsset {
   return { bytes, mime: info.mime, w: info.width, h: info.height };
 }
 
-/** Uploads master + derivatives; rolls back partial writes on failure. */
+/** Uploads master + derivatives; retains partial writes for later reconciliation. */
 export async function storeProductImage(
   db: Db,
   imageId: string,
@@ -70,7 +69,6 @@ export async function storeProductImage(
   });
 
   const basePath = assertImageId(imageId);
-  const uploaded: string[] = [];
 
   const put = async (path: string, file: CheckedAsset) => {
     const { error } = await db.storage.from(PRODUCT_IMAGE_BUCKET).upload(path, file.bytes, {
@@ -81,63 +79,28 @@ export async function storeProductImage(
     if (error) {
       throw new ProductImageError("Upload failed while saving the image. Please try again.");
     }
-    uploaded.push(path);
   };
 
-  try {
-    await put(`${basePath}/original/master.${EXT[checkedMaster.mime]}`, checkedMaster);
-    for (const file of checked) {
-      await put(`${basePath}/optimized/w${file.w}.${EXT[file.mime]}`, file);
-    }
-    return { basePath };
-  } catch (err) {
-    if (uploaded.length) {
-      await db.storage
-        .from(PRODUCT_IMAGE_BUCKET)
-        .remove(uploaded)
-        .catch(() => undefined);
-    }
-    throw err;
+  await put(`${basePath}/original/master.${EXT[checkedMaster.mime]}`, checkedMaster);
+  for (const file of checked) {
+    await put(`${basePath}/optimized/w${file.w}.${EXT[file.mime]}`, file);
   }
+  return { basePath };
 }
 
-/** Removes every object stored under one image folder. */
-export async function removeProductImage(db: Db, imageId: string): Promise<void> {
-  const safe = assertImageId(imageId);
-  const paths: string[] = [];
-  for (const folder of ["original", "optimized"]) {
-    const { data } = await db.storage
-      .from(PRODUCT_IMAGE_BUCKET)
-      .list(`${safe}/${folder}`, { limit: 100 });
-    for (const entry of data ?? []) paths.push(`${safe}/${folder}/${entry.name}`);
-  }
-  if (paths.length) await db.storage.from(PRODUCT_IMAGE_BUCKET).remove(paths);
-}
-
-/**
- * Deletes every managed image folder referenced by `urls`, skipping ids that
- * are still referenced by another product (`keepUrls`). Legacy/static URLs are
- * ignored. Never throws — image cleanup must not fail a product deletion.
+/** Compatibility endpoint: detachment never deletes physical media in Phase 1.
+ * Callers remove their assignment separately; saved changes are snapshotted by
+ * database triggers. Unassigned/partial uploads remain available to the dry-run.
  */
+export async function removeProductImage(_db: Db, imageId: string): Promise<void> {
+  assertImageId(imageId);
+}
+
+/** Legacy cleanup compatibility. Permanent cleanup awaits final acceptance. */
 export async function purgeManagedImages(
-  db: Db,
-  urls: string[],
-  keepUrls: string[] = [],
+  _db: Db,
+  _urls: string[],
+  _keepUrls: string[] = [],
 ): Promise<string[]> {
-  const keep = new Set(
-    keepUrls.map((u) => managedImageId(u)).filter((id): id is string => Boolean(id)),
-  );
-  const targets = new Set(
-    urls.map((u) => managedImageId(u)).filter((id): id is string => Boolean(id) && !keep.has(id!)),
-  );
-  const removed: string[] = [];
-  for (const id of targets) {
-    try {
-      await removeProductImage(db, id);
-      removed.push(id);
-    } catch {
-      // ignore: orphaned objects are cleaned up separately
-    }
-  }
-  return removed;
+  return [];
 }

@@ -1,0 +1,48 @@
+{
+  "captured_at": "2027-01-01T06:06:59.180939+00:00",
+  "mode": "dry_run",
+  "registration_performed": false,
+  "source_counts": {
+    "products": 77,
+    "hero_slides": 10,
+    "explicit_variants": 5,
+    "bulk_photo_records": 0,
+    "inheriting_variants": 2
+  },
+  "physical_files": 336,
+  "by_source": {
+    "cloud": 155,
+    "static": 100,
+    "cdn": 81
+  },
+  "physical_bytes": 46520455,
+  "embedded_bytes": 125510,
+  "cloud_original_bytes": 7160737,
+  "cloud_derivative_bytes": 17032892,
+  "candidate_asset_groups": 125,
+  "references": 202,
+  "references_by_context": {
+    "hero": 90,
+    "product": 29,
+    "product_variant_json": 5,
+    "receipt": 1,
+    "variant": 5,
+    "code": 72
+  },
+  "unused_files": 23,
+  "unused_bytes": 4158909,
+  "unused_cloud_groups": [
+    "hero:bebee268-004d-4b1c-a3ef-f8d6db5f8169"
+  ],
+  "cloud_groups_without_original": [],
+  "duplicate_groups": 20,
+  "exact_duplicate_potential_bytes": 3796891,
+  "errors": [],
+  "missing_or_external_references": [],
+  "limitations": [
+    "Candidate grouping is not registration or physical consolidation.",
+    "Static/CDN delivery files are not guaranteed to be original uploads.",
+    "Unused classification covers discovered current assignments, not all historic revisions or external consumers.",
+    "Storage allowance, billing rates and previous-version classification are not available from this inventory."
+  ]
+}

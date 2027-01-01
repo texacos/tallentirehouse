@@ -8,11 +8,9 @@ import { ProductImage } from "@/components/site/ProductImage";
 import {
   PRODUCT_IMAGE_SIZE,
   altFromFilename,
-  managedImageId,
 } from "@/lib/product-images";
 import { prepareProductImage, ProductImageError } from "@/lib/product-image-prepare";
 import {
-  adminProductImageDelete,
   adminProductImageUpload,
 } from "@/lib/product-images.functions";
 
@@ -137,19 +135,10 @@ export function ImageUploader({
   }
 
   async function remove(i: number) {
-    const url = images[i]!;
-    if (!window.confirm("Remove this image? It will also be deleted from storage.")) return;
+    if (!window.confirm("Remove this image from this item? The stored file will be kept. Save to confirm the change.")) return;
     const nextImages = images.filter((_, idx) => idx !== i);
     const nextAlts = (alts ?? []).filter((_, idx) => idx !== i);
     onChange(nextImages, nextAlts);
-    const id = managedImageId(url);
-    if (id) {
-      try {
-        await adminProductImageDelete({ data: { id } });
-      } catch {
-        toast.error("Image removed from the product, but storage cleanup failed.");
-      }
-    }
   }
 
   function setAlt(i: number, value: string) {

@@ -44,3 +44,9 @@
 - [x] Add image-only atomic attachment, persistent duplicate/resume records, and admin-only access
 - [x] Add folder/files/drop validation, thumbnails/exclusions, ADD/confirmed REPLACE, progress/retry/CSV
 - [x] Verify controlled batch ordering, repeat/variant/unmatched behavior and unrelated-data integrity; 232 tests passed, preview uploads/CSV/phone layout and lost-response replacement recovery checked; temporary test products/files removed
+
+# Roadmap — Central Media Library current gate
+- [x] Phase 1: private foundation, assignment/settings snapshots, recoverable detachment and physical deletion protection
+- [x] Phase 2: repeatable read-only migration dry-run; 336 files hashed, current references checked, no registration
+- [x] Verify safety: 242 tests, browser detachment/Hero/Bulk Photos entry checks, live snapshot triggers and unchanged baselines; report saved
+- [ ] Later phases / existing-media registration: waiting for owner review of this gate

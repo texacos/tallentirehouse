@@ -170,7 +170,6 @@ export async function storeSlideAssets(
 
   const basePath = assertUuid(slideId);
   const masterPath = `${basePath}/original/master.${EXT[checkedMaster.mime]}`;
-  const uploaded: string[] = [];
 
   const put = async (path: string, file: CheckedAsset) => {
     const { error } = await db.storage
@@ -181,44 +180,21 @@ export async function storeSlideAssets(
         upsert: false,
       });
     if (error) throw new HeroError("Upload failed while saving the image. Please try again.");
-    uploaded.push(path);
   };
 
-  try {
-    await put(masterPath, checkedMaster);
-    const variants: HeroVariant[] = [];
-    for (const { file } of checked) {
-      const path = `${basePath}/optimized/w${file.w}.${EXT[file.mime]}`;
-      await put(path, file);
-      variants.push({
-        w: file.w,
-        h: file.h,
-        path,
-        mime: file.mime,
-        bytes: file.bytes.byteLength,
-      });
-    }
-    return { basePath, masterPath, variants };
-  } catch (err) {
-    // Roll back partial uploads so storage never keeps orphans.
-    if (uploaded.length) {
-      await db.storage.from(HERO_BUCKET).remove(uploaded).catch(() => undefined);
-    }
-    throw err;
+  await put(masterPath, checkedMaster);
+  const variants: HeroVariant[] = [];
+  for (const { file } of checked) {
+    const path = `${basePath}/optimized/w${file.w}.${EXT[file.mime]}`;
+    await put(path, file);
+    variants.push({ w: file.w, h: file.h, path, mime: file.mime, bytes: file.bytes.byteLength });
   }
+  return { basePath, masterPath, variants };
 }
 
-/** Removes every object stored under a slide folder. */
-export async function removeSlideAssets(db: Db, basePath: string): Promise<void> {
-  const safe = assertUuid(basePath);
-  const paths: string[] = [];
-  for (const folder of ["original", "optimized"]) {
-    const { data } = await db.storage.from(HERO_BUCKET).list(`${safe}/${folder}`, {
-      limit: 100,
-    });
-    for (const entry of data ?? []) paths.push(`${safe}/${folder}/${entry.name}`);
-  }
-  if (paths.length) {
-    await db.storage.from(HERO_BUCKET).remove(paths);
-  }
+/** Detach only: previous and partially uploaded Hero assets stay recoverable.
+ * The caller changes/removes the slide row; the database archives its old values.
+ */
+export async function removeSlideAssets(_db: Db, basePath: string): Promise<void> {
+  assertUuid(basePath);
 }
