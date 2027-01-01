@@ -13,7 +13,7 @@ export function MediaUpload({folders,folder}:{folders:MediaFolder[];folder?:stri
  const [rows,setRows]=useState<Row[]>([]),[busy,setBusy]=useState(false),[paused,setPaused]=useState(false),[allowConflict,setAllowConflict]=useState(false);
  const current=useRef<Row[]>([]),pause=useRef(false),alive=useRef(true),files=useRef<HTMLInputElement>(null),directory=useRef<HTMLInputElement>(null);const qc=useQueryClient();
  const upload=useMutation({mutationFn:useServerFn(adminMediaUpload)}),edit=useMutation({mutationFn:useServerFn(adminMediaEdit)}),createFolder=useMutation({mutationFn:useServerFn(adminMediaCreateFolder)});
- useEffect(()=>()=>{alive.current=false;pause.current=true;},[]);
+ useEffect(()=>{alive.current=true;pause.current=false;return ()=>{alive.current=false;pause.current=true;};},[]);
  function update(row:Row,patch:Partial<Row>){Object.assign(row,patch);if(alive.current)setRows([...current.current]);}
  function select(list:File[]){if(busy)return;pause.current=false;setPaused(false);current.current=list.sort((a,b)=>(a.webkitRelativePath||a.name).localeCompare(b.webkitRelativePath||b.name,undefined,{numeric:true})).map(file=>({file,path:file.webkitRelativePath||file.name,status:'pending',message:''}));setRows([...current.current]);}
  async function run(){if(busy)return;setBusy(true);pause.current=false;setPaused(false);const folderMap=new Map(folders.map(f=>[`${f.parent_id??''}:${f.name}`,f.id]));
