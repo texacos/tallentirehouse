@@ -950,6 +950,7 @@ export type Database = {
           provenance: string
           recycled_at: string | null
           registration_key: string | null
+          registration_visible: boolean
           search_text: string
           state: string
           tags: string[]
@@ -968,6 +969,7 @@ export type Database = {
           provenance?: string
           recycled_at?: string | null
           registration_key?: string | null
+          registration_visible?: boolean
           search_text?: string
           state?: string
           tags?: string[]
@@ -985,6 +987,7 @@ export type Database = {
           provenance?: string
           recycled_at?: string | null
           registration_key?: string | null
+          registration_visible?: boolean
           search_text?: string
           state?: string
           tags?: string[]
@@ -3226,6 +3229,10 @@ export type Database = {
           p_usage?: string
         }
         Returns: Json
+      }
+      media_registration_visibility: {
+        Args: { p_run: string; p_visible: boolean }
+        Returns: number
       }
       media_reserve_upload: {
         Args: {

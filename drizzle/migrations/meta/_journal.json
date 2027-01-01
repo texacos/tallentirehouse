@@ -351,6 +351,20 @@
       "when": 1798784742401,
       "tag": "0049_media_csv_lookup",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798786257780,
+      "tag": "0050_enable_review_gate_shared_media",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798786318775,
+      "tag": "0051_reversible_media_registration_visibility",
+      "breakpoints": true
     }
   ]
 }

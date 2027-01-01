@@ -51,3 +51,8 @@ preservation, Storage Overview, video UI/posters, Suggested Images, selectors,
 CSV media references/reports, and recovery UI are still to be implemented.
 Original-preservation rules must be changed together across every entry point;
 the current upload transforms remain unchanged at this first safety gate.
+
+
+## Approved registration and review workspace
+
+Registration is complete without physical changes. See registration-results.md for the current interface, reconciliation, verification and outstanding acceptance scope. Shared reuse is enabled only for the administrator review gate; all destructive flags remain disabled. A registration run may be hidden/restored through the private media_registration_visibility operation; this never deletes metadata, files or assignments. Unassigned assets remain indefinitely.
