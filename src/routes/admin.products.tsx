@@ -14,7 +14,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { useAuth } from "@/lib/auth";
 import { useSiteSettings, useUpdateSiteSetting } from "@/lib/site-settings";
 import {
@@ -52,7 +52,7 @@ import { BulkPhotos } from "@/components/admin/products/BulkPhotos";
 import { CommandPalette } from "@/components/admin/products/CommandPalette";
 
 export const Route = createFileRoute("/admin/products")({
-  validateSearch: (s: Record<string, unknown>): { edit?: string } => typeof s["edit"] === "string" && /^[0-9a-f-]{36}$/i.test(s["edit"]) ? { edit: s["edit"] } : {},
+  validateSearch: (s: Record<string, unknown>): {edit?:string;tab?:string;variant?:string} => ({...(typeof s["edit"] === "string" && /^[0-9a-f-]{36}$/i.test(s["edit"]) ? {edit:s["edit"]}:{}),...(typeof s["tab"]==='string'?{tab:s["tab"]}:{}),...(typeof s["variant"]==='string'?{variant:s["variant"]}:{})}),
   head: () => ({
     meta: [
       { title: "Manage products — Tallentire House" },
@@ -89,11 +89,13 @@ function AdminProductsPage() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [showAudit, setShowAudit] = useState(false);
 
-  const { edit: linkedProductId } = Route.useSearch();
+  const { edit: linkedProductId,tab:linkedTab,variant:linkedVariant } = Route.useSearch();
+  const routeNavigate=Route.useNavigate();
   const linkedFn = useServerFn(adminMediaEditorProduct);
   const linked = useQuery({ queryKey: ["media", "editor-product", linkedProductId], queryFn: () => linkedFn({ data: { id: linkedProductId! } }), enabled: enabled && !!linkedProductId });
   useEffect(() => { if (linked.data) setEditing(linked.data); }, [linked.data]);
   const list = useAdminList(filters, enabled);
+  useEffect(()=>{if(linked.error)toast.error(linked.error.message);},[linked.error]);
   const meta = useAdminMeta(enabled);
   const prefs = useAdminPrefs(enabled);
   const savePrefs = useSavePrefs();
@@ -453,17 +455,23 @@ function AdminProductsPage() {
           if (!open) {
             setEditing(null);
             setCreating(false);
+            if(linkedProductId)void routeNavigate({to:".",search:{}});
           }
         }}
       >
         <SheetContent side="right" hideClose className="w-full sm:max-w-4xl lg:max-w-5xl overflow-y-auto p-0">
+          <SheetTitle className="sr-only">{editing?.name??"New product"} editor</SheetTitle>
+          <SheetDescription className="sr-only">Edit product details, images and variants.</SheetDescription>
           <ProductEditor
-            key={editing?.id ?? "new"}
+            key={`${editing?.id ?? "new"}-${linkedTab??"general"}`}
+            initialTab={linkedTab}
+            focusedVariant={linkedVariant}
             className="h-full border-0 bg-transparent rounded-none"
             initial={editing}
             onClose={() => {
               setEditing(null);
               setCreating(false);
+              if(linkedProductId)void routeNavigate({to:".",search:{}});
             }}
             onSaved={() => {
               if (creating) {

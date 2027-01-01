@@ -50,6 +50,7 @@ import { HeroSlider } from "@/components/site/HeroSlider";
 import heroInterior from "@/assets/hero-interior.jpg.asset.json";
 
 export const Route = createFileRoute("/admin/hero")({
+  validateSearch:(s:Record<string,unknown>):{slide?:string}=>typeof s['slide']==='string'?{slide:s['slide']}:{},
   head: () => ({
     meta: [
       { title: "Hero Slider — Admin — Tallentire House" },
@@ -82,6 +83,8 @@ function AdminHeroPage() {
   const enabled = !!user && isAdmin;
 
   const query = useAdminHero(enabled);
+  const {slide:linkedSlide}=Route.useSearch();
+  useEffect(()=>{if(query.data&&linkedSlide)document.getElementById(`hero-slide-${linkedSlide}`)?.scrollIntoView({block:"center"});},[query.data,linkedSlide]);
   const create = useHeroCreate();
   const shared = useHeroSharedMedia();
   const update = useHeroUpdate();
@@ -225,7 +228,7 @@ function AdminHeroPage() {
         ) : (
           <ul className="mt-4 space-y-4">
             {slides.map((slide, i) => (
-              <HeroSlideCard
+              <div key={slide.id} id={`hero-slide-${slide.id}`} className={linkedSlide===slide.id?"ring-2 ring-primary rounded-md":""}><HeroSlideCard
                 key={slide.id}
                 slide={slide}
                 position={i + 1}
@@ -264,7 +267,7 @@ function AdminHeroPage() {
                     dragId.current = null;
                   },
                 }}
-              />
+              /></div>
             ))}
           </ul>
         )}

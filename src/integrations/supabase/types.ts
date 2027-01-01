@@ -934,6 +934,20 @@ export type Database = {
             referencedRelation: "media_assets"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "media_aliases_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "media_visual_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_aliases_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "media_visual_members"
+            referencedColumns: ["id"]
+          },
         ]
       }
       media_assets: {
@@ -942,9 +956,12 @@ export type Database = {
           created_at: string
           created_by: string | null
           description: string
+          grouping_excluded: boolean
+          grouping_reason: string
           id: string
           kind: string
           name: string
+          name_source: string
           protected: boolean
           protection_reason: string
           provenance: string
@@ -954,6 +971,7 @@ export type Database = {
           search_text: string
           state: string
           tags: string[]
+          visual_group_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -961,9 +979,12 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           description?: string
+          grouping_excluded?: boolean
+          grouping_reason?: string
           id?: string
           kind: string
           name: string
+          name_source?: string
           protected?: boolean
           protection_reason?: string
           provenance?: string
@@ -973,15 +994,19 @@ export type Database = {
           search_text?: string
           state?: string
           tags?: string[]
+          visual_group_id?: string | null
         }
         Update: {
           alt_text?: string
           created_at?: string
           created_by?: string | null
           description?: string
+          grouping_excluded?: boolean
+          grouping_reason?: string
           id?: string
           kind?: string
           name?: string
+          name_source?: string
           protected?: boolean
           protection_reason?: string
           provenance?: string
@@ -991,6 +1016,45 @@ export type Database = {
           search_text?: string
           state?: string
           tags?: string[]
+          visual_group_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_assets_visual_group_id_fkey"
+            columns: ["visual_group_id"]
+            isOneToOne: false
+            referencedRelation: "media_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_assets_visual_group_id_fkey"
+            columns: ["visual_group_id"]
+            isOneToOne: false
+            referencedRelation: "media_visual_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_assets_visual_group_id_fkey"
+            columns: ["visual_group_id"]
+            isOneToOne: false
+            referencedRelation: "media_visual_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      media_browser_preferences: {
+        Row: {
+          preferences: NonNullable<Json>
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          preferences?: NonNullable<Json>
+          user_id: string
+        }
+        Update: {
+          preferences?: NonNullable<Json>
+          user_id?: string
         }
         Relationships: []
       }
@@ -1045,6 +1109,31 @@ export type Database = {
           },
         ]
       }
+      media_dimension_import: {
+        Row: {
+          height: number
+          mime: string
+          sha256: string
+          url: string
+          width: number
+        }
+        ComputedFields: never
+        Insert: {
+          height: number
+          mime: string
+          sha256: string
+          url: string
+          width: number
+        }
+        Update: {
+          height?: number
+          mime?: string
+          sha256?: string
+          url?: string
+          width?: number
+        }
+        Relationships: []
+      }
       media_folder_assets: {
         Row: {
           asset_id: string
@@ -1065,6 +1154,20 @@ export type Database = {
             columns: ["asset_id"]
             isOneToOne: false
             referencedRelation: "media_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_folder_assets_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "media_visual_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_folder_assets_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "media_visual_members"
             referencedColumns: ["id"]
           },
           {
@@ -1106,6 +1209,53 @@ export type Database = {
           },
         ]
       }
+      media_group_reviews: {
+        Row: {
+          actor: string
+          asset_id: string
+          decision: string
+          reason: string
+          reviewed_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor: string
+          asset_id: string
+          decision: string
+          reason: string
+          reviewed_at?: string
+        }
+        Update: {
+          actor?: string
+          asset_id?: string
+          decision?: string
+          reason?: string
+          reviewed_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_group_reviews_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: true
+            referencedRelation: "media_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_group_reviews_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: true
+            referencedRelation: "media_visual_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_group_reviews_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: true
+            referencedRelation: "media_visual_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       media_migration_items: {
         Row: {
           asset_id: string | null
@@ -1138,6 +1288,20 @@ export type Database = {
             columns: ["asset_id"]
             isOneToOne: false
             referencedRelation: "media_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_migration_items_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "media_visual_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_migration_items_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "media_visual_members"
             referencedColumns: ["id"]
           },
           {
@@ -1305,6 +1469,20 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "media_usages_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "media_visual_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_usages_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "media_visual_members"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "media_usages_version_id_fkey"
             columns: ["version_id"]
             isOneToOne: false
@@ -1381,6 +1559,20 @@ export type Database = {
             columns: ["asset_id"]
             isOneToOne: false
             referencedRelation: "media_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_versions_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "media_visual_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_versions_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "media_visual_members"
             referencedColumns: ["id"]
           },
         ]
@@ -3167,6 +3359,133 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      media_logical_usages: {
+        Row: {
+          alt_override: string | null
+          asset_id: string | null
+          context_id: string | null
+          context_type: string | null
+          created_at: string | null
+          entity_name: string | null
+          id: string | null
+          label: string | null
+          legacy_url: string | null
+          logical_key: string | null
+          position: number | null
+          product_id: string | null
+          product_name: string | null
+          product_sku: string | null
+          slot: string | null
+          title: string | null
+          variant_name: string | null
+          variant_sku: string | null
+          version_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "media_usages_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "media_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_usages_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "media_visual_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_usages_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "media_visual_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_usages_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "media_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      media_visual_documents: {
+        Row: {
+          aliases: Json | null
+          alt_text: string | null
+          automatically_named: boolean | null
+          category_ids: Json | null
+          created_at: string | null
+          created_by: string | null
+          derivatives: Json | null
+          description: string | null
+          display_name: string | null
+          file_bytes: number | null
+          folders: Json | null
+          group_kind: string | null
+          group_protected: boolean | null
+          grouping_excluded: boolean | null
+          grouping_reason: string | null
+          id: string | null
+          kind: string | null
+          logical_usages: Json | null
+          member_count: number | null
+          member_ids: string[] | null
+          name: string | null
+          name_source: string | null
+          needs_review: boolean | null
+          protected: boolean | null
+          protection_reason: string | null
+          provenance: string | null
+          recycled_at: string | null
+          registration_key: string | null
+          registration_visible: boolean | null
+          search_text: string | null
+          state: string | null
+          tags: string[] | null
+          usage_count: number | null
+          usages: Json | null
+          versions: Json | null
+          visual_group_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "media_assets_visual_group_id_fkey"
+            columns: ["visual_group_id"]
+            isOneToOne: false
+            referencedRelation: "media_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_assets_visual_group_id_fkey"
+            columns: ["visual_group_id"]
+            isOneToOne: false
+            referencedRelation: "media_visual_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_assets_visual_group_id_fkey"
+            columns: ["visual_group_id"]
+            isOneToOne: false
+            referencedRelation: "media_visual_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      media_visual_members: {
+        Row: {
+          id: string | null
+          sha256: string | null
+          visual_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
     }
     Functions: {
       aramex_activate_rate_version: {
@@ -3216,7 +3535,18 @@ export type Database = {
         Args: { p_minutes?: number; p_order: string }
         Returns: string
       }
+      media_browse: { Args: { p?: Json }; Returns: Json }
       media_describe_urls: { Args: { p_urls: string[] }; Returns: Json }
+      media_edit_visual_members: {
+        Args: {
+          p_folder?: string
+          p_ids: string[]
+          p_move_from?: string
+          p_remove?: boolean
+          p_tag?: string
+        }
+        Returns: undefined
+      }
       media_library_list: {
         Args: {
           p_folder?: string
@@ -3230,9 +3560,14 @@ export type Database = {
         }
         Returns: Json
       }
+      media_navigation: { Args: Record<PropertyKey, never>; Returns: Json }
       media_registration_visibility: {
         Args: { p_run: string; p_visible: boolean }
         Returns: number
+      }
+      media_remove_virtual_folder: {
+        Args: { p_id: string }
+        Returns: undefined
       }
       media_reserve_upload: {
         Args: {
@@ -3246,6 +3581,15 @@ export type Database = {
         Returns: Json
       }
       media_resolve_reference: { Args: { p_reference: string }; Returns: Json }
+      media_review_group: {
+        Args: {
+          p_actor: string
+          p_decision: string
+          p_ids: string[]
+          p_reason: string
+        }
+        Returns: undefined
+      }
       media_storage_overview: {
         Args: Record<PropertyKey, never>
         Returns: Json

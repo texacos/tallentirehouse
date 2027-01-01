@@ -1,6 +1,6 @@
 import { MediaSelector } from "@/components/admin/media/MediaLibrary";
 import { mediaUrl } from "@/lib/media-library";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Eye, EyeOff, Plus, Trash2 } from "lucide-react";
@@ -22,7 +22,8 @@ type Cat = {
 
 const KEY = ["admin-categories"];
 
-export function CategoryEditor() {
+export function CategoryEditor({focusedCategory}:{focusedCategory?:string}={}) {
+  useEffect(()=>{if(focusedCategory){const el=document.getElementById(`category-${focusedCategory}`);if(el){el.scrollIntoView({block:"center"});el.querySelector('input')?.focus();}}});
   const qc = useQueryClient();
   const cats = useQuery({
     queryKey: KEY,
@@ -199,7 +200,7 @@ function Row(props: {
   const { cat } = props;
   const [label, setLabel] = useState(cat.label);
   return (
-    <div className={`flex flex-wrap items-center gap-3 px-4 py-3 ${props.depth === 0 ? "bg-muted/40" : props.depth === 1 ? "pl-8" : "pl-16 bg-muted/10"} ${cat.is_active ? "" : "opacity-60"}`}>
+    <div id={`category-${cat.id}`} className={`flex flex-wrap items-center gap-3 px-4 py-3 ${props.depth === 0 ? "bg-muted/40" : props.depth === 1 ? "pl-8" : "pl-16 bg-muted/10"} ${cat.is_active ? "" : "opacity-60"}`}>
       <Input
         aria-label={`Name of ${cat.label}`}
         value={label}

@@ -56,3 +56,12 @@
 - [x] Original-byte preservation across product, variant, Bulk Photos and Hero uploads
 - [x] CSV media matching and isolated automated Feather Cushion inheritance acceptance
 - [x] Consolidated verification report and administrator testing access; Phase 6 remains gated
+
+# Roadmap — Phase 5B Media organisation
+- [ ] Reversible verified visual grouping, meaningful naming and distinct human-readable usage
+- [ ] Automatic category/website organisation, manual folder operations and administrator preferences
+- [ ] Compact photo-first library, sidebar, toolbar, detail panel and improved selector
+- [ ] Specific editor deep links and retained browsing context
+- [ ] Safe sequential large selections, progress and retry
+- [ ] Automated/browser acceptance, baseline reconciliation, screenshots and consolidated report
+- [ ] Phase 6 / destructive cleanup (held for administrator review)

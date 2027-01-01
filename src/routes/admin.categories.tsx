@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { CategoryEditor } from "@/components/admin/CategoryEditor";
 
 export const Route = createFileRoute("/admin/categories")({
+  validateSearch:(s:Record<string,unknown>):{category?:string}=>typeof s["category"]==="string"?{category:s["category"]}:{},
   head: () => ({
     meta: [
       { title: "Categories — Admin — Tallentire House" },
@@ -17,6 +18,7 @@ export const Route = createFileRoute("/admin/categories")({
 function CategoriesAdmin() {
   const { user, isAdmin, loading } = useAuth();
   const navigate = useNavigate();
+  const {category:linkedCategory}=Route.useSearch();
   useEffect(() => {
     if (!loading && !user) navigate({ to: "/login" });
   }, [loading, user, navigate]);
@@ -33,7 +35,7 @@ function CategoriesAdmin() {
         These groups and categories drive the shop menu, filters and (soon) the till buttons. Hidden
         categories disappear from the shop but keep their products.
       </p>
-      <CategoryEditor />
+      <CategoryEditor focusedCategory={linkedCategory}/>
     </div>
   );
 }

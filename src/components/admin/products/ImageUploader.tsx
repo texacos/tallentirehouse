@@ -1,5 +1,5 @@
 import { MediaSelector } from "@/components/admin/media/MediaLibrary";
-import { mediaUrl } from "@/lib/media-library";
+import { mediaUrl, type MediaAsset } from "@/lib/media-library";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { GripVertical, Loader2, RotateCcw, Trash2, Upload, X } from "lucide-react";
@@ -152,20 +152,11 @@ export function ImageUploader({
     onChange(images, next);
   }
 
+  function addShared(assets:MediaAsset[]){const current=stateRef.current,nextImages=[...current.images],nextAlts=[...current.alts];for(const asset of assets){const represented=[...(asset.versions??[]).map(v=>v.original_url),...(asset.derivatives??[]).map(d=>d.url)];if(nextImages.some(url=>represented.includes(url)))continue;const url=mediaUrl(asset);if(!url)continue;if(nextImages.length>=max){toast.error(`You can attach at most ${max} images.`);break;}while(nextAlts.length<nextImages.length)nextAlts.push("");nextImages.push(url);nextAlts.push(asset.alt_text||asset.name);}stateRef.current={images:nextImages,alts:nextAlts};onChange(nextImages,nextAlts);}
+
   return (
     <div className="space-y-4">
-      <MediaSelector query={suggestedSku ?? ""} onSelect={(asset) => {
-        const url = mediaUrl(asset);
-        const current = stateRef.current;
-        if (!url || current.images.includes(url)) return;
-        if (current.images.length >= max) { toast.error(`You can attach at most ${max} image${max === 1 ? "" : "s"}.`); return; }
-        const nextImages = [...current.images, url];
-        const nextAlts = [...current.alts];
-        while (nextAlts.length < current.images.length) nextAlts.push("");
-        nextAlts.push(asset.alt_text || asset.name);
-        stateRef.current = { images: nextImages, alts: nextAlts };
-        onChange(nextImages, nextAlts);
-      }} />
+      <MediaSelector query={suggestedSku ?? ""} assignedUrls={images} onSelect={asset=>addShared([asset])} {...(max>1?{onSelectMany:addShared}:{})}/>
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -281,7 +272,7 @@ export function ImageUploader({
                 sizes="200px"
                 width={200}
                 height={200}
-                className="size-full object-cover"
+                className="size-full object-contain"
               />
             </div>
             {withAlts && (

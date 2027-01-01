@@ -85,12 +85,18 @@ export function ProductEditor({
   onClose,
   onSaved,
   className,
+  initialTab,
+  focusedVariant,
 }: {
   initial: AdminProduct | null;
   onClose: () => void;
   onSaved: (values: AdminProductValues) => void;
   className?: string;
+  initialTab?: string;
+  focusedVariant?: string;
 }) {
+  const [tab,setTab]=useState(["general","inventory","pricing","shipping","images","variants","seo","history"].includes(initialTab??"")?initialTab!:"general");
+  useEffect(()=>{if(tab==="variants"&&focusedVariant)document.getElementById(`variant-${focusedVariant}`)?.scrollIntoView({block:"center"});},[tab,focusedVariant]);
   const [values, setValues] = useState<AdminProductValues>(() => toValues(initial));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [dirty, setDirty] = useState(false);
@@ -341,7 +347,7 @@ export function ProductEditor({
         </div>
       </header>
 
-      <Tabs defaultValue="general" className="px-5 py-4">
+      <Tabs value={tab} onValueChange={setTab} className="px-5 py-4">
         <TabsList className="flex flex-wrap">
           <TabsTrigger value="general">General</TabsTrigger>
           <TabsTrigger value="inventory">Inventory</TabsTrigger>
@@ -824,7 +830,7 @@ export function ProductEditor({
           </div>
 
           {variants.map((v, i) => (
-            <div key={i} className="space-y-3 rounded-md border border-border p-4">
+            <div key={i} id={`variant-${v.sku}`} className={`space-y-3 rounded-md border border-border p-4 ${focusedVariant===v.sku?"ring-2 ring-primary":""}`}>
               <div className="grid gap-3 md:grid-cols-4">
               <Field label="Size / label" htmlFor={`v-size-${i}`}>
                 <Input
@@ -888,6 +894,8 @@ export function ProductEditor({
               <div className="grid gap-4 border-t border-border pt-3 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)_auto] md:items-start">
               <div className="min-w-0">
                 <Label>Variant image</Label>
+                <Button type="button" variant="outline" size="sm" className="ml-2" onClick={()=>updateVariant(i,{image:""})}>Use main product image</Button>
+                {!v.image&&values.images?.[0]&&<img src={values.images[0]} alt="Currently inherited main product photograph" width={120} height={120} className="mt-2 size-24 object-contain bg-muted/20"/>}
                 {!v.image && <p className="text-xs text-muted-foreground">Inherits the main product photograph dynamically. Choose a shared image to make this variant explicit.</p>}
                 <div className="mt-1.5">
                   <ImageUploader

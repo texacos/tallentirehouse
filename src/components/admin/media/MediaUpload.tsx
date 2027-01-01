@@ -9,13 +9,14 @@ import type {MediaFolder} from '@/lib/media-library';
 import {Upload,FolderOpen,Pause,Play,Download} from 'lucide-react';
 type Row={file:File;path:string;status:'pending'|'working'|'uploaded'|'reused'|'failed';message:string;id?:string;url?:string};
 function base64(buf:ArrayBuffer){let s='';const b=new Uint8Array(buf);for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode(...b.subarray(i,i+32768));return btoa(s);}
-export function MediaUpload({folders,folder}:{folders:MediaFolder[];folder?:string}){
+export function MediaUpload({folders,folder,initialFiles=[]}:{folders:MediaFolder[];folder?:string;initialFiles?:File[]}){
  const [rows,setRows]=useState<Row[]>([]),[busy,setBusy]=useState(false),[paused,setPaused]=useState(false),[allowConflict,setAllowConflict]=useState(false),[page,setPage]=useState(0);
  const current=useRef<Row[]>([]),pause=useRef(false),alive=useRef(true),files=useRef<HTMLInputElement>(null),directory=useRef<HTMLInputElement>(null);const qc=useQueryClient();
  const upload=useMutation({mutationFn:useServerFn(adminMediaUpload)}),edit=useMutation({mutationFn:useServerFn(adminMediaEdit)}),createFolder=useMutation({mutationFn:useServerFn(adminMediaCreateFolder)});
  useEffect(()=>{alive.current=true;pause.current=false;return ()=>{alive.current=false;pause.current=true;};},[]);
  function update(row:Row,patch:Partial<Row>){Object.assign(row,patch);if(alive.current)setRows([...current.current]);}
  function select(list:File[]){if(busy)return;pause.current=false;setPaused(false);setPage(0);current.current=list.sort((a,b)=>(a.webkitRelativePath||a.name).localeCompare(b.webkitRelativePath||b.name,undefined,{numeric:true})).map(file=>({file,path:file.webkitRelativePath||file.name,status:'pending',message:''}));setRows([...current.current]);}
+ useEffect(()=>{if(initialFiles.length)select(initialFiles);},[initialFiles]);
  async function run(){if(busy)return;setBusy(true);pause.current=false;setPaused(false);const folderMap=new Map(folders.map(f=>[`${f.parent_id??''}:${f.name}`,f.id]));
  try{for(const row of current.current){if(pause.current||!alive.current)break;if(row.status==='uploaded'||row.status==='reused')continue;update(row,{status:'working',message:'Preserving original and preparing required representations…'});
  try{

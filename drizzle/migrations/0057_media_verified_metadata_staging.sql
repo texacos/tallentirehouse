@@ -1,0 +1,1 @@
+CREATE TABLE private.media_dimension_staging(url text PRIMARY KEY,width integer NOT NULL,height integer NOT NULL,mime text NOT NULL,sha256 text NOT NULL); GRANT ALL ON private.media_dimension_staging TO service_role; REVOKE ALL ON private.media_dimension_staging FROM PUBLIC,anon,authenticated; ALTER TABLE private.media_dimension_staging ENABLE ROW LEVEL SECURITY;
