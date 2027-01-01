@@ -1,14 +1,14 @@
 # Central Media Library
 
 ## Goal
-Centralise images/videos and reuse originals; preserve URLs, inventory, product data, variant weights, Hero and Bulk Photos. The audit made no app/data changes. Implementation awaits approval.
+Centralise images/videos and reuse originals; preserve URLs, inventory, product data, variant weights, Hero and Bulk Photos. The audit made no app/data changes. 
 
 ## Confirmed audit
 - Private product and Hero buckets use public image-serving URLs. Products have 400/700/1200 JPEG/WebP derivatives; Hero retains exact 1920 × 1080 geometry and its dedicated ordering/timing/transition controls.
 - Shared `ImageUploader` serves galleries, variants and styles. Bulk Photos has SKU matching, numeric order, ADD/confirmed REPLACE, retries/reports and 100-file batches; duplicate checks are target-scoped.
 - Exactly 1200 px bulk JPEGs are preserved; other uploads are re-encoded. CSV uses gallery URLs and variant JSON without central resolution. Basket/till already have basic image fallback.
 - Category image storage exists without an editing field. Receipt logos are embedded PNGs. Other media lives in static files/CDN pointers; no dedicated collection, artisan, interior or general editorial admin editors exist.
-- Live audit: 77 products, 29 gallery references (24 static/5 managed), 5 explicit variant photos in each representation, 10 active Hero slides, no Bulk Photos history. Buckets contain 56 product objects (~9.1 MB) and 99 Hero objects (~15.1 MB), including derivatives. No central media/folder tables exist.
+- Live audit: 77 products, 29 gallery references (24 static/5 managed), 5 explicit variant photos in each representation, 10 active Hero slides, no Bulk Photos history. Buckets contain 56 product objects (~9.1 MB) and 99 Hero objects (~15.1 MB),  No media catalogue exists.
 
 Image removal and Hero replacement/deletion currently delete files; product deletion checks surviving galleries rather than every usage. Safe detachment must precede shared reuse. Code/schema/policies/storage metadata were inspected; full hashing, URL checks and browser acceptance remain for implementation.
 
