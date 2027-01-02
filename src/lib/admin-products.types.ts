@@ -32,6 +32,10 @@ export const adminVariantSchema = z.object({
   weight_kg: z.coerce.number().min(0).max(1000).default(0),
   image: z.string().trim().max(500).default(""),
   attributes: z.record(z.string(), z.string().max(200)).default({}),
+  // Editor-only identity hints; the server strips them before storing.
+  original_sku: z.string().trim().max(60).optional(),
+  reactivate: z.boolean().optional(),
+  key: z.string().max(40).optional(),
 });
 export type AdminVariant = z.infer<typeof adminVariantSchema>;
 
@@ -85,6 +89,8 @@ export const adminProductSchema = z.object({
   variants: z.array(adminVariantSchema).max(200).default([]),
   status: z.enum(PRODUCT_STATUSES).default("draft"),
   published_at: z.string().nullable().default(null),
+  /** Set only after the administrator confirmed a preview of saved SKU changes. */
+  confirm_sku_changes: z.boolean().optional(),
 });
 export type AdminProductInput = z.input<typeof adminProductSchema>;
 export type AdminProductValues = z.infer<typeof adminProductSchema>;

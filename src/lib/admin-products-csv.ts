@@ -76,7 +76,7 @@ export function productToCsvRow(
     care_instructions: p.care_instructions,
     dimensions: p.dimensions,
     how_we_make_it: p.how_we_make_it,
-    variants: p.variants.length ? JSON.stringify(p.variants.map(({ stock: _s, barcode: _b, ...v }) => v)) : "",
+    variants: p.variants.length ? JSON.stringify(p.variants.map(({ stock: _s, barcode: _b, original_sku: _o, reactivate: _r, key: _k, ...v }) => v)) : "",
     shop_stock: String(p.shop_stock),
     studio_stock: String(p.studio_stock),
     total_stock: String(p.location_total),

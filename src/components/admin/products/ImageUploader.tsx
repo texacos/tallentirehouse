@@ -19,6 +19,27 @@ import {
 import {useMediaPreparation} from "@/lib/media-upload-browser";
 import {useServerFn} from "@tanstack/react-start";
 
+/** The one shared upload path for product photographs (duplicate check, reuse, recovery). */
+export function useProductImageUpload(): (file: File) => Promise<string> {
+  const prepare = useMediaPreparation();
+  const upload = useServerFn(adminProductImageUpload);
+  return async (file) => {
+    const prepared = await prepare(file, "product");
+    const { url } = await upload({
+      data: {
+        filename: prepared.filename,
+        fileSize: prepared.fileSize,
+        master: prepared.master,
+        derivatives: prepared.derivatives,
+        reuseHash: prepared.reuseHash,
+        uploadLease: prepared.uploadLease,
+        uploadVersion: prepared.uploadVersion,
+      },
+    });
+    return url;
+  };
+}
+
 type QueueItem = {
   key: string;
   file: File;

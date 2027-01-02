@@ -60,6 +60,7 @@ export type Database = {
           saved_filters: NonNullable<Json>
           updated_at: string
           user_id: string
+          variant_columns: string[]
           visible_columns: string[]
         }
         ComputedFields: never
@@ -71,6 +72,7 @@ export type Database = {
           saved_filters?: NonNullable<Json>
           updated_at?: string
           user_id: string
+          variant_columns?: string[]
           visible_columns?: string[]
         }
         Update: {
@@ -81,6 +83,7 @@ export type Database = {
           saved_filters?: NonNullable<Json>
           updated_at?: string
           user_id?: string
+          variant_columns?: string[]
           visible_columns?: string[]
         }
         Relationships: []
@@ -3343,6 +3346,37 @@ export type Database = {
         }
         Relationships: []
       }
+      variant_abbreviations: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          is_active: boolean
+          kind: string
+          updated_at: string
+          value: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          kind: string
+          updated_at?: string
+          value: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          kind?: string
+          updated_at?: string
+          value?: string
+        }
+        Relationships: []
+      }
       variant_barcode_aliases: {
         Row: {
           code: string
@@ -3369,6 +3403,46 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      variant_templates: {
+        Row: {
+          category_slugs: string[]
+          created_at: string
+          created_by: string | null
+          id: string
+          inherit_image: boolean
+          is_archived: boolean
+          name: string
+          rows: NonNullable<Json>
+          sku_attributes: string[]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_slugs?: string[]
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          inherit_image?: boolean
+          is_archived?: boolean
+          name: string
+          rows?: NonNullable<Json>
+          sku_attributes?: string[]
+          updated_at?: string
+        }
+        Update: {
+          category_slugs?: string[]
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          inherit_image?: boolean
+          is_archived?: boolean
+          name?: string
+          rows?: NonNullable<Json>
+          sku_attributes?: string[]
+          updated_at?: string
+        }
+        Relationships: []
       }
       voucher_movements: {
         Row: {
@@ -3591,6 +3665,15 @@ export type Database = {
       }
     }
     Functions: {
+      adjust_variant_stock: {
+        Args: {
+          p_location: string
+          p_note: string
+          p_quantity: number
+          p_variant: string
+        }
+        Returns: undefined
+      }
       aramex_activate_rate_version: {
         Args: { _version_id: string }
         Returns: undefined

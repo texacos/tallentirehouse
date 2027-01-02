@@ -107,3 +107,7 @@ Each phase is separately committed and can be reverted; the three database addit
 4. **Colour and size short codes** live in the generator and templates, not in a separate global list, unless you prefer one.
 5. **Till order** needs one small database change; it can be skipped if SKU order at the till is acceptable.
 6. Media Library Phase 5B and Step 1 uploads are reused unchanged; Steps 2A/2B, Phase 6, consolidation and automatic deletion stay on hold.
+
+## Approved amendments (2 Jan 2027)
+
+Approved with amendments, which override the text above where they differ: saved SKUs are permanent (variant prefixes follow a parent change only after a preview and confirmation); the seven existing variants are reported, not corrected; variant stock is read-only with a per-location panel; deactivation is blocked by stock or open dependencies and inactive variants can be reactivated; dimensional and clothing suffix rules are exact rather than generic; reusable abbreviations are administrator-managed; CSV never uses row position as identity. Full rules are recorded in project memory.

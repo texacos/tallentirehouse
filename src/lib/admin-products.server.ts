@@ -175,7 +175,8 @@ export function toRow(values: AdminProductValues): Record<string, unknown> {
     categories: values.categories,
     images: values.images,
     image_alts: values.image_alts,
-    variants: values.variants,
+    // Editor-only identity hints never reach the stored list.
+    variants: values.variants.map(({ original_sku: _o, reactivate: _r, key: _k, ...v }) => v),
     status: values.status,
     published_at:
       values.status === "published" || values.status === "scheduled"
@@ -464,18 +465,8 @@ export function bulkPatch(
     }
     case "inventory": {
       if (product.variants.length) {
-        const variants = product.variants.map((v) => {
-          const cur = v.stock;
-          let next = cur;
-          if (action.mode === "set") next = action.value;
-          else next = action.mode === "increase" ? cur + action.value : cur - action.value;
-          next = Math.max(0, next);
-          if (!validSimpleProductStock(next, stockUnit)) {
-            throw new Error(`${product.name}: ${stockUnit === "metre" ? "use at most one decimal place for metres" : "piece stock must be a whole number"}`);
-          }
-          return { ...v, stock: next };
-        });
-        return { variants };
+        // Owner rule: variant stock is corrected per location in the product editor, never in bulk.
+        throw new Error(`${product.name} has variants: correct its stock per location in the product editor.`);
       }
       const cur = product.stock;
       let next = cur;
@@ -649,51 +640,3 @@ async function withLiveStock(supabase: Db, rows: AdminProduct[]): Promise<AdminP
   });
 }
 
-/**
- * Re-derives variant SKUs from the product SKU and renames the matching
- * product_variants rows in place, so stock balances, ledger history and held
- * baskets stay on the same variant (the barcode trigger keeps old codes as aliases).
- */
-export async function alignVariantSkus(
-  productId: string | null,
-  productSku: string,
-  productColour: string,
-  variants: unknown,
-): Promise<Array<Record<string, unknown>>> {
-  const list = Array.isArray(variants) ? (variants as Array<Record<string, unknown>>) : [];
-  if (!list.length || !productSku.trim()) return list;
-  const { variantSkus, TEMP_SKU_PREFIX } = await import("./variant-sku");
-  const next = variantSkus(
-    productSku,
-    productColour,
-    list.map((v) => ({ size: String(v["size"] ?? ""), colour: String(v["colour"] ?? "") })),
-  );
-  const renames = list
-    .map((v, i) => ({ from: String(v["sku"] ?? "").trim(), to: next[i]! }))
-    .filter((r) => r.from && r.from !== r.to);
-  if (productId && renames.length) {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const admin = supabaseAdmin as unknown as Db;
-    const tmp = (s: string) => `${TEMP_SKU_PREFIX}${productId}__${s}`;
-    for (const r of renames) {
-      await admin.from("product_variants").update({ sku: tmp(r.from) }).eq("product_id", productId).eq("sku", r.from);
-    }
-    for (const r of renames) {
-      const { error } = await admin.from("product_variants").update({ sku: r.to }).eq("product_id", productId).eq("sku", tmp(r.from));
-      if (error) {
-        console.error("[admin-products] variant SKU rename failed", error);
-        // Put the original codes back so a half-finished rename never leaves a
-        // throwaway code showing as this item's barcode.
-        for (const back of renames) {
-          await admin
-            .from("product_variants")
-            .update({ sku: back.from })
-            .eq("product_id", productId)
-            .eq("sku", tmp(back.from));
-        }
-        throw new Error(isUniqueViolation(error) ? duplicateSkuMessage(r.to) : "Could not update variant SKUs");
-      }
-    }
-  }
-  return list.map((v, i) => ({ ...v, sku: next[i] }));
-}

@@ -28,8 +28,6 @@ import {
   duplicateSkuMessage,
   isUniqueViolation,
   generateSku,
-  alignVariantSkus,
-  skuFieldsChanged,
   loose,
   mapRow,
   parseProductValues,
@@ -109,16 +107,20 @@ async function saveProductCore(db: Db, data: unknown, context: Actor): Promise<A
       .maybeSingle();
 
     let saved: Record<string, unknown>;
-    if (!existing) {
-      if (!String(row["sku"] ?? "").trim()) {
-        row["sku"] = await generateSku(db, values);
-      }
-    } else if (skuFieldsChanged(existing as Record<string, unknown>, values)) {
-      // Category, design or colour changed -> keep the SKU in sync.
-      row["sku"] = await generateSku(db, values, {
-        currentSku: String((existing as Record<string, unknown>)["sku"] ?? ""),
-        excludeSlug: values.slug,
-      });
+    const savedSku = existing ? String((existing as Record<string, unknown>)["sku"] ?? "").trim() : "";
+    if (savedSku) {
+      // A saved SKU is permanent: only "Regenerate SKU" changes it, after a preview and confirmation.
+      row["sku"] = savedSku;
+    } else if (!String(row["sku"] ?? "").trim()) {
+      row["sku"] = await generateSku(db, values);
+    }
+
+    if (!savedSku && String(row["sku"] ?? "").trim()) {
+      // A new product SKU must not collide with a variant or an old barcode that still scans.
+      const { findSkuConflicts } = await import("./variant-identity.server");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const clash = (await findSkuConflicts(loose(supabaseAdmin), [{ sku: String(row["sku"]) }]))[0];
+      if (clash && !/used by the product/.test(clash.reason)) throw new Error(clash.reason);
     }
 
     // Backend uniqueness check: no two products may share a SKU (case-insensitive).
@@ -136,7 +138,18 @@ async function saveProductCore(db: Db, data: unknown, context: Actor): Promise<A
     }
 
     const existingId = existing ? String((existing as Record<string, unknown>)["id"] ?? "") : null;
-    row["variants"] = await alignVariantSkus(existingId, sku, values.colour ?? "", row["variants"]);
+    const { resolveVariants, variantErrorMessage } = await import("./variant-identity.server");
+    try {
+      row["variants"] = await resolveVariants({
+        productId: existingId,
+        parentSku: sku,
+        productColour: values.colour ?? "",
+        incoming: values.variants,
+        confirmSkuChanges: values.confirm_sku_changes === true,
+      });
+    } catch (e) {
+      throw new Error(variantErrorMessage(e, "Could not check this product's variants"));
+    }
 
     if (existing) {
       const { data: updated, error } = await db
@@ -147,7 +160,7 @@ async function saveProductCore(db: Db, data: unknown, context: Actor): Promise<A
         .single();
       if (error) {
         console.error("[admin-products] update failed", error);
-        throw new Error(isUniqueViolation(error) ? duplicateSkuMessage(sku) : "Could not save the product");
+        throw new Error(isUniqueViolation(error) ? duplicateSkuMessage(sku) : variantErrorMessage(error, "Could not save the product"));
       }
       saved = updated as Record<string, unknown>;
     } else {
@@ -275,7 +288,19 @@ export const adminBulkAction = createServerFn({ method: "POST" })
           const copy = toRow(values);
           // Each copy needs its own SKU — SKUs are unique across products.
           copy["sku"] = await generateSku(db, values);
-          copy["variants"] = await alignVariantSkus(null, String(copy["sku"]), values.colour ?? "", copy["variants"]);
+          // Copies are new products: each variant keeps its suffix under the new product SKU.
+          const { resolveVariants } = await import("./variant-identity.server");
+          const { suffixOf } = await import("./variant-rules");
+          copy["variants"] = await resolveVariants({
+            productId: null,
+            parentSku: String(copy["sku"]),
+            productColour: values.colour ?? "",
+            incoming: values.variants.map((v) => {
+              const suffix = suffixOf(p.sku, v.sku);
+              return { ...v, original_sku: "", sku: suffix ? `${String(copy["sku"])}-${suffix}` : "" };
+            }),
+            confirmSkuChanges: false,
+          });
           const { error: insErr } = await db.from("products").insert(copy);
           if (insErr) {
             console.error("[admin-products] duplicate failed", insErr);
@@ -319,23 +344,7 @@ export const adminBulkAction = createServerFn({ method: "POST" })
       for (const p of products) {
         const patch = data.action.type === "inventory" ? inventoryPatches.get(p.id) : bulkPatch(p, data.action);
         if (!patch) continue;
-        // Category or design changed -> regenerate the SKU, same rule as single edits.
-        if (data.action.type === "categories" || data.action.type === "brand") {
-          const next = {
-            categories: (patch["categories"] as string[] | undefined) ?? p.categories,
-            colour: p.colour ?? "",
-            brand: (patch["brand"] as string | undefined) ?? p.brand ?? "",
-          };
-          if (skuFieldsChanged(p as unknown as Record<string, unknown>, next)) {
-            patch["sku"] = await generateSku(db, next, {
-              currentSku: p.sku,
-              excludeSlug: p.slug,
-            });
-          }
-        }
-        if (patch["sku"] && p.variants?.length) {
-          patch["variants"] = await alignVariantSkus(p.id, String(patch["sku"]), p.colour ?? "", p.variants);
-        }
+        // Saved SKUs are permanent: bulk category or design edits never regenerate them.
         const before: Record<string, unknown> = {};
         for (const key of Object.keys(patch)) {
           before[key] = key === "stock"
@@ -405,6 +414,8 @@ export const adminApplyPatches = createServerFn({ method: "POST" })
       for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
         if (PATCHABLE.has(k)) clean[k] = v;
       }
+      // Saved SKUs are permanent: an undo never rewrites one.
+      delete clean["sku"];
       if (!Object.keys(clean).length) continue;
       const { error } = await db.from("products").update(clean).eq("id", item.id);
       if (!error) affected += 1;
@@ -427,6 +438,10 @@ export const adminRestoreProducts = createServerFn({ method: "POST" })
     const db = loose(context.supabase);
     await assertAdmin(db, context.userId);
     const rows = data.products.map((p) => toRow(parseProductValues(p)));
+    // A product that still exists keeps its saved SKU; only removed products get theirs back.
+    const { data: current } = await db.from("products").select("slug,sku").in("slug", rows.map((r) => String(r["slug"])));
+    const kept = new Map(((current ?? []) as Array<{ slug: string; sku: string | null }>).map((r) => [r.slug, String(r.sku ?? "")]));
+    for (const r of rows) if (kept.get(String(r["slug"]))) r["sku"] = kept.get(String(r["slug"]));
     const { error } = await db.from("products").upsert(rows, { onConflict: "slug" });
     if (error) throw new Error("Could not restore the products");
     await writeAudit(db, {
@@ -496,6 +511,7 @@ const prefsSchema = z.object({
   favourites: z.array(z.string().max(120)).max(200).default([]),
   recent_products: z.array(z.string().max(120)).max(20).default([]),
   page_size: z.number().int().min(25).max(500).default(50),
+  variant_columns: z.array(z.string().max(40)).max(20).default([]),
 });
 export type AdminPrefs = z.infer<typeof prefsSchema>;
 
@@ -506,7 +522,7 @@ export const adminGetPrefs = createServerFn({ method: "POST" })
     await assertAdmin(db, context.userId);
     const { data, error } = await db
       .from("admin_preferences")
-      .select("visible_columns,saved_filters,favourites,recent_products,page_size")
+      .select("visible_columns,saved_filters,favourites,recent_products,page_size,variant_columns")
       .eq("user_id", context.userId)
       .maybeSingle();
     if (error || !data) return null;
@@ -599,7 +615,7 @@ export const adminImportProducts = createServerFn({ method: "POST" })
           let slug = baseSlug;
           for (let n = 2; slugs.has(slug); n += 1) slug = `${baseSlug.slice(0, 110)}-${n}`;
           const variants = Array.isArray(fields["variants"])
-            ? (fields["variants"] as Array<Record<string, unknown>>).map((v) => ({ ...v, sku: "", stock: 0 }))
+            ? (fields["variants"] as Array<Record<string, unknown>>).map((v) => ({ ...v, original_sku: "", stock: 0 }))
             : [];
           // Owner rule: imported new products stay hidden from the website unless the file says otherwise.
           merged = { price: 0, weight_kg: 0.5, categories: [], sell_online: false, ...fields, slug, sku: "", stock: 0, variants };
@@ -618,17 +634,27 @@ export const adminImportProducts = createServerFn({ method: "POST" })
           const ex = mapRow(existingRow);
           merged = { ...ex, ...fields, slug: ex.slug, sku: ex.sku, stock: ex.stock, variants: ex.variants };
           if (Array.isArray(fields["variants"])) {
-            merged["variants"] = (fields["variants"] as Array<Record<string, unknown>>).map((v) => {
-              const vs = String(v["sku"] ?? "").trim().toLowerCase();
-              const match = ex.variants.find(
-                (e) =>
-                  (vs && e.sku.toLowerCase() === vs) ||
-                  (e.size === String(v["size"] ?? "") && e.colour === String(v["colour"] ?? "")),
-              );
-              return { ...v, stock: match ? match.stock : 0 };
-            });
+            // Identity is the SKU or an unambiguous label, never the row position.
+            const { matchCsvVariants } = await import("./variant-rules");
+            const file = (fields["variants"] as Array<Record<string, unknown>>).map((v) => ({
+              ...v,
+              size: String(v["size"] ?? ""),
+              colour: String(v["colour"] ?? ""),
+              material: String(v["material"] ?? ""),
+              sku: String(v["sku"] ?? ""),
+            }));
+            const matched = matchCsvVariants(ex.variants, file);
+            if (!matched.ok) {
+              rejected.push({ row, error: matched.error });
+              continue;
+            }
+            merged["variants"] = matched.variants.map((v) => ({
+              ...v,
+              stock: ex.variants.find((e) => e.sku === v.original_sku)?.stock ?? 0,
+            }));
           }
         }
+        delete merged["confirm_sku_changes"];
         const parsed = adminProductSchema.safeParse(merged);
         if (!parsed.success) {
           const issue = parsed.error.issues[0];
