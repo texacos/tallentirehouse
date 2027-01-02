@@ -1,4 +1,5 @@
 import { adminProductSchema, type AdminProduct, type AdminProductValues } from "./admin-products.types";
+import { positionalImageAlts } from "./product-image-alts";
 import { suffixOf } from "./variant-rules";
 
 /** An unsaved copy contains reusable information only, never inventory or historical identity. */
@@ -6,7 +7,7 @@ export function duplicateProductDraft(source: AdminProduct, slug: string, includ
   return adminProductSchema.parse({
     ...source, id: undefined, slug, name: `${source.name} (copy)`, sku: "", barcode: "",
     stock: 0, status: "draft", sell_online: false, published_at: null, duplication_draft: true,
-    images: includeImages ? source.images : [], image_alts: includeImages ? source.image_alts : [],
+    images: includeImages ? source.images : [], image_alts: includeImages ? positionalImageAlts(source.images, source.image_alts) : [],
     variants: source.variants.map((v) => ({
       size: v.size, colour: v.colour, material: v.material, price: v.price, weight_kg: v.weight_kg,
       attributes: { ...v.attributes }, image: includeImages ? v.image : "", stock: 0, sku: "", barcode: "",

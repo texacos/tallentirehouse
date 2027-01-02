@@ -81,7 +81,7 @@ type Db = ReturnType<typeof loose>;
 type Actor = { userId: string; claims: unknown };
 
 /** Shared create/update path for the editor and CSV import (same SKU rules). */
-async function saveProductCore(db: Db, data: unknown, context: Actor): Promise<AdminProduct> {
+async function saveProductCore(db: Db, data: unknown, context: Actor, explicitImageAlts = false): Promise<AdminProduct> {
     const values = parseProductValues(data);
     const { data: category, error: categoryError } = await db
       .from("categories")
@@ -115,7 +115,7 @@ async function saveProductCore(db: Db, data: unknown, context: Actor): Promise<A
       values.variants = values.variants.map(v => ({ ...v, stock: 0, original_sku: "", barcode: "" }));
     }
     const previous = existing ? mapRow(existing as Record<string, unknown>) : null;
-    if (previous && JSON.stringify(values.images) !== JSON.stringify(previous.images) && JSON.stringify(values.image_alts) === JSON.stringify(previous.image_alts)) {
+    if (!explicitImageAlts && previous && JSON.stringify(values.images) !== JSON.stringify(previous.images) && JSON.stringify(values.image_alts) === JSON.stringify(previous.image_alts)) {
       row["image_alts"] = alignImageAlts(previous.images, previous.image_alts, values.images);
     }
     const priceChanged = publicationPriceReviewNeeded(values, previous);
@@ -621,7 +621,7 @@ export const adminImportProducts = createServerFn({ method: "POST" })
           continue;
         }
         try {
-          const saved = await saveProductCore(db, parsed.data, context);
+          const saved = await saveProductCore(db, parsed.data, context, Object.hasOwn(fields, "image_alts"));
           slugs.add(saved.slug);
           if (data.batchId) await db.from("products").update({ import_batch_id: data.batchId }).eq("slug", saved.slug);
           if (saved.sku) bySku.set(saved.sku.toLowerCase(), { ...saved });
