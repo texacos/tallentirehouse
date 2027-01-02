@@ -20,6 +20,7 @@ export async function preflightUpload(db:Db,actor:string,input:{hash:string;prof
  for(const v of candidates.data??[]){const result=await verifyUploadFamily(db,v,input.profile);if(result.complete&&v.upload_state==='ready')return {hash:input.hash,profile:input.profile,versionId:v.id,complete:true,originalStored:true,missing:[]};}
  if(input.claim===false)throw new Error('Reusable image is no longer complete. Retry the upload check.');
  const r=await db.rpc('media_reserve_upload',{p_hash:input.hash,p_profile:input.profile,p_filename:input.filename,p_relative:input.relativePath??'',p_actor:actor,p_kind:'image'});if(r.error)throw new Error('Could not reserve upload.');const v=r.data.version;
+ if(v.delivery_manifest_version!=='step1-v1')throw new Error('Historical image family is incomplete. It was not altered; review it separately.');
  const claim=await db.rpc('media_claim_upload',{p_version:v.id,p_actor:actor,...(input.lease&&input.versionId===v.id?{p_token:input.lease}:{})});if(claim.error||!claim.data)throw new Error('This photograph is being uploaded in another window. Retry after it completes.');
  const family=await verifyUploadFamily(db,v,input.profile);
  return {hash:input.hash,profile:input.profile,versionId:v.id,lease:claim.data,complete:false,originalStored:family.originalStored,missing:family.missing};

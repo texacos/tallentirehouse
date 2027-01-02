@@ -1,0 +1,7 @@
+{
+  "concurrentStates": [
+    "0 / 1 complete \u00b7 sequential batch 1 / 1 \u00b7 1 failed",
+    "1 / 1 complete \u00b7 sequential batch 1 / 1 \u00b7 0 failed"
+  ],
+  "errors": []
+}

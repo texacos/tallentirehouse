@@ -74,9 +74,11 @@
 - [x] Verify interface/tests, reconcile preserved data, and present safe optimisation/consolidation proposal
 
 # Roadmap — Pre-migration upload reliability (approved Step 1 only)
-- [ ] Fresh baseline and historical consistency checks
-- [ ] Shared authenticated preflight, complete manifests and safe concurrent/interrupted recovery
-- [ ] Durable folder/Bulk Photos resume, predictable sequential performance and transfer metrics
-- [ ] Responsive main basket and trusted absolute URL sources
-- [ ] Isolated automated/browser acceptance, storage/transfer measurements and reconciliation report
+- [x] Fresh baseline and historical consistency checks
+- [x] Shared authenticated preflight, complete manifests and safe concurrent/interrupted recovery
+- [x] Durable folder/Bulk Photos resume, predictable sequential performance and transfer metrics
+- [x] Responsive main basket and trusted absolute URL sources
+- [x] Isolated automated/browser acceptance, storage/transfer measurements and reconciliation report
 - [ ] Step 2A colour/privacy and Step 2B shared archival storage (separate approvals required)
+
+- [ ] Full several-thousand-photo upload timing and peak memory (requires the actual migration collection; small representative checks and 2,000-file selection verified)

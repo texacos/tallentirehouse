@@ -1,0 +1,2 @@
+filename,relative_path,status,asset_id,url,check_ms,prepare_ms,upload_ms,original_transfer_bytes,derivative_transfer_bytes,payload_bytes,message
+"step1-folder-check.jpg","step1-folder-identity-check/step1-folder-check.jpg","reused","89c7baaf-f782-5c3c-bc78-1bd075c622d6","/api/public/product-images/2dbc3401-09e2-4107-ac34-dbc4bf9e403b/optimized/w1200.jpg","559.7000000000698","0","569.0999999999767","0","0","594","Complete content reused; no image transfer."

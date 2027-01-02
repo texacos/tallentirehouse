@@ -1,0 +1,2 @@
+filename,relative_path,status,asset_id,url,check_ms,prepare_ms,upload_ms,original_transfer_bytes,derivative_transfer_bytes,payload_bytes,message
+"step1-hero-compatible.jpg","step1-hero-compatible.jpg","reused","d0bf4e8a-a5f8-5b09-ab5d-b50d01a61f6e","/api/public/hero-images/27abbe83-b651-4d97-aede-c970eff1bae6/original/master.jpg","638.9000000000233","0.10000000009313226","516.3999999999069","0","0","590","Complete content reused; no image transfer."

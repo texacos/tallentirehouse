@@ -1,0 +1,2 @@
+filename,relative_path,status,asset_id,url,check_ms,prepare_ms,upload_ms,original_transfer_bytes,derivative_transfer_bytes,payload_bytes,message
+"step1-interrupted-acceptance.jpg","step1-interrupted-acceptance.jpg","uploaded","71a9ab1d-8ee0-4c05-8f76-ec4e9f162add","/api/public/product-images/71a9ab1d-8ee0-4c05-8f76-ec4e9f162add/optimized/w1200.jpg","2586.0999999999767","1062.600000000035","3655.2000000000116","376618","490242","1156887","Original saved unchanged; all required sizes verified."

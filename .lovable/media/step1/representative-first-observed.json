@@ -1,0 +1,40 @@
+{
+  "note": "First-time measurements recovered from durable checkpoints after the initial browser assertion used the wrong count. Times were recorded by the running app; total file time is not independently observed wall time.",
+  "values": {
+    "checkMs": [
+      716.2,
+      606.1,
+      677,
+      1348.2,
+      555.9,
+      588
+    ],
+    "prepareMs": [
+      232.4,
+      192,
+      213.6,
+      212.4,
+      232.7,
+      182.3
+    ],
+    "uploadMs": [
+      3767.3,
+      2608.4,
+      2584.3,
+      2751.8,
+      2483.3,
+      2497.1
+    ],
+    "totalMs": [
+      5470.1,
+      4191,
+      4562.8,
+      5360.3,
+      4179.1,
+      3990.2
+    ]
+  },
+  "originalBytes": 1508712,
+  "derivativeTransferBytes": 2303888,
+  "physicalBytes": 5321312
+}

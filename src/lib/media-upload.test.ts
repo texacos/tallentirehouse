@@ -5,7 +5,7 @@ import {responsiveSources,imageDeliveryPath} from './product-images';
 const id='aabbccdd-1234-4123-8123-112233445566';
 function fixture(profile:'product'|'hero'='product'){
  const bucket=profile==='hero'?'hero-slides':'product-images',w=profile==='hero'?1920:1200,h=profile==='hero'?1080:1200;
- const version={id,asset_id:id,sha256:'a'.repeat(64),bucket_id:bucket,object_path:id+'/original/master.png',original_url:'/api/public/product-images/'+id+'/original/master.png',width:w,height:h,mime_type:'image/png',bytes:80,upload_state:'ready'};
+ const version={id,asset_id:id,sha256:'a'.repeat(64),bucket_id:bucket,object_path:id+'/original/master.png',original_url:'/api/public/product-images/'+id+'/original/master.png',width:w,height:h,mime_type:'image/png',bytes:80,upload_state:'ready',delivery_manifest_version:'step1-v1'};
  const derivatives=expectedRepresentations(profile).map(d=>({version_id:id,role:'rendition',width:d.w,height:d.h,mime_type:d.mime,bytes:100,sha256:'b'.repeat(64),bucket_id:bucket,object_path:`${id}/optimized/w${d.w}.${d.mime==='image/jpeg'?'jpg':'webp'}`,url:`/api/public/product-images/${id}/optimized/w${d.w}.${d.mime==='image/jpeg'?'jpg':'webp'}`}));
  const files=new Map<string,number>([[version.object_path,80],...derivatives.map(d=>[d.object_path,100] as [string,number])]);
  const aliases=vi.fn(),uploads=vi.fn(),downloads=vi.fn();
@@ -29,4 +29,27 @@ describe('durable resume and responsive URL rules',()=>{
  it('restores only completed files whose original content matches',()=>{expect(shouldRestoreCheckpoint({hash:'x',status:'uploaded'},'x')).toBe(true);expect(shouldRestoreCheckpoint({hash:'x',status:'reused'},'x')).toBe(true);expect(shouldRestoreCheckpoint({hash:'x',status:'failed'},'x')).toBe(false);expect(shouldRestoreCheckpoint({hash:'x',status:'uploaded'},'y')).toBe(false);});
  it('supports relative and approved absolute managed basket photographs',()=>{const path=`/api/public/product-images/${id}/optimized/w1200.jpg`;expect(responsiveSources('https://tallentirehouse.com'+path)).toEqual(responsiveSources(path));expect(responsiveSources(path+'?v=1')?.webp).toContain('w400.webp 400w');});
  it('does not invent responsive representations on external hosts',()=>{expect(responsiveSources(`https://evil.example/api/public/product-images/${id}/optimized/w1200.jpg`)).toBeNull();expect(imageDeliveryPath('//evil.example/image.jpg')).toBe('//evil.example/image.jpg');});
+});
+
+describe('simulated durable reservation behaviour',()=>{
+ it('rejects a concurrent contender and lets the owning checkpoint resume immediately',async()=>{
+  const f=fixture();f.version.upload_state='pending';f.files.clear();let held=false;const token='4e15b99d-a9c2-4f78-9a5f-f33e7aac3650';
+  f.db.rpc=vi.fn(async(name:string,p:any)=>name==='media_reserve_upload'?{data:{version:f.version},error:null}:{data:held&&p.p_token!==token?null:(held=true,token),error:null});
+  const request={hash:f.version.sha256,profile:'product' as const,filename:'pending.png'};
+  const first=await preflightUpload(f.db,'actor',request);expect(first.lease).toBe(token);expect(first.missing).toHaveLength(6);
+  await expect(preflightUpload(f.db,'actor',request)).rejects.toThrow('another window');
+  const resume=await preflightUpload(f.db,'actor',{...request,versionId:first.versionId,lease:first.lease});expect(resume.lease).toBe(token);expect(f.downloads).not.toHaveBeenCalled();expect(f.uploads).not.toHaveBeenCalled();
+ });
+ it('retains a valid original while reporting only missing renditions for repair',async()=>{
+  const f=fixture();f.version.upload_state='pending';f.files.delete(f.derivatives[0]!.object_path);f.db.rpc=vi.fn(async(name:string)=>({data:name==='media_reserve_upload'?{version:f.version}:'4e15b99d-a9c2-4f78-9a5f-f33e7aac3650',error:null}));
+  const r=await preflightUpload(f.db,'actor',{hash:f.version.sha256,profile:'product',filename:'repair.png'});expect(r.originalStored).toBe(true);expect(r.missing).toEqual([{w:400,h:400,mime:'image/jpeg'}]);expect(f.uploads).not.toHaveBeenCalled();
+ });
+ it('can skip global filename checks for independently validated product and Hero entry points',async()=>{
+  const f=fixture();const original=f.db.from;const aliasRead=vi.fn();f.db.from=(table:string)=>{if(table==='media_aliases'){aliasRead();throw new Error('Global check invoked');}return original(table);};
+  expect((await preflightUpload(f.db,'actor',{hash:f.version.sha256,profile:'product',filename:'image.png',allowConflict:true})).complete).toBe(true);expect(aliasRead).not.toHaveBeenCalled();
+ });
+});
+
+describe('historical file boundary',()=>{
+ it('reports an incomplete historical reservation without repairing or claiming it',async()=>{const f=fixture();f.files.delete(f.derivatives[0]!.object_path);f.version.delivery_manifest_version='';f.db.rpc=vi.fn(async()=>({data:{version:f.version},error:null}));await expect(preflightUpload(f.db,'actor',{hash:f.version.sha256,profile:'product',filename:'legacy.png'})).rejects.toThrow('Historical image family is incomplete');expect(f.db.rpc).toHaveBeenCalledTimes(1);expect(f.uploads).not.toHaveBeenCalled();});
 });

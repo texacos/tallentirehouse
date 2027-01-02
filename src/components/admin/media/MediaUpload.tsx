@@ -2,7 +2,8 @@ import {useRef,useState,useEffect} from 'react';
 import {useMutation,useQueryClient} from '@tanstack/react-query';
 import {useServerFn} from '@tanstack/react-start';
 import {Button} from '@/components/ui/button';
-import {adminMediaUpload,adminMediaEdit,adminMediaCreateFolder} from '@/lib/media-library.functions';
+import {adminMediaUpload,adminMediaEdit} from '@/lib/media-library.functions';
+import {adminEnsureUploadFolder} from '@/lib/media-upload.functions';
 import {useMediaPreparation,useUploadJournal,uploadBatchKey,encodeUploadBytes} from '@/lib/media-upload-browser';
 import {hashUpload,shouldRestoreCheckpoint,type UploadMetrics} from '@/lib/media-upload';
 import type {MediaFolder} from '@/lib/media-library';
@@ -11,7 +12,7 @@ type Row={file:File;path:string;status:'pending'|'working'|'uploaded'|'reused'|'
 export function MediaUpload({folders,folder,initialFiles=[]}:{folders:MediaFolder[];folder?:string;initialFiles?:File[]}){
  const [rows,setRows]=useState<Row[]>([]),[busy,setBusy]=useState(false),[paused,setPaused]=useState(false),[allowConflict,setAllowConflict]=useState(false),[page,setPage]=useState(0),[elapsed,setElapsed]=useState(0);
  const current=useRef<Row[]>([]),pause=useRef(false),alive=useRef(true),files=useRef<HTMLInputElement>(null),directory=useRef<HTMLInputElement>(null);const qc=useQueryClient(),prepare=useMediaPreparation(),journal=useUploadJournal();
- const upload=useMutation({mutationFn:useServerFn(adminMediaUpload)}),edit=useMutation({mutationFn:useServerFn(adminMediaEdit)}),createFolder=useMutation({mutationFn:useServerFn(adminMediaCreateFolder)});
+ const upload=useMutation({mutationFn:useServerFn(adminMediaUpload)}),edit=useMutation({mutationFn:useServerFn(adminMediaEdit)}),createFolder=useMutation({mutationFn:useServerFn(adminEnsureUploadFolder)});
  useEffect(()=>{alive.current=true;pause.current=false;return ()=>{alive.current=false;pause.current=true;};},[]);
  function update(row:Row,patch:Partial<Row>){Object.assign(row,patch);if(alive.current)setRows([...current.current]);}
  function select(list:File[]){if(busy)return;pause.current=false;setPaused(false);setPage(0);current.current=list.sort((a,b)=>(a.webkitRelativePath||a.name).localeCompare(b.webkitRelativePath||b.name,undefined,{numeric:true})).map(file=>({file,path:file.webkitRelativePath||file.name,status:'pending',message:''}));setRows([...current.current]);}

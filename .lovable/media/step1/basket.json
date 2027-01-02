@@ -1,0 +1,10 @@
+{
+  "data": {
+    "chosen": "http://localhost:8080/api/public/product-images/292b024e-3dad-429a-8ff2-6a6e0dbd3a41/optimized/w400.webp",
+    "full": "http://localhost:8080/api/public/product-images/292b024e-3dad-429a-8ff2-6a6e0dbd3a41/optimized/w1200.jpg",
+    "chosenBytes": 21476,
+    "fullBytes": 213696,
+    "sizes": "(min-width: 640px) 144px, 128px"
+  },
+  "knownHydrationWarning": true
+}

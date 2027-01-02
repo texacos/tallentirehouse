@@ -3664,6 +3664,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      media_ensure_upload_folder: {
+        Args: { p_actor: string; p_name: string; p_parent: string }
+        Returns: string
+      }
       media_finish_upload: {
         Args: { p_actor: string; p_token: string; p_version: string }
         Returns: boolean
