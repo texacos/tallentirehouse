@@ -2,24 +2,24 @@
 
 ## Goal and approval boundaries
 
-Prevent future duplication and improve uploads and delivery before the catalogue migration. Preserve archival bytes, textile detail, existing assignments and Phase 5B browsing.
+Prevent future duplication before catalogue migration; preserve archival bytes, textile detail, assignments and Phase 5B browsing.
 
 Work in two independently reviewable steps:
 
 1. **Upload reliability and basket delivery:** authenticated preflight, complete manifests, safe recovery, efficient sequential uploads and responsive basket images.
 2. **Future-only shared storage and colour-safe delivery:** one archival source across compatible entry points, shared physical content for eligible largest renditions, and reviewed colour/privacy handling.
 
-Approval of this plan authorises Step 1 only. Report its results and the final Step 2 design before requesting separate approval for Step 2. No application or database changes have been made for this request.
+Approval authorises Step 1 only; Step 2 needs a separate review. No app or database changes have been made.
 
 ## Confirmed starting point
 
-Current source confirms that reuse happens after browser preparation; completeness checks can accept families with missing sizes; reservations include both hash and profile; and identical originals/largest renditions are stored separately. Encoding lacks explicit colour/privacy handling. The drawer is already responsive, but the main basket is not; absolute managed URLs are not recognised. Public image handlers also accept archival paths. These are code findings, not a fresh live inventory.
+Source inspection confirms late duplicate checks, incomplete rendition validation, profile-scoped reservations and separately stored identical originals/renditions. The main basket lacks responsive delivery. Explicit colour/privacy handling and absolute-URL recognition need work. Public handlers accept original paths. These are code findings, not a fresh live inventory.
 
 ## Step 1 — Prioritised reliability and delivery
 
-### 1. Establish a fresh baseline
+### 1. Establish a baseline
 
-Read live registrations, storage availability, access rules and rollout settings. Snapshot galleries, explicit variant images, Hero references and protected business fields, including Feather Cushion visibility. Separate historical inconsistencies from new-upload failures. Do not repair historical files or use live products for acceptance fixtures.
+Read live registrations, objects, access rules and rollout flags. Snapshot assignments and business fields, including Feather visibility. Report historical inconsistencies without repairing files; use isolated test products.
 
 ### 2. Shared authenticated preflight
 
@@ -49,7 +49,7 @@ Publish complete status only after all required representations pass. Unsupporte
 
 Use durable upload ownership/leases and atomic finalisation. Concurrent callers receive pending/retry rather than independently publishing conflicting families. Recover expired interrupted work with the same reservation. Preserve valid originals/renditions; generate only missing outputs when the source and processing conditions are reliable. Conflicting existing bytes stop recovery without overwrite.
 
-Historical inconsistencies remain read-only reports. Reuse a historical family only if the requested contract is verifiably complete; otherwise report it unavailable for automatic reuse without altering files.
+Report historical inconsistencies without repair. Reuse only verifiably complete compatible families.
 
 ### 4. Large-upload efficiency
 
@@ -61,7 +61,7 @@ Use `ProductImage` on the main basket with 128px/mobile and 144px/larger-screen 
 
 ### Step 1 checkpoint
 
-Report actual-browser uploads and basket checks, incomplete/concurrent recovery tests, transfer measurements, historical inconsistencies and baseline reconciliation. Distinguish browser observations from simulations. Do not claim cross-profile single-original storage or perceptual colour accuracy yet.
+Report browser checks, recovery tests, transfer measurements and baseline reconciliation. Separate simulations from observations. Request Step 2 approval before storage architecture work.
 
 ## Step 2 — Separate approval required
 
@@ -75,7 +75,7 @@ Square product and 1920×1080 Hero geometry remain strict. Sharing a source does
 
 ### 7. Colour, orientation, transparency and privacy
 
-Keep archival bytes and embedded ICC unchanged. Generated public renditions follow a documented sRGB policy, correct orientation and omission of GPS/private camera metadata. Preserve alpha in WebP; propose an explicit neutral white JPEG matte where transparency requires it and show it in administrator comparison. No enhancement, sharpening, saturation, contrast changes or destructive crop.
+Keep archival bytes and embedded ICC unchanged. Generated public renditions follow a documented sRGB policy, correct orientation and omission of GPS/private camera metadata. Preserve WebP alpha; review a neutral white JPEG matte for transparency. No enhancement, sharpening, saturation, contrast changes or destructive crop.
 
 Qualify browser conversion, encoding and metadata inspection with representative real files and supported browsers. Unsupported profiles or unverified privacy safety must be reported, not labelled compliant. Any substantial colour-processing dependency or alternative local processing solution is part of the separate Step 2 review. No external photograph processor without explicit permission.
 
@@ -85,19 +85,15 @@ New private archives require authorised administrator retrieval with private/no-
 
 ### 8. Visual review and optional thumbnail measurement
 
-Compare available real fuchsia, indigo, turquoise, mustard, fine checks and woven textures, using originals and delivery detail crops. Record unavailable examples. Administrator review is required; hashes do not establish perceptual accuracy.
+Compare available real fuchsia, indigo, turquoise, mustard, fine checks and woven textures, using originals and delivery detail crops. Record unavailable examples. Visual approval is required; hashes do not prove colour accuracy.
 
 Measure temporary 160/200px thumbnails against 400px for bytes, encoding work, loading and fine detail. No permanent tier without measured results and a separate decision. Retain existing product/Hero/editorial sizes, 400px POS and JPEG/WebP; no AVIF.
 
-## Infrastructure and estimated complexity
+## Infrastructure and complexity
 
-- Basket and trusted URL recognition: **low**, using existing display helpers.
-- Shared authenticated preflight and payload reduction: **medium**, touching every uploader.
-- Manifests, durable leases, atomic finalisation and bounded object verification: **medium–high**, requiring additive metadata and service-only operations.
-- Profile-independent archival identity, logical delivery mappings and accurate physical totals: **high**, separately approved Step 2.
-- Colour/privacy inspection, browser qualification and visual review: **medium–high**; any substantial processing dependency needs review.
+Basket changes: **low**. Shared authenticated preflight/payload reduction: **medium**. Additive manifests, durable leases, atomic finalisation and bounded verification: **medium–high**. Future shared archives, logical mappings and storage accounting: **high**, separate approval. Colour/privacy qualification: **medium–high**, with any substantial processing dependency separately reviewed.
 
-Step 1 is multi-part, not a single uploader patch. Step 2 has greater compatibility/privacy risk. No external service, native server image package, recurring job or whole-library memory cache is assumed.
+No external processing or recurring jobs are assumed.
 
 ## Acceptance and before/after measurements
 
