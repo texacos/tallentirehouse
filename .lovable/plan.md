@@ -40,7 +40,7 @@ Pro active; workspace20,000starts/month/app+others0. Event/person starts exclude
 
 SDK: durable step/sleepUntil/startRun/getRun; step default2/max10min,128MB,1MiB result/2MiB input; recommend <~1,000 operations, not cap. Retry default one/configurable counting first; APIs100each/sec/project. Published runs preserve original versions/helpers; preview saves cancel. Total run/retry/retention SLA and sleep/resume unit counts unknown. Persist responsibility before start; leases/guarded recovery reclaim interrupted work after deployment/limits, never release stock on engine/budget failure.
 
-Evidence: source/SDK1.5 docs/billing/CLI/guides, not integration execution.
+Evidence: source/SDK docs/billing/CLI, not runtime proof.
 
 ## 4. Indicative monthly costs
 
@@ -59,13 +59,13 @@ Workflow-only before allowances; excludes compute/network/storage/email/provider
 
 ## 5. Email readiness
 
-notify.tallentirehouse.com active; managed credential/project+preview present; current published email-runtime presence not directly verified. Historical managed production send1January confirms prior acceptance. Published Ziina credential separately verified; no secrets exposed.
+Managed sender active/project+preview key present; published email key currently unverified. Production send1January proves prior acceptance. Published Ziina key present; no secrets exposed.
 
-Reuse managed branding/helper/contact recipient. Orders currently use missing Resend key/legacy HTML; no changes made. SDK0.20 stable keys/send_id/message_id/accepted-send slot lookup supported, helper drops IDs. Pro visible logs14days; older absence ≠ unsent. Key duration unknown. Logs/signed bounce/complaint/suppression supported, delivered/opened unavailable. Backoff/retry-after supported, quota/price unknown. Retain responsibility/uncertainty; no blind resend/suppression bypass/send tests.
+Reuse branding/helper/contact recipient. Orders need absent Resend key. SDK0.20 keys/send_id/message_id/slot recovery supported; helper drops IDs. Pro logs14days, older absence≠unsent; key duration unknown. Logs/signed bounce/complaint/suppression supported, delivered/opened unavailable. Backoff/retry-after supported, quota/price unknown. Retain responsibility/uncertainty; no blind resend/suppression bypass/send tests.
 
 ## 6. Abuse protection
 
-No checkout-specific limiter/CAPTCHA/idempotency found. Recommend shared context/one active attempt, deduplicated tabs, safely reconciled abandonment and suspicious hold count/age visibility. No IP/email-wide block/normal CAPTCHA; shared internet/repeat customers independent. New cookies/devices bypass dedupe: global immobilisation risk remains. No standard backend limiter; custom limits/services need approval. Non-blocking, not guarantee.
+No checkout limiter/CAPTCHA/idempotency found. Recommend context/one attempt/tab dedupe, safe abandonment and suspicious hold counts/ages. No IP/email-wide blocking/normal CAPTCHA; shared internet/repeat customers independent. New devices/cookies bypass dedupe. Custom limits/services need approval; no standard limiter. Non-blocking, not guarantee.
 
 ## 7. Commercial baseline
 
@@ -118,4 +118,4 @@ Costs: test payments documented uncharged, execution/network unknown. Cleanup ex
 
 ## 10. Conclusion
 
-Phase0A complete. Capacity/package peers/managed infrastructure support controlled verification; lost-intent discovery/expiry/terminal/isolation unverified. Await0B/design approval, no Phase1/live activation.
+Phase0A complete; lost-intent/expiry/terminal/isolation unverified. Await0B/design approval; no Phase1/live activation.
