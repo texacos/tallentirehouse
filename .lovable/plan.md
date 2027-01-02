@@ -1,121 +1,79 @@
-# Phase 0A — readiness report
+# Descriptive names for bulk-uploaded product photographs
 
-2 January2027. Phase0A completed: source/docs/package/workspace/Cloud reads and published configuration GET. No implementation/install/upgrade/payment creation/transaction/webhook/email/publish/repair. Designs/holds retained; preferred15-minute catch-up; August closed.
+Separate from the Payment and Inventory Consistency project, which stays untouched and on hold, as do all deferred Media Library steps.
 
-## 1. Ziina evidence
+## What stays exactly as it is
 
-A docs; B app; C existing evidence; D controlled test; E Ziina clarification; F absent reviewed contract, not proof no undocumented feature.
+- The `<SKU>_<Sequence>.jpg` filename convention, the Bulk Photos filename reader and SKU matching.
+- Original filenames, filename aliases, media IDs, storage paths, physical files and image assignments.
+- Duplicate detection and reuse of identical photographs.
+- Sequential uploads, ADD as default, confirmed REPLACE.
+- Product data, stock, prices, website visibility and every existing photograph's current name (no retrospective rename; no existing photograph currently has a SKU-style name).
 
-App: api-v2.ziina.com/api POST payment_intent/GET payment_intent/{id}; OpenAPI1.0.0 is spec metadata.
+## What changes
 
-| Capability | Classification/result |
+### 1. Descriptive name after successful attachment
+
+When Bulk Photos has successfully attached a SKU-named photograph, its display name is set once:
+
+- Product photograph: `Product Name – 01`
+- Variant photograph: `Product Name – Variant Attributes – 01`
+
+Rules:
+
+- The product name is used as saved.
+- Variant colour, then size, are added only when they are not already contained in the product name (compared without regard to capitals or punctuation).
+- A colour of `Various` is never added to a name.
+- Sizes with metric and inch parts use the metric part, tidied: `60 x 40cm / 24" x 16"` becomes `60 × 40 cm`. Other sizes are used as written.
+- The number for a product photograph is its place in the product's gallery at the moment of attachment (so ADD to a product with three photographs continues at 04 and names never collide). A variant photograph is 01.
+- A photograph that is uploaded but not attached keeps its filename-based name.
+
+### 2. Names are set once and then left alone
+
+A name is only written when the photograph still carries its automatic filename-based name. It is never written when:
+
+- the name was assigned manually,
+- the photograph already received a descriptive name (repeat upload, retry, resume, REPLACE with identical content, or reuse on another product or variant),
+- an administrator used "undo automatic name".
+
+Reused photographs keep their first name and gain the additional product or variant as a searchable association. Later gallery reordering or product renaming does not alter a name already given.
+
+The existing "automatically named" indicator and undo control in the photograph details apply to these names; undo restores the filename-based name and it is not regenerated afterwards.
+
+### 3. Search by design and colour
+
+Media Library search (and the photograph selector, which shares it) additionally matches the associated product's Design and Colour fields, independently of the product name. This covers product photographs, explicit variant photographs and inherited main photographs. Existing search behaviour, including case-insensitive partial matching, is retained.
+
+## Verification
+
+Carried out only on isolated test products and test photographs (hidden from normal browsing, removed afterwards), with before/after fingerprints of live products, variants, stock, media records and assignments:
+
+| Scenario | Expected |
 |---|---|
-|Create/retrieve|A/B: current private-key server client.|
-|Expiry|A future Unix-ms string, no maximum found; B not sent currently; D enforcement.|
-|Unpaid/processing at expiry|D/E: resulting state/terminality/in-flight completion unverified.|
-|Statuses|A requires_payment_instrument/requires_user_action/pending/completed/failed/canceled. Failed/canceled irreversibility D/E.|
-|Create retry/operation_id request|E: described in response, absent create schema; no documented Idempotency-Key.|
-|Merchant reference|A message/URLs accepted and returned; D unique echo/matching; no dedicated uniqueness field.|
-|Reference lookup|F not exposed; POST/log writes logs, not search. E alternatives.|
-|Return substitution|A PAYMENT_INTENT_ID in success/cancel URLs; D actual recovery.|
-|Merchant|A GET account_id; B no expected-account/amount/currency comparison; independently confirm merchant, account endpoint OAuth-only.|
-|Test/live|A create test:true charge-free; B local is_test; published GET test:true/configured:true. No GET test field; D/E mode evidence.|
-|Webhook auth|A raw-body SHA256 HMAC/X-Hmac-Signature/IP allowlist; B absent checks. Trusted proxy-IP/registration secret unverified.|
-|Retries|A three after non-OK; intervals unspecified; D delivery.|
-|Bindings|C three populated/distinct, no duplicates; not provider truth.|
+| Simple product, several photographs | `Name – 01`, `– 02`, `– 03` in gallery order |
+| Variable product, inherited main photograph | Main photograph named as product photograph; found by variant SKU, size and colour |
+| Variable product, explicit variant photograph | `Name – attributes – 01`, without repeating words already in the product name |
+| Identical photograph reused across variants | First name kept; every variant searchable; one stored file |
+| Manually named photograph | Name unchanged after attachment and re-upload |
+| Product colour `Various` | Not added to the name; found by searching `Various` |
+| Design and colour search | Found by Design value and by Colour value not present in the name |
+| Repeat upload, retry and REPLACE with same files | Names unchanged |
+| Undo automatic name | Filename-based name restored and not regenerated |
 
-Sources: [create](https://docs.ziina.com/api-reference/payment-intent/create), [GET](https://docs.ziina.com/api-reference/payment-intent/get), [guide](https://docs.ziina.com/api-reference/payment-intent), [webhooks](https://docs.ziina.com/api-reference/webhook), [account](https://docs.ziina.com/api-reference/account), [schema](https://docs.ziina.com/api-reference/payment-service-openapi.json).
+Also: existing automated tests plus new tests for the naming rules; a short report of results.
 
-## 2. Identity/lost response
+## Technical details
 
-Unique provider ID must bind to local attempt; identical amount/products/time never suffice. Proposed recovery: saved attempt UUID in message/unique return URL, authoritative GET reference/account/amount/currency matching; echo requires D.
+- New pure helper `src/lib/media-association-name.ts` (name builder, attribute de-duplication, size tidy) with unit tests taken from the examples in the brief.
+- `attachBulkPhotos` (`src/lib/bulk-photos.server.ts`): after a successful attach result, including an already-linked result on retry, read the import rows, product, variant and gallery position, build names and apply them through one guarded database function.
+- One migration:
+  - allow `media_assets.name_source = 'association'` alongside `legacy`, `manual`, `original`;
+  - `media_apply_association_name(asset, name)`: updates only where `name_source = 'legacy'` and the stored name is the SKU-style upload filename; service role only;
+  - `media_visual_documents`: show the stored name for `association`, and count it as automatically named; the existing generic-filename rule (`master.jpg`, `source.jpg`, `01.jpg`) is unchanged;
+  - `media_browse`: one extra search condition matching `products.brand` / `products.colour` through the photograph's product associations (including inherited variant associations), rather than adding JSON keys that would match unrelated words.
+- `adminMediaEdit` undo: for an `association` name, restore the original filename when marking it `original`.
+- `parsePhotoFilename`, `attach_product_photos`, `register_product_photo`, `media_reserve_upload`, aliases and storage are not modified.
 
-Webhook/return ID may recover binding. Without ID/event/return/reference lookup discovery unproven. Keep holds/uncertainty, no second create. Admin obtains candidate ID from Ziina records, GET-checks exact reference/account/amount/currency and audits; ambiguity needs clarification, not guesses/refunds.
+## Rollback
 
-## 3. Workflow compatibility/entitlement
-
-React19.2/Start1.168.60/Router1.170.41/Vite7.3.1+/TS5.8.3+/Zod3.24.2. SDK1.5 peers Vite>=7.3.1<9/TS>=5.4 match. Add only SDK@1.5.0 + Vite plugin later; transitive gateway/standard-schema/workflow-core/jose. SDK absent/no workflows. Keep Zod: optional SDK schemas + existing boundary validation; Zod3 direct JSON-schema unsupported. Manifest integration untested.
-
-Pro active; workspace20,000starts/month/app+others0. Event/person starts excluded. Hourly720/preferred15-minute2,880 leaves17,120. Minimum5min/hourly offset≤5min/production-only. Events primary, catch-up missed work.
-
-SDK: durable step/sleepUntil/startRun/getRun; step default2/max10min,128MB,1MiB result/2MiB input; recommend <~1,000 operations, not cap. Retry default one/configurable counting first; APIs100each/sec/project. Published runs preserve original versions/helpers; preview saves cancel. Total run/retry/retention SLA and sleep/resume unit counts unknown. Persist responsibility before start; leases/guarded recovery reclaim interrupted work after deployment/limits, never release stock on engine/budget failure.
-
-Evidence: source/SDK docs/billing/CLI.
-
-## 4. Indicative monthly costs
-
-Verified quotes: workflow unit0.0002 credits; Worker request0.0000015/day0.01. Exact sleep/resume/overhead counts undocumented.
-
-Assumptions:20units/paid incl notices,8/abandoned,25%extra abandoned,10%retry units,2/catch-up.0.0002×(2S+24.2N),S720/2,880; hypothetical, measure later.
-
-|Paid|Abandoned expected|Logical notices|Hourly workflow credits|15-minute|
-|---:|---:|---:|---:|---:|
-|30|7.5|60|0.4332|1.2972|
-|100|25|200|0.7720|1.6360|
-|300|75|600|1.7400|2.6040|
-|1,000|250|2,000|5.1280|5.9920|
-
-Workflow-only before allowances; excludes compute/network/storage/email/provider/build. Pico0.0774192credits/hour or55.741824/720hours: whole instance, not extra checkout cost.15-minute checking may keep Cloud active; extra hours unknown. Email/API/total money unknown. Pro20Cloud allowance not remaining balance.
-
-## 5. Email readiness
-
-notify.tallentirehouse.com active/project+preview key present; published email key currently unverified. Production send1January proves prior acceptance. Published Ziina key present; no secrets exposed.
-
-Reuse branding/helper/contact recipient. Orders need absent Resend key. SDK0.20 keys/send_id/message_id/slot recovery supported; helper drops IDs. Pro logs14days, older absence≠unsent; key duration unknown. Logs/signed bounce/complaint/suppression supported, delivered/opened unavailable. Backoff/retry-after supported, quota/price unknown. Retain responsibility/uncertainty; no blind resend/suppression bypass/send tests.
-
-## 6. Abuse protection
-
-No checkout limiter/CAPTCHA/idempotency found. Recommend context/one attempt/tab dedupe, safe abandonment and suspicious hold counts/ages. No IP/email-wide blocking/normal CAPTCHA; shared internet/repeat customers independent. New devices/cookies bypass dedupe. Custom limits/services need approval; no standard limiter. Non-blocking, not guarantee.
-
-## 7. Commercial baseline
-
-3 test orders:1paid/2pending;3distinct bindings/4lines/0holds/negatives. Shop:220.4m/9pieces (22balances); Studio5,896m/1piece (25). Reserved/damaged0. Ledger124:opening2/return3/sale27/sync52/transfer_in20/out20. POS21sales/2refunds/4voucher sales. Emails2pending/1queued(no connection),0attempts; alerts0/contact10.
-
-MD5 sorted full-row JSON joined by newline; same query/serialization required later. No personal/payment values disclosed.
-
-|Entity/count|Hash|
-|---|---|
-|Products77|1714fc28fafb0d76b183ce2b3bd362b3|
-|Variants113|1c1b9b32ae0a548cc05d9e596bbdbd6e|
-|Levels47|b16ed0bff5f8bc1df64fff384fc081c4|
-|Ledger124|f73bced0511449a27745118eabed729b|
-|Orders3|e6ce41eadc9aee2336a8d0f44f22c5cd|
-|Lines4|1252ffcac48a3ff0a9f92c01cb3fc0fd|
-|Till21|0c908b89f0d2299f4e664ba92b82aed4|
-|Refunds2|06bf7b8c64dfda147b4224be770cc489|
-|Vouchers4|158a8d6d05c36cbaf7e446a932b4c96f|
-|Media150|c2bbcb8c284233ef44246fe6289304b6|
-|Usages197|50a1e23482e157ca2c34715e74a97888|
-
-Empty holds/alerts:d41d8cd98f00b204e9800998ecf8427e; function rules:b7593cc4ed9365cd8e76a181a778d124. RLS enabled, posting/holds service-only, transfers/corrections role-checked, ledger append-only; locking/deduction guard preserved. Identified hold defects remain. No records changed/history reopened.
-
-## 8. Blockers/decisions/Phase1
-
-BLOCKS PHASE 1 IMPLEMENTATION: verify lost-creation identity/retry contract or explicitly accept conservative manual fallback; approve validation strategy/prove manifest fixture. Schema groundwork feasible, fullPhase1 not unconditionally ready.
-
-BLOCKS LIVE ACTIVATION ONLY: expiry/terminal/pending guarantees; merchant/webhook secret/trustedIP; test-mode/isolation; hosted integration/deployment recovery; email key retention/current runtime; usage/health/cost validation.
-
-NON-BLOCKING RECOMMENDATION: abuse refinement/cost precision. Capacity/peers confirmed, execution unproved.
-
-Admin input: independently verified merchant, safe test account/callback, manual-fallback acceptance and separate0B approval. POS5min only in principle/Phase3; no external monitor. UAE unchanged.
-
-## 9. Phase0B proposal — separate approval
-
-No implementation/production permission. Provider tests need new controlled sessions; read-only cannot demonstrate timing/faults. Test:true charge-free documented, merchant webhook isolation unverified; never replace live hook. All initial tests use /tmp evidence, no Cloud rows/email.
-
-|Test/interaction|Records; expected proof|
-|---|---|
-|SDK manifest/Vite fixture|/tmp install/build only; prove validation/plugin, no external records.|
-|Reference/mode/identical totals|Two POST test intents/GET; provider records, prove distinct exact identities.|
-|Expiry/unpaid/pending|POST test intents/GET around expiry; provider records, prove terminal/in-flight rules; supported pending simulation required.|
-|Lost response|POST with response loss; retry only after supported contract; provider record(s), prove same ID or safe uncertainty/manual recovery.|
-|Return placeholder|Test page/redirect capture+GET; provider intent, prove ID/reference, no live binding.|
-|HMAC/IP/retries|Separate approved test account/hook/events/temporary endpoint; prove signature/source/retries. Blocked without isolation.|
-|Recovery/deployment/limits|Local engine/DB doubles, no external records; prove responsibility/lease/version recovery. Hosted tests require later scope.|
-|Email accepted/save failure|Doubles/existing logs only; prove responsibility/uncertainty, not provider retention. No send/upload.|
-
-Costs: test payments documented uncharged, execution/network unknown. Cleanup exact harness/endpoint after redacted evidence; intents expire, no undocumented deletion/refund, provider history may remain. Test-hook cleanup separately approved. No live registration/real charge/existing record changes. Mocks cannot prove hosted guarantees.
-
-## 10. Conclusion
-
-Phase0A complete; lost-intent/expiry/terminal/isolation unverified. Await0B/design approval; no Phase1/live activation.
+Reverting the migration and code restores filename-based display; names already written can be returned to the original filename from the retained version record. No files or assignments are involved.
