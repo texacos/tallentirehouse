@@ -16,9 +16,9 @@ P0/High: D1/T2 recovery/unchecked saves, D3/D4 hold-blind posting/negative stock
 | Completed awaiting settlement | Protect until consumption/paid-exception resolution. |
 | Temporary/extended outage | Protect/retry/escalate; never timeout-only release. |
 
-Proposed rechecks: event/return/expiry, then 1/2/5/10/15-minute delays, then hourly; respect retry-after. Immediate unknown/paid-exception attention, 15-minute overdue warning, 60-minute escalation/daily review.
+Proposed checks: event/return/expiry, delays1/2/5/10/15min then hourly; respect retry-after. Immediate exceptions, overdue15min warning/60min escalation/daily review.
 
-Admin compares Ziina identity/merchant/amount/currency/reference/tender evidence; audits reason/action. Proven unpaid releases, paid allocates/remains exception; uncertainty cannot be falsely resolved. No auto-refund/charge.
+Admin compares Ziina identity/account/amount/currency/reference/tender; audits reason/action. Proven unpaid releases, paid allocates/exception; uncertainty cannot be falsely resolved. No auto-refund/charge.
 
 One active chargeable attempt/context: tabs/retries reuse; changed baskets cannot multiply unresolved holds. Safe resolution permits new purchase. No IP/email-wide block; shared internet/repeat customers independent. New cookies/devices bypass deduplication; global abuse protection unproven, custom limits need approval.
 
@@ -50,7 +50,7 @@ Reuse active managed sender/branding/helper, customer + info@tallentirehouse.com
 
 ## Workflow evidence, recovery and costs
 
-App Workflows SDK 1.5: durable step/sleepUntil/startRun/getRun; Cloud responsibility independent of engine. SDK absent; Phase 0 verifies integration without unrelated Zod upgrade.
+App Workflows SDK1.5 step/sleepUntil/startRun/getRun; Cloud responsibility independent. SDK absent: Phase0 integration gate, no unrelated Zod upgrade.
 
 Project CLI: workspace 0/20,000 scheduled starts/month, app 0; allowance spans apps. Person/event/app starts excluded; waits/retries/resumptions are operations, not scheduled starts, not free execution. Separate event quota unconfirmed; SDK RunLimitReachedError handled explicitly.
 
@@ -59,36 +59,36 @@ Project CLI: workspace 0/20,000 scheduled starts/month, app 0; allowance spans a
 | Hourly baseline | 720 | Next hourly slot + offset |
 | 15-minute alternative | 2,880 | Next slot/offset |
 
-Both fit; alternative 4× idle starts, not necessarily 4× cost. Event/deadline runs primary; no unnecessary polling/cron. Minimum five minutes; hourly offset ≤5 minutes. Schedules only after publish. Cloud/execution/provider/email costs usage-dependent; no verified per-run price.
+Both fit; alternative4× idle starts, not4× guaranteed cost. Event/deadline runs primary, no unnecessary polling/cron. Minimum5min/hourly offset≤5min; schedules only after publish. Usage-dependent Cloud/provider/email/execution costs, no verified per-run price.
 
-SDK limits: step default 2/max10 minutes; 128 MB; result1MiB/input2MiB; recommend <~1,000 operations, not hard cap. Default one attempt; maxAttempts includes first, fixed/exponential retry. Global retry/run-duration cap unknown. Event/approval waits1minute–365days; sleep lifetime SLA unconfirmed. API start/read/cancel/deliver100each/second/project.
+SDK: step default2/max10min,128MB,result1MiB/input2MiB; recommend <~1,000 operations, not hard cap. Default one attempt, configurable fixed/exponential retries counting first. Global retry/run-duration cap unknown. Event/approval waits1min–365days; sleep SLA unknown. Start/read/cancel/deliver100each/sec/project.
 
 Published runs retain version/old helpers across deployments; preview saves cancel. Retention SLA unknown. Commit responsibility before start; expired leases/bounded generations reclaim missing/failed work. Limits/outages retain holds/evidence, resume after service/budget restoration, never bypass quotas.
 
-Evidence: CLI/project allowance; SDK workflows/steps/runs-api/durable-operations docs; email README/types/managed guides. Provider [create](https://docs.ziina.com/api-reference/payment-intent/create), [get](https://docs.ziina.com/api-reference/payment-intent/get), [webhook](https://docs.ziina.com/api-reference/webhook). Unknown capabilities remain Phase 0 gates.
+Evidence: project CLI/allowance, SDK docs and email README/types/managed guides. Ziina [create](https://docs.ziina.com/api-reference/payment-intent/create), [get](https://docs.ziina.com/api-reference/payment-intent/get), [webhook](https://docs.ziina.com/api-reference/webhook). Unknown capabilities remain Phase 0 gates.
 
 ## Independent health
 
 Admin read-only view derives last recovery/overdue heartbeat, oldest critical task, unresolved payments/holds and failed notifications from Cloud, independently of workflow execution. Proposed overdue: hourly75min/15-minute30min; show failed/unstarted run/lease/start error. Platform failure health adds signal. No autonomous alert guarantee when app/Cloud unavailable; external monitoring needs approval.
 
-## Phases and evidence gates
+## Phases and approval evidence
 
-Each phase needs separate permission, scope diff, tests/state evidence, unchanged commercial/media baseline and rollback check. Additive schema/RLS/server-only financial grants. Common rollback: stop new initiation, retain evidence/holds/recovery; never restore unsafe logic/erase evidence/replay deductions.
+Each phase: separate permission, scope diff, tests/state evidence, unchanged commercial/media baseline, rollback check. Additive schema/RLS/server-only financial grants. Common rollback: stop new initiation, retain evidence/holds/recovery; never restore unsafe logic/erase evidence/replay deductions.
 
-| Phase | Scope / schema / affected functions | Dependencies; tests/acceptance; rollback |
+| Phase | Scope/data/affected function | Dependency; tests/acceptance; rollback |
 |---|---|---|
-| 0 | Contracts/cost/baseline/design, no schema | Prove retry/auth/expiry/mode/IP/platform gates, review POS; evidence-backed decisions, no implementation rollback. |
-| 1 | Owned attempts/binding/evidence/recovery metadata; atomic checkout | 0; tabs/lost-response/write faults, complete order/lines/snapshots/holds before payment; stop initiation. |
-| 2 | Settlement/availability/hold lifecycle/exception allocation; website/POS/transfers/corrections | 1; last-unit/own-hold/outage/shortage races, no partial/negative/theft; retain protective recovery. |
-| 3 | POS receipts, optional hold/tender metadata | 1–2 + separate POS approval; card race/refresh/cancel/duplicates/no extra routine steps; stop new tender, reconcile active. |
-| 4 | Notification metadata/workflows/unique threshold event | 1–2/sender/provider gates; handoff uncertainty/never-start/stopped-run; drain responsibility before pause, retain versions. |
-| 5 | Orders/health/actions/audit | 2–4; heartbeat/permissions/safe retries, no false resolutions/POS admin access; UI rollback retains audit. |
-| 6 | Full isolated acceptance, no commercial changes | Prior phases; all cases/fingerprints pass; clean exact fixtures, failures block release. |
-| 7 | Separately approved configuration/activation/checks | All gates; merchant/sender/webhook/IP/workflow monitored rollout; stop checkout, continue recovery. |
+| 0 | Provider/platform/cost/baseline/design, no schema | Verify retry/auth/expiry/mode/IP/limits, review POS; documented decisions; no implementation rollback. |
+| 1 | Owned attempts/binding/payment evidence/recovery metadata; atomic checkout | 0; tabs/lost response/write faults, complete snapshots/lines/holds before payment; stop initiation. |
+| 2 | Settlement/availability/hold lifecycle/exception allocations; website/POS/transfers/corrections | 1; last-unit/own-hold/outage/shortage, no partial/negative/theft; retain protective recovery. |
+| 3 | POS receipts/optional hold-tender metadata | 1–2 + POS approval; card/refresh/cancel/duplicates/no extra routine steps; stop new tender, reconcile active. |
+| 4 | Notification metadata/workflows/unique threshold event | 1–2/sender gates; acceptance uncertainty/missing run; drain responsibility before pause/retain versions. |
+| 5 | Orders/health/actions/audit | 2–4; heartbeat/permissions/safe retries/no false resolution; UI rollback keeps audit. |
+| 6 | Full isolated acceptance | Prior phases; all cases/fingerprints pass; clean exact fixtures, block release on failure. |
+| 7 | Separately approved configuration/activation/checks | All gates; merchant/sender/webhook/IP/workflow monitored rollout; stop checkout, keep recovery. |
 
-Attention Required shows order/time/payment/inventory/both emails/reason/action only prominently when unresolved. Admin recheck/retry/location review/resolution audited, no false financial states/POS personal-data access.
+Attention Required: order/time/payment/inventory/both emails/reason/action, prominent only unresolved. Admin audited recheck/retry/location review/resolution; no false states/POS personal-data access.
 
-Settlement: separately committed Ziina evidence; locked full ledger/deduction/hold-consumption/follow-up transaction or paid exception. Check writes; resume incomplete, never regress Paid. Two successful payments both recorded, only one deduction/fulfilment; prominent audited extra-payment exception, no auto-refund/charge.
+Settlement: Ziina evidence committed separately; locked full ledger/deduction/hold-consumption/follow-up transaction or paid exception. Check writes/resume incomplete, never regress Paid. Two successes both recorded, one deduction/fulfilment, prominent audited extra-payment exception; no auto-refund/charge.
 
 Threshold unchanged: paid non-test website totals incl shipping, UAE year1January00:00UTC+4, latest saved conversion, rounded USD>102,000. Report methodology separately, no tax/rate/period changes.
 
