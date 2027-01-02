@@ -32,7 +32,7 @@ No partial deduction. Lock stock; keep own allocations/protect remaining free un
 
 Propose five minutes within3–5: payment entry checks/holds Shop units before tender, bound to sale/register/staff; no browsing holds/extra routine step, discreet countdown.
 
-Persist tender-start; refresh resumes server state. Posting consumes own hold; confirmed no-tender cancellation releases. Possible/processing tender stays protective past expiry/interruption until authorised reconciliation; never repeat charge. Revalidate changed basket; preserve receipts/duplicates/VAT/discounts/rounding. Without this addition final checks cannot eliminate paid-before-posting conflict; Phase3 conditional.
+Persist tender-start; refresh resumes server state. Posting consumes own hold; confirmed no-tender cancellation releases. Possible/processing tender protects past expiry/interruption until authorised reconciliation; never repeat charge. Revalidate changed basket; preserve receipts/duplicates/VAT/discounts/rounding. Without it, checks cannot eliminate paid-before-posting conflict; Phase3 conditional.
 
 ## Checkout/provider identity
 
@@ -77,16 +77,16 @@ Read-only admin view: last recovery/overdue heartbeat, oldest critical task, unr
 
 Each phase: separate permission, diff/tests/states, commercial/media baseline/rollback evidence. Additive schema/RLS/server-only grants. Rollback: stop initiation, retain evidence/holds/recovery; never restore unsafe logic/erase evidence/repeat deductions.
 
-| Phase | Scope/data/affected function | Dependency; tests/acceptance; rollback |
+| Phase | Scope/data/functions | Depends; tests/pass criteria; rollback |
 |---|---|---|
-| 0 | Provider/platform/cost/baseline/design, no schema | Verify retry/auth/expiry/mode/IP/limits, review POS; documented decisions; no implementation rollback. |
-| 1 | Owned attempts/binding/payment evidence/recovery metadata; atomic checkout | 0; tabs/lost response/write faults, complete snapshots/lines/holds before payment; stop initiation. |
-| 2 | Settlement/availability/hold lifecycle/exception allocations; website/POS/transfers/corrections | 1; last-unit/own-hold/outage/shortage, no partial/negative/theft; retain protective recovery. |
+| 0 | Contracts/cost/baseline/design; no schema | Verify retry/auth/expiry/mode/IP/limits, review POS; documented decisions; no implementation rollback. |
+| 1 | Attempts/binding/evidence/recovery data; atomic checkout | 0; tabs/lost response/write faults, complete lines/snapshots/holds before payment; stop initiation. |
+| 2 | Settlement/availability/holds/exceptions; website/POS/transfers/corrections | 1; last-unit/own-hold/outage/shortage, no partial/negative/theft; retain protective recovery. |
 | 3 | POS receipts/optional hold-tender metadata | 1–2 + POS approval; card/refresh/cancel/duplicates/no extra routine steps; stop new tender, reconcile active. |
-| 4 | Notification metadata/workflows/unique threshold event | 1–2/sender gates; acceptance uncertainty/missing run; drain responsibility before pause/retain versions. |
+| 4 | Notification data/workflows/unique alert | 1–2/sender gates; acceptance uncertainty/missing run; drain responsibility before pause/retain versions. |
 | 5 | Orders/health/actions/audit | 2–4; heartbeat/permissions/safe retries/no false resolution; UI rollback keeps audit. |
 | 6 | Full isolated acceptance | Prior phases; all cases/fingerprints pass; clean exact fixtures, block release on failure. |
-| 7 | Separately approved configuration/activation/checks | All gates; merchant/sender/webhook/IP/workflow monitored rollout; stop checkout, keep recovery. |
+| 7 | Separately approved configuration/activation/checks | All gates; merchant/sender/webhook/IP/workflow monitored rollout; stop checkout/keep recovery. |
 
 Attention Required: order/time/payment/stock/both notices/reason/action; prominent only unresolved. Audited admin recheck/retry/location/resolution, no false states/POS personal data.
 
@@ -96,8 +96,8 @@ Threshold unchanged: paid non-test web totals incl shipping, UAE1Jan00:00UTC+4, 
 
 ## Acceptance and release
 
-Retain original races/repeated/out-of-order events, payment/stock/line write faults, both send failures/missing config, response-loss, online/online and online/POS last unit, own hold/expiry/delayed/late payment, POS duplicates, threshold race/admin retries.
+Retain races/repeated/out-of-order events, payment/stock/line write faults, both send failures/missing config, response-loss, online/online/POS last unit, own hold/expiry/delayed/late payment, POS duplicates/threshold/admin retries.
 
-Add expiry/extended provider outage, never-start/stopped recovery, checkout/settlement deployments, two tabs/lost intent response, two successes/one order, multi-line shortage, POS card race/refresh, email acceptance/save failure, allowance/execution refusal.
+Add provider outage/expiry, missing/stopped recovery, checkout/settlement deployments, tabs/lost intent, two payments/one order, shortage, POS card/refresh, accepted-email/save failure, allowance/execution refusal.
 
 Concurrent isolated tests/simulations/Ziina test mode: order/payment/stock/hold/ledger/task states/counts, messages/permissions/baseline. No real charge/refund/PIN change/old-order edit/email. Separate release/post-check approval; Ziina overwrites webhook URL: never redirect live to development. All gates before live payments.
