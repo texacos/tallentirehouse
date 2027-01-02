@@ -6,7 +6,7 @@ Plan only: no app/configuration/record changes. Implementation approval excludes
 
 ## Confirmed findings and priorities
 
-Confirmed code defects: D1/T2 skip Paid recovery/unchecked saves; D3/D4 ignore holds and permit negative stock; verification lacks amount/currency/account/signature/IP checks; D2 duplicates sends/absent Resend secret. P0/High readiness blockers.
+Code defects: D1/T2 skip Paid recovery/unchecked saves; D3/D4 ignore holds and permit negative stock; verification lacks amount/currency/account/signature/IP checks; D2 duplicates sends/absent Resend secret. P0/High readiness blockers.
 
 T1 lacks checkout identity/unique intent binding (P1/High); D5 lacks period uniqueness/retryable delivery; T3 may misreport completed duplicates (P1/Medium). Corrections follow below.
 
@@ -20,7 +20,7 @@ Independently verify merchant, expiry/pending semantics and trusted hosted sourc
 
 Response documents client-generated operation_id, create schema omits it: prove test-mode retry support; never blindly repeat uncertain creation. Baseline commercial/inventory/media records; exclude old tests from recovery.
 
-Official sources: [create](https://docs.ziina.com/api-reference/payment-intent/create), [get](https://docs.ziina.com/api-reference/payment-intent/get), [webhooks](https://docs.ziina.com/api-reference/webhook). No provider call/registration change.
+Sources: [create](https://docs.ziina.com/api-reference/payment-intent/create), [get](https://docs.ziina.com/api-reference/payment-intent/get), [webhooks](https://docs.ziina.com/api-reference/webhook). No provider changes.
 
 ## 2. Persistent checkout and payment evidence
 
@@ -35,15 +35,13 @@ Authoritative GET must match intent/operation where supported, independently ver
 ## 3. Resumable settlement and reservations
 
 ```text
-Return / authenticated webhook / recovery / administrator recheck
- → Ziina reread → committed payment evidence + recovery responsibility
- → locked settlement
-    full allocation → ledger/deduction/hold consumption/follow-up responsibility
-    shortage → paid exception, no depletion or fulfilment promise
- → independent customer acknowledgement / internal notice / threshold evaluation
+Return / webhook / recovery / admin
+ → Ziina verification → durable payment + recovery
+ → locked full allocation OR paid exception
+ → independent customer / staff / threshold tasks
 ```
 
-Commit payment evidence before stock work. Database outage cannot be atomic with Ziina: return retryable failure and recover by provider identity. Webhooks authenticate raw signature/source/known relevant bindings; acknowledge only durable processing/retry responsibility.
+Commit payment evidence before stock work. Database/Ziina cannot be atomic: return retryable failure and recover by provider identity. Webhooks authenticate raw signature/source/known relevant bindings; acknowledge only durable processing/retry responsibility.
 
 Unique success per payment identity; deterministic order/product/variant/location locks. Validate all lines before depletion. Ledger, stock-applied, hold consumption and follow-up responsibility commit together. Shortage: paid exception, no partial depletion/negative stock/borrowing holds. Infrastructure failure retains paid evidence/retry work. No automatic refund/extra charge.
 
@@ -83,7 +81,7 @@ Additive schema: owned attempts, immutable payment evidence, generic recovery re
 
 Event-driven App Workflows handle creation/deadline waits/retries with stable keys; commit responsibility before start. Hourly catch-up covers missed provider events/unstarted/incomplete work in bounded indexed batches. No cron. 24 runs/day, 720/month within 20,000 allowance; event starts excluded. Schedules start after publish, within five minutes after hour.
 
-Activity-dependent workflow/provider/email/Cloud costs: no verified per-order estimate. Avoid five-minute idle polling. Verify sender/key in preview/published runtime, merchant, webhook secret/trusted IP and recovery readiness. Active domain does not prove delivery. Ziina registration overwrites account URL: never send live notifications to development.
+Activity-dependent workflow/provider/email/Cloud costs: no verified per-order estimate. Avoid five-minute idle polling. Release gate: sender/key in both runtimes, verified merchant, webhook secret/trusted IP and recovery. Active domain alone does not prove delivery. Ziina registration overwrites account URL: never send live notifications to development.
 
 ## Acceptance, implementation order and rollback
 
