@@ -1,113 +1,110 @@
-# Product Variant Editor Redesign and Variant Templates
+# Automatic product pricing and shipping weight for variants
 
-Nothing in the app or its data has been changed. This plan follows an audit of the current editor, saving rules, stock, codes, spreadsheets, till, labels and the Media Library.
+## Scope and approval
 
-## What the audit found
+Add independent Automatic/Manual price and weight modes for genuine variants, reusing the existing editor, CSV, inventory and Media Library. No app or database changes have been made.
 
-- **Two variant records exist.** The editor edits a list saved on the product; a database rule mirrors it into the per-variant stock records used by the till, labels and stock by location. The two are matched **by SKU**, and the list order becomes the variant order. A variant removed from the list is switched off, never deleted, so its history stays.
-- **Live data is small:** 113 variant records, of which 7 are real variants across 3 products; the rest are the single default record of simple products.
-- **SKUs are rebuilt on every save** from the initials of the size label. This is the cause of `CC-F-FR-15-50X520X20`: the label `50 x 50cm / 20" x 20"` is read as 50, X, 5 (first character of "50cm"), 20, X, 20. Clashes are currently resolved by silently adding a number.
-- **Consequence:** simply correcting the generator would rename existing SKUs and barcodes the next time a product is saved. The saving rule must change first so stored SKUs are kept.
-- **Barcodes** always equal the SKU (database rule); old codes stay scannable as aliases and flag a label reprint. No change needed.
-- **Weight fallback, image inheritance, Media Library selector, Suggested Images, duplicate prevention and deep links** (`edit`, `tab`, `variant`) already exist and will be reused as they are.
-- **Duplicate (Clone)** currently copies the stock figure. This will be corrected to zero.
-- **Till** lists variants by SKU, not by the editor's order.
-- **Label printing** has no way to open with variants pre-selected.
-- **Stock typed in the Variants tab** is saved as a total and the difference is posted to the product's default receiving location (existing behaviour, known limitation for stock split across Shop and Studio).
+Simple products and historical transactions stay unchanged. Existing variant products require reviewed mode transitions. Media Steps 2A/2B, Phase 6, consolidation and automatic deletion stay on hold; uploads stay sequential.
 
-## Proposed desktop layout
+## Confirmed audit
 
-```text
-[+ Add Variant] [Generate] [Apply Template] [Save as Template] [Bulk Edit] [Print Labels] [Columns]
-3 variants · 3 in stock                                            ● Unsaved changes
-┌──┬──┬──┬──────┬─────────────────────────┬──────────────────┬───────┬───────┬──────────┬───┐
-│☐ │⋮⋮│ ›│ Photo│ Size / Label            │ SKU              │ Price │ Stock │ Weight   │ ⋯ │
-├──┼──┼──┼──────┼─────────────────────────┼──────────────────┼───────┼───────┼──────────┼───┤
-│☐ │⋮⋮│ ›│ [🔗] │ 50 x 50 cm / 20" x 20"  │ CC-F-FR-15-50X50 │ 39.00 │   1   │ 0.17     │ ⋯ │
-│☐ │⋮⋮│ ›│ [🔗] │ 60 x 60 cm / 24" x 24"  │ CC-F-FR-15-60X60 │ 45.00 │   1   │ 0.25     │ ⋯ │
-│☐ │⋮⋮│ ›│ [  ] │ 60 x 40 cm / 24" x 16"  │ CC-F-FR-15-60X40 │ 38.00 │   1   │ 0.21 ↩   │ ⋯ │
-└──┴──┴──┴──────┴─────────────────────────┴──────────────────┴───────┴───────┴──────────┴───┘
-[+ Add another variant]
-```
+- Prices, costs and weights are independent; no mode columns exist. Default inventory records of simple products are not genuine variants.
+- Website prices use variant regular prices; cards always show “From” and the detail heading keeps the minimum after selection. Public data omits sale/backorder/tracking fields.
+- Basket/checkout match by size, so same-size colours can be confused. Checkout substitutes parent price for an absent variant price.
+- Till/labels use genuine variant regular prices; parent sale prices apply only to simple variants. No variant-sale field exists; till discounts are separate.
+- Weight inheritance exists; template/generator parent-price defaults risk circular pricing.
+- Sync substitutes parent price/weight for absent variant values. Administrators can directly update products; sync/direct writes need safeguards.
 
-- Rows about 68 px with a 60 px uncropped thumbnail; sticky heading; active row highlighted; changed rows marked.
-- Colour and Material columns appear automatically when any variant has a value; the Columns button shows or hides optional columns and is remembered per administrator. A hidden column with an error is shown again.
-- 🔗 marks a photo inherited from the main product image; ↩ marks a weight taken from the product ("Using product weight"), shown lighter and never written into the variant. A warning appears when both weights are missing. "Set product weight to heaviest variant" shows the proposed figure before applying.
-- Thumbnail menu: Choose from Media Library, Upload New Image, Use Main Product Image, View Full Size, Remove Custom Image. Dropping a file on the thumbnail uploads through the existing shared upload path. Removing only detaches.
-- Row menu (⋯): Edit Full Details, Duplicate Variant, View Barcode, Print Barcode Label, Copy SKU, Remove Variant (with confirmation).
-- Tab / Shift+Tab move between fields, Enter confirms without saving the product, Escape restores the field.
-- Drag handle plus "Move up / Move down" in the row menu for ordering.
+## Existing-product comparison — 2 January 2027
 
-## Expanded row
+Seven genuine variants are active, with no missing prices. Zero weights inherit.
 
-One row open at a time, collapsed by default, opened automatically from a Media Library usage link. Shows a larger photo, full label, colour, material, SKU with its suffix, barcode preview, weight source and stock by location (read-only). Collapsing never discards typed values.
+| Product / parent SKU | Parent USD | Variant USD range | Parent kg | Max explicit kg | Missing price / weight | Recommendation |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| Esme Dress, Fine Check - Charcoal / WD-FC-C-1 | 120.00 | 115.00–115.00 | 0.50 | None | 0 / 2 | USD115.00; retain 0.50kg and warn |
+| Feather Cushion - Fuchsia Red / CC-F-FR-15 | 0.00 | 38.00–45.00 | 0.25 | 0.25 | 0 / 0 | USD38.00 / 0.25kg |
+| Small Stem Travel Purse – Vetiver / TP-SS-V-1 | 21.50 | 21.50–28.00 | 0.11 | 0.11 | 0 / 0 | USD21.50 / 0.11kg |
 
-On narrow screens each variant becomes a compact card (photo, name, price, stock, menu) that expands to all fields.
+- Esme is visible and already charges USD115.00 per variant. Remove “From”; preview parent-margin effects. Cost remains USD23.00.
+- Feather stays hidden. Live weights: 0.17/0.25/0.17kg; fixture third weight: 0.19kg.
+- Purse stays hidden: Small unavailable, Large three at USD28.00. If enabled, show USD28.00 without “From”; stored minimum USD21.50. Cost USD7.17 unchanged.
+- No parent sale prices; migration requires approval.
 
-## Generate Variants
+## 1. Shared calculation rules
 
-A dialog with value lists for Size, Colour and Material (typed or pasted, comma separated), optional short code per value for the SKU, default price and weight, and image inheritance. It previews every combination (5 sizes × 3 colours = 15), marks those that already exist as "Already exists — skipped", lets combinations be unticked, shows each proposed SKU and any clash, and states "12 new variants will be added" before confirming. Results are unsaved draft rows with zero stock.
+One shared contract provides editor/server values, ranges, sources and warnings.
 
-## Templates
+**Regular price:** minimum valid active genuine-variant regular price, independent of stock/promotions. Missing/null/blank is excluded and flagged, never filled from the parent or converted to free. Zero is eligible only after explicit confirmation, persisted per variant and invalidated when pricing state changes. Existing positive prices remain explicit.
 
-A "Variant templates" screen under Admin → Products: list with name, categories, number of variants and status; Create, Edit, Duplicate, Rename, Archive. Each template holds ordered rows (label, size, optional imperial measurement, colour, material, SKU suffix, default price, default weight) and an image-inheritance preference. "Save as Template" from a product lets the administrator tick which attributes to include and never stores IDs, stock, full SKUs, barcodes or photos.
+With no valid price, show “No valid variant price”. Allow unfinished non-selling drafts; block publication/sale. Missing active prices trigger the established review and are rejected again in basket/checkout/till, never replaced by the parent minimum.
 
-Applying a template previews additions and conflicts and adds missing variants only. When a category with templates is chosen on a **new** product, a prompt offers them; nothing is applied automatically, and changing the category of an existing product never touches its variants. Templates are copied at the time of use, so later template edits do not affect products.
+**Weight:** maximum finite positive explicit active variant weight. Inherited weights never participate or get stored into variant fields. Zero/missing dynamically inherits effective parent weight. With no explicit sources, retain a valid prior fallback, identify it as retained, warn and allow Manual mode. Never reset a valid weight to zero or represent an unverified new-product default as a calculated source. Warn if no valid source/fallback exists.
 
-No templates or demonstration variants will be created in live data; the examples in the brief (Cotton Cushions, Clothing, Travel Purses, One Size) are offered as ready-to-save starting points inside the "Create Template" form only.
+Preserve existing precision, conversion and rounding.
 
-## SKU rules
+## 2. Editor, modes and reviewed migration
 
-- **Saving keeps every stored SKU exactly.** Only blank (new) variants receive a generated SKU.
-- When the product SKU itself changes (for example after a category change), each variant keeps its own suffix and only the front part follows, through the existing in-place rename that preserves IDs, stock and old barcodes as aliases.
-- New generator: an explicit suffix wins; dimensions such as `50 x 50 cm / 20" x 20"` give `50X50` (anything after "/" or in brackets is ignored); otherwise initials as today; colour and material codes come from the administrator's short codes.
-- A manually typed SKU is kept on later edits.
-- Clashes with other products, variants or unsaved rows are shown on the row and block saving. No silent numbering, no truncation.
-- Existing SKUs, including Feather's three, stay as they are unless you ask for a specific change.
+- Pricing: Automatic — Lowest variant price / Manual — Set product price. Automatic is read-only with range, source, indicator and explanation. Manual preserves chosen parent values through variant edits, warns about range differences and never changes selected-variant charges.
+- Shipping: Automatic — Heaviest variant weight / Manual — Set product weight. Show source, inherited count and retained/missing-source warnings; reuse existing inheritance explanations.
+- Recalculate immediately for add/edit/remove/deactivate/reactivate, generation, templates, bulk variant edits and duplication.
+- Independent modes: Manual retains current value; Automatic recalculates. Neither edits variant fields.
+- Existing-mode transitions require confirmed before/after previews of sources, missing values, inheritance and margins; no silent autosave.
 
-## Bulk editing
+## 3. Templates, generator and copies
 
-Selecting rows shows a bar with the count and: set price, raise or lower price by a percentage, set weight, colour, material, assign one Media Library photo, revert to main image, print labels, remove. Each action previews before/after for the selected rows and changes the draft only. No bulk stock changes. Prices stay in USD with existing rounding applied where it applies today.
+- Automatic mode leaves unspecified prices missing. Offer explicit Apply common price or individual completion; never copy the calculated minimum automatically.
+- Manual/legacy template use of parent price becomes an explicit reviewed choice.
+- Explicit template values calculate parent values; remove competing heaviest-weight instructions.
+- New variant products default automatic. Copies retain source modes, recalculate automatic values, stay hidden/unsaved with zero stock, new identities and optional shared photos.
 
-## Database changes (small, additive)
+## 4. Storefront and selected-variant safety
 
-1. New `variant_templates` table (name, category list, rows, options, archived flag) restricted to owner/admin.
-2. One new field on the administrator preferences for remembered variant columns.
-3. Till catalogue lists variants in the editor's order instead of by SKU (display order only).
+Share price/availability summaries across listings, search, related items, cards, details and previews.
 
-No change to products, variants, stock, ledger, barcodes or media tables, and no data rewrite.
+- Different currently purchasable selling prices: “From $38.00”. Identical prices or one purchasable price: ordinary price.
+- Exclude inactive, missing-price and unavailable variants; respect publication, locations, holds, stock tracking and backorders. Never advertise backorders checkout cannot actually accept.
+- None purchasable: retain valid price information and out-of-stock status, never artificial zero.
+- Before selection show starting price; afterward show selected price. Remove implicit first selection. Never advertise manual parent price instead of variant price.
+- Load availability flags; preserve Shop-only till eligibility.
 
-## Reused as is
+**Required identity correction:** carry saved variant identity through selection/basket/checkout, not size alone. Resolve old size-only baskets only when unambiguous, otherwise require re-selection. Preserve historical orders and aliases; no historical order migration.
 
-Media Library selector and Suggested Images, shared upload with duplicate check, image inheritance and weight fallback helpers, barcode preview, label search and print designs, in-place SKU rename, product save and validation, CSV import/export, deep links.
+## 5. Discounts, margins, till and shipping
 
-## Spreadsheets, till and labels
+**Preserve current promotion scope:** variants keep regular prices plus existing line/bill discounts. Parent sale prices do not discount all variants; add no variant-sale feature. Explain this in the editor. Website/till simple-product sale-price differences stay unchanged; new promotion policies need separate approval.
 
-- CSV keeps the same columns. Variant order and SKUs in the file are now kept as written (today they are regenerated); a blank SKU is generated; an unknown clash rejects the row with a reason.
-- Till lookup, scanning and stock rules are untouched.
-- "Print Labels" opens the existing label printing with the chosen variants pre-selected.
+- Exclude promotions from stored minimum; crossed-out comparisons must use the same variant.
+- Leave costs/sale prices untouched; keep current margin maths labelled parent-level rather than per-variant profitability.
+- Check till catalogue, barcode lookup, basket validation, posting, no-receipt refund price lookups and labels: missing-price variants must not use parent fallback. Preserve confirmed zero prices, historical receipt/refund snapshots, VAT, discounts, conversion, payment/rounding logic.
+- Shipping: selected explicit weight first, parent fallback second; rates/messages unchanged.
 
-## Phases
+## 6. CSV compatibility
 
-1. **Safety base:** record a baseline of all products, variants, stock and media usages; change saving to keep stored SKUs; tests proving an unchanged save alters nothing.
-2. **Compact table:** table, columns, inline editing, keyboard, expanded row, image menu, weight indicators, row menu, Duplicate fix, ordering, narrow-screen cards, deep link.
-3. **New SKU generator and clash display** for new variants.
-4. **Generator and bulk editing.**
-5. **Templates and category suggestions.**
-6. **Till order, label pre-selection, CSV round trip.**
-7. **Acceptance:** all 18 tests from the brief on isolated fixture products, desktop and narrow screen, automated tests, then reconciliation against the baseline and removal of fixtures.
+Add optional price_mode and weight_mode columns, accepting exactly automatic or manual.
 
-Each phase is separately committed and can be reverted; the three database additions are reversible without touching existing rows.
+- New variant products default automatic; blank parent values derive from valid sources. No weight source means a warning.
+- Existing omitted/blank modes preserve current modes; simple products retain existing rules.
+- Export values/modes. Automatic re-import recomputes merged variants, ignores stale parent values and previews discrepancies.
+- Manual imports use supplied values; omitted values preserve existing ones. Invalid modes are row-level errors.
+- Export missing/confirmed-zero states. Omitted variant prices preserve saved values; explicit null means unfinished.
+- Preserve filename-only matching, originals/aliases, [inherit], blank-image preservation, alt text, order, permanent SKUs/barcodes, no stock import and new-product hidden defaults.
 
-## Limitations and decisions for you
+## Technical changes
 
-1. **Stock in the table.** I propose keeping it editable per row exactly as today, with no bulk stock action. The existing limitation remains: a changed figure is posted to the product's default location. Making each change an explicit adjustment at a chosen location is a larger, separate piece of work.
-2. **Removing a variant with stock or sales.** I propose a stronger confirmation naming the stock on hand; the variant is switched off, not erased, as today.
-3. **Feather Cushion SKUs.** Left unchanged by default. They can be corrected to `-50X50`, `-60X60`, `-60X40` on request; old labels would keep scanning.
-4. **Colour and size short codes** live in the generator and templates, not in a separate global list, unless you prefer one.
-5. **Till order** needs one small database change; it can be skipped if SKU order at the till is acceptable.
-6. Media Library Phase 5B and Step 1 uploads are reused unchanged; Steps 2A/2B, Phase 6, consolidation and automatic deletion stay on hold.
+- Add only price_mode and weight_mode product columns, constrained to automatic/manual. Existing rows receive manual metadata without numerical changes; creation paths explicitly select automatic for new genuine variants. No new pricing tables or sale fields.
+- Reuse attributes for missing/explicit prices and zero confirmation. Any non-null numeric placeholder stays marked missing, never sellable.
+- Shared TypeScript calculations cover all editor/server/import/copy paths; a database guard covers direct writes, with parity tests. Respect stock-sync bypasses and legacy values.
+- Sync preserves missing prices and unset weight. No breaking columns, stock changes, widened grants, schedules or media migrations.
+- Update all mappings/previews. Automatic parent-price edits require variant editing or Manual mode.
 
-## Approved amendments (2 Jan 2027)
+## Implementation and acceptance order
 
-Approved with amendments, which override the text above where they differ: saved SKUs are permanent (variant prefixes follow a parent change only after a preview and confirmation); the seven existing variants are reported, not corrected; variant stock is read-only with a per-location panel; deactivation is blocked by stock or open dependencies and inactive variants can be reactivated; dimensional and clothing suffix rules are exact rather than generic; reusable abbreviations are administrator-managed; CSV never uses row position as identity. Full rules are recorded in project memory.
+1. Shared min/max, missing/zero, inactive, fallback and manual-mode tests.
+2. Compatible columns/write enforcement and sync tests without stock/identity changes.
+3. Editor, templates/generator, copies and reviewed existing-product transitions.
+4. CSV modes, stale-value warnings and filename-only round trips.
+5. Storefront summaries, selected-identity compatibility and till/label rejection checks.
+6. Isolated cushion: USD39/45/38 and 0.17/0.25/0.19kg → USD38/0.25kg; USD38→42 → USD39; 0.25→0.28 → 0.28kg. Exercise all 14 requested acceptance cases plus same-size colours, zero confirmation and no-source cases.
+7. Actual administrator browser tests, storefront previews, automated tests/build checks and security review. Till verification needs an authorised staff PIN. No real financial transactions. Reconcile products, variants, inventory, media and completed records; remove fixtures and deliver evidence plus refreshed migration comparison.
+
+Approval permits implementation, not automatic migration of existing products.
