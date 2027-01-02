@@ -1,94 +1,103 @@
-# Payment finalisation, inventory consistency and checkout reliability
+# Payment and inventory consistency — revised plan
 
-## Scope and approval
+Architecture only approved in principle. No implementation/payments/publish/configuration/email/history changes. Preserve pricing/weights/variants/CSV/design/media/sequential uploads/all holds; POS separate.
 
-Plan only: no app/configuration/record changes. Implementation approval excludes live activation, webhook registration, external email tests and historical repairs. Preserve pricing/weights/variant identities/CSV/design/Media Library, sequential uploads and all holds.
+P0/High: D1/T2/D3/D4/verification/D2; P1: T1 High,D5/T3 Medium. Code findings, not incidents; preserve deduction guard. August accepted: no further investigation/repair.
 
-## Confirmed findings and priorities
+## Reservation lifecycle
 
-Code defects: D1/T2 skip Paid recovery/unchecked saves; D3/D4 ignore holds and permit negative stock; verification lacks amount/currency/account/signature/IP checks; D2 duplicates sends/absent Resend secret. P0/High readiness blockers.
+One server 15-minute deadline also sets Ziina expiry; no longer session. New attempts reprice/recheck stock; show reservation/expiry/basket-return/checking messages.
 
-T1 lacks checkout identity/unique intent binding (P1/High); D5 lacks period uniqueness/retryable delivery; T3 may misreport completed duplicates (P1/Medium). Corrections follow below.
+| State | Protection / exit |
+|---|---|
+| Abandoned before creation | No browsing holds; prepared checkout 15 minutes. Release if locked state proves no provider request attempted. |
+| Creation uncertain | Protect beyond expiry; recover/investigate, never blind recreate. |
+| Created but abandoned | Hold to deadline; release after verified terminal-unpaid result. |
+| Failed/cancelled | Authoritative terminal result releases once; reconcile later success if any. |
+| Processing at expiry | Stay protective/checking; no new chargeable attempt. |
+| Completed awaiting settlement | Protect until consumption/paid-exception resolution. |
+| Temporary/extended outage | Protect/retry/escalate; never timeout-only release. |
 
-Three test orders, no current negative stock: not proof of no past damage. Preserve one-deduction guard. T4 August paid test lacks movement/current product; ledger starts 2 December, posting commit 3 December. Likely predates ledger, cause unproven; read-only/Low.
+Proposed checks: event/return/expiry, delays1/2/5/10/15min then hourly; respect retry-after. Immediate exceptions, overdue15min warning/60min escalation/daily review.
 
-## 1. Provider contract and baseline
+Admin compares Ziina identity/account/amount/currency/reference/tender; audits reason/action. Proven unpaid releases, paid allocates/exception; uncertainty cannot be falsely resolved. No auto-refund/charge.
 
-Ziina API-v2 docs confirm Unix-millisecond expiry, account/amount/currency, three webhook retries, raw-body SHA-256 HMAC and source-IP restrictions.
+One active chargeable attempt/context: tabs/retries reuse; changed baskets cannot multiply unresolved holds. Safe resolution permits new purchase. No IP/email-wide block; shared internet/repeat customers independent. New cookies/devices bypass deduplication; global abuse protection unproven, custom limits need approval.
 
-Independently verify merchant, expiry/pending semantics and trusted hosted source IP; forwarded headers alone are unsafe. Account endpoint is OAuth-only. Treat uncertainties as release gates.
+## Paid stock shortage
 
-Response documents client-generated operation_id, create schema omits it: prove test-mode retry support; never blindly repeat uncertain creation. Baseline commercial/inventory/media records; exclude old tests from recovery.
+No partial deduction. Lock stock; keep own allocations/protect remaining free units, never another order’s. One order/variant/location hold, no double counting; whole ledger unchanged. Protection/attention until authorised resolution or full atomic retry; no false financial states/auto-refund.
 
-Sources: [create](https://docs.ziina.com/api-reference/payment-intent/create), [get](https://docs.ziina.com/api-reference/payment-intent/get), [webhooks](https://docs.ziina.com/api-reference/webhook). No provider changes.
+## POS holds — separate approval
 
-## 2. Persistent checkout and payment evidence
+Propose five minutes within3–5: payment entry checks/holds Shop units before tender, bound to sale/register/staff; no browsing holds/extra routine step, discreet countdown.
 
-Persist owned Cloud attempts with shopper token, environment and basket/customer/shipping/payment fingerprint. Browser retains retry token; concurrent identical submissions lock/reuse one attempt. Changed contents/new purchases need revalidation and intentional new identity.
+Persist tender-start; refresh resumes server state. Posting consumes own hold; confirmed no-tender cancellation releases. Possible/processing tender protects past expiry/interruption until authorised reconciliation; never repeat charge. Revalidate changed basket; preserve receipts/duplicates/VAT/discounts/rounding. Without it, checks cannot eliminate paid-before-posting conflict; Phase3 conditional.
 
-Atomically save order, exact variant-ID lines, recalculated price/weight/total snapshots and complete 15-minute location holds. Check every write/count/quantity; failure rolls back and prevents payment.
+## Checkout identity
 
-Persist creation/retry identity before Ziina POST; save intent/link before redirect. Uncertain creation/binding needs supported reconciliation or authorised investigation, never another chargeable session. Existing totals/deadline remain fixed.
+Enable checkout only after shared-cookie bootstrap/cross-tab coordination; Cloud context/fingerprint locks converge submissions. Retry survives refresh; safe resolution allows new purchase.
 
-Authoritative GET must match intent/operation where supported, independently verified merchant, minor-unit presentment amount, currency/environment. Wallet FX is not USD checkout total. Mismatches retain evidence as exceptions.
+Persist request-start/reference before POST. Test one provider creation, lost response/binding and two retrying tabs: no second independent creation. operation_id unproven. Without safe retry/lookup, protect uncertainty; recover documented PAYMENT_INTENT_ID return/authenticated webhook only after authoritative reference/merchant/amount/currency match. Otherwise admin Ziina investigation; unresolved capability blocks release.
 
-## 3. Resumable settlement and reservations
+Persist trusted configuration/documented test request flag, never infer mode from domain/assumed GET test field. Phase 0 verifies response evidence/account/environment binding; forbid crossover.
 
-```text
-Return / webhook / recovery / admin
- → Ziina verification → durable payment + recovery
- → locked full allocation OR paid exception
- → independent customer / staff / threshold tasks
-```
+## Notification tracking
 
-Commit payment evidence before stock work. Database/Ziina cannot be atomic: return retryable failure and recover by provider identity. Webhooks authenticate raw signature/source/known relevant bindings; acknowledge only durable processing/retry responsibility.
+Each customer/internal task: identity/status/count/last-next attempt/failure/send-message ID/uncertainty/resend history on order-linked metadata, not email queue.
 
-Unique success per payment identity; deterministic order/product/variant/location locks. Validate all lines before depletion. Ledger, stock-applied, hold consumption and follow-up responsibility commit together. Shortage: paid exception, no partial depletion/negative stock/borrowing holds. Infrastructure failure retains paid evidence/retry work. No automatic refund/extra charge.
+Before request: resume unsent. During request: reconcile uncertainty. Accepted/local-save failure: recover same-key accepted send/IDs. SDK 0.20 documents slot lookup; helper must retain IDs. Retention/absence guarantees unproven: no log ≠ unsent; never blindly resend.
 
-Resume incomplete work; Paid never regresses. Additional payments remain visible without repeated fulfilment/deduction. Admin edits cannot falsify financial states.
+Active managed sender/branding/helper; independent customer/info@tallentirehouse.com notices/contact unchanged. Logs/idempotency/signed bounce/complaint/suppression supported, delivered/opened unavailable. Bounded retries respect suppression/retry-after; audited intentional resend, no exactly-once guarantee/external tests.
 
-Server deadline = creation + 15 minutes, copied to Ziina without extension. Refuse insufficient validity; new attempts revalidate prices/stock. Show discreet reservation/expiry/basket-return and distinct checking state.
+## Workflows, recovery and costs
 
-Expiry ends initiation, not authority to release unresolved holds. Reconcile around deadline: completed settles; definitively unpaid/closed releases once; pending/uncertain stays protective with retries/attention. Never cancel solely from local expiry, including abandoned sessions.
+App Workflows SDK1.5 step/sleepUntil/startRun/getRun; Cloud owns responsibility. SDK absent: Phase0 gate, no unrelated Zod upgrade.
 
-Late payment uses own protected allocation or free stock excluding other holds; otherwise paid exception, staff notice and acknowledgement without fulfilment promise. Cover completed-before-expiry/confirmed-later, processing-at-expiry, delayed notifications and cancelled sessions.
+CLI: workspace0/20,000 scheduled starts/month, app0, allowance shared across apps. Person/event/app starts excluded; waits/retries/resumptions are operations, not scheduled starts/free execution. Separate event quota unknown; handle SDK RunLimitReachedError.
 
-## 4. Shared stock and POS
+| Catch-up | Starts/30 days | Missed-start/event latency |
+|---|---:|---|
+| Hourly baseline | 720 | Next hourly slot + offset |
+| 15-minute alternative | 2,880 | Next slot/offset |
 
-Share physical/damaged/reserved/online-protected/sellable calculation across website, basket, holds, settlement, POS catalogue/counting/validation/posting, transfers/corrections. Fix omitted damaged stock in catalogue and holds in corrections. Never sell using admin physical-only availability.
+Both fit; alternative4× idle starts, not4× guaranteed cost. Event/deadline runs primary, no unnecessary polling/cron. Minimum5min/hourly offset≤5min; schedules only after publish. Usage-dependent Cloud/provider/email/execution costs, no verified per-run price.
 
-Shop-only POS, Shop-then-Studio online; respect eligible locations/own holds without double counting. Consistent locks; no transfers of protected units, unsafe corrections or manual hold override.
+SDK: steps2min default/10max,128MB,result1MiB/input2MiB; recommend <~1,000 operations, not cap. Default one attempt; fixed/exponential retries count first. Total retry/run cap unknown. Event waits1min–365days/sleep SLA unknown. APIs100each/sec/project.
 
-POS shows reserved/sellable Shop quantities, useful expiry/checking and Studio availability, never shopper details. Rejection preserves tender/sale ID. External terminal charges cannot be undone: reconciliation guidance, no second-charge prompt/auto-refund. Retrieve authorised existing receipt before stock revalidation; uncertain results stay checking.
+Published runs retain version/helpers; preview saves cancel. Retention SLA unknown. Commit responsibility before start; expired leases/bounded generations reclaim missing/failed work. Limits/outages retain holds/evidence, resume after service/budget restoration, never bypass quotas.
 
-## 5. Independent emails, threshold and Attention Required
+Evidence: project CLI/guides; SDK1.5 workflows.md/steps.md/runs-api.md; email README/types. Ziina [create](https://docs.ziina.com/api-reference/payment-intent/create), [get](https://docs.ziina.com/api-reference/payment-intent/get), [webhook](https://docs.ziina.com/api-reference/webhook). Unknown capabilities remain Phase 0 gates.
 
-Reuse active managed notify.tallentirehouse.com sender/branding/helper; leave contact recipient unchanged. Independent customer and info@tallentirehouse.com notices; paid exceptions promise no fulfilment.
+## Independent health
 
-Independent workflow steps use stable order/event/template/purpose keys; order tracks each channel’s awaiting-request/provider-accepted/failed/suppressed, attempts/errors. Managed delivery/backoff plus bounded exponential failed-handoff retries respecting retry-after. No email queue/dispatcher/suppression infrastructure.
+Read-only admin view: last recovery/overdue heartbeat, oldest critical task, unresolved payments/holds/failed notices, derived from Cloud without workflow execution. Overdue hourly75min/15-minute30min; show failed/unstarted run/lease/error. Platform health adds signal. No autonomous alert guarantee during app/Cloud outage; external monitoring needs approval.
 
-Idempotency/log reconciliation cannot guarantee exactly-once inbox delivery; retention undocumented, ambiguous acceptance stays visible. No delivered/opened tracking or confirmed-delivered claims. Signed bounce/complaint events/logs update warnings without bypassing suppression. Authorised audited resend is a new intentional send.
+## Phase approval gates
 
-Unique threshold event per UAE period/rule; detection separate from sending. Preserve paid non-test website totals including shipping, UAE 1 January 00:00 onward, latest saved conversion rates, rounded USD strictly above 102,000. No tax/rate/period changes. Delayed recovery evaluates relevant payment period; document methodology separately.
+Each phase: separate permission, diff/tests/states, commercial/media baseline/rollback evidence. Additive schema/RLS/server-only grants. Rollback: stop initiation, retain evidence/holds/recovery; never restore unsafe logic/erase evidence/repeat deductions.
 
-Compact Attention Required prominent only with exceptions: order/time/payment/inventory/both email states/reason/action. Include uncertain creation/expiry, paid shortages/incomplete work, missing sender/failed tasks.
+| Phase | Scope/data/functions | Depends; tests/pass criteria; rollback |
+|---|---|---|
+| 0 | Contracts/cost/baseline/design; no schema | Verify retry/auth/expiry/mode/IP/limits, review POS; documented decisions; no implementation rollback. |
+| 1 | Attempts/binding/evidence/recovery data; atomic checkout | 0; tabs/lost response/write faults, complete lines/snapshots/holds before payment; stop initiation. |
+| 2 | Settlement/availability/holds/exceptions; website/POS/transfers/corrections | 1; last-unit/own-hold/outage/shortage, no partial/negative/theft; retain protective recovery. |
+| 3 | POS receipts/optional hold-tender metadata | 1–2 + POS approval; card/refresh/cancel/duplicates/no extra routine steps; stop new tender, reconcile active. |
+| 4 | Notification data/workflows/unique alert | 1–2/sender gates; acceptance uncertainty/missing run; drain responsibility before pause/retain versions. |
+| 5 | Orders/health/actions/audit | 2–4; heartbeat/permissions/safe retries/no false resolution; UI rollback keeps audit. |
+| 6 | Full isolated acceptance | Prior phases; all cases/fingerprints pass; clean exact fixtures, block release on failure. |
+| 7 | Separately approved configuration/activation/checks | All gates; merchant/sender/webhook/IP/workflow monitored rollout; stop checkout/keep recovery. |
 
-Admin-only repeatable payment recheck, safe stock/notification retry, location review and reasoned resolution; audit actor/time/before-after. No invented payment/stock or unsafe fulfilment. No POS-only payment access/personal data.
+Attention Required: order/time/payment/stock/both notices/reason/action; prominent only unresolved. Audited admin recheck/retry/location/resolution, no false states/POS personal data.
 
-## Technical changes, background work and costs
+Webhook verifies raw HMAC/source and authoritative identity; acknowledge only durable work/retry responsibility. Database outage returns retryable failure; recovery rereads Ziina. Settlement: evidence committed separately; locked full ledger/deduction/hold-consumption/follow-up transaction or paid exception. Check writes/resume incomplete, never regress Paid. Two successes both recorded, one deduction/fulfilment, prominent audited extra-payment exception; no auto-refund/charge.
 
-Additive schema: owned attempts, immutable payment evidence, generic recovery responsibility; order deadline/settlement/exception/channel progress; hold lifecycle/consumption; unique threshold period/rule. Unique identities, foreign keys/indexes, RLS/server-only financial grants. No historical backfill/email infrastructure. Reuse exact variants, ledger, posting/PIN/session safeguards/report maths; protect ordinary edits.
+Threshold unchanged: paid non-test web totals incl shipping, UAE1Jan00:00UTC+4, latest saved conversions, rounded USD>102,000. Separate methodology report; no tax/rate/period changes.
 
-Event-driven App Workflows handle creation/deadline waits/retries with stable keys; commit responsibility before start. Hourly catch-up covers missed provider events/unstarted/incomplete work in bounded indexed batches. No cron. 24 runs/day, 720/month within 20,000 allowance; event starts excluded. Schedules start after publish, within five minutes after hour.
+## Acceptance and release
 
-Activity-dependent workflow/provider/email/Cloud costs: no verified per-order estimate. Avoid five-minute idle polling. Release gate: sender/key in both runtimes, verified merchant, webhook secret/trusted IP and recovery. Active domain alone does not prove delivery. Ziina registration overwrites account URL: never send live notifications to development.
+Retain races/repeated/out-of-order events, payment/stock/line write faults, both send failures/missing config, response-loss, online/online/POS last unit, own hold/expiry/delayed/late payment, POS duplicates/threshold/admin retries.
 
-## Acceptance, implementation order and rollback
+Add provider outage/expiry, missing/stopped recovery, checkout/settlement deployments, tabs/lost intent, two payments/one order, shortage, POS card/refresh, accepted-email/save failure, allowance/execution refusal.
 
-Tests: return/webhook races; repeated/out-of-order events; interrupted payment/stock/line saves; each email failure/missing config; response-loss retry; online/online and POS/online last unit; own hold; before-expiry payment confirmed later; processing at expiry; late payment after competing sale/hold; duplicate POS; simultaneous thresholds; admin retry. Evidence: order/payment/hold/ledger/task counts, no negatives/double deductions, messages/permissions.
-
-Real concurrent isolated operations where practical, provider simulations and Ziina test mode. No external email without separate recipient/destination approval; no real charge/refund/PIN change/historical repair. Browser evidence, tests/security review; reconcile commercial/media fingerprints, clean exact fixtures.
-
-Order: provider/baseline → checkout/evidence → settlement/stock/expiry → emails/threshold/recovery → dashboard/POS → acceptance. Recording/recovery, stock safety and reliable notices precede live payments.
-
-Rollback staged/additive: stop new checkout if defective; retain evidence/commitments/safe recovery; roll back presentation separately. Never restore unsafe stock logic, erase evidence, replay deductions or drop schema. Reconcile attempts before stopping workflows. Separate approval for publishing/live configuration/live payments; all readiness gates must pass.
+Concurrent isolated tests/simulations/Ziina test mode: order/payment/stock/hold/ledger/task states/counts, messages/permissions/baseline. No real charge/refund/PIN change/old-order edit/email. Separate release/post-check approval; Ziina overwrites webhook URL: never redirect live to development. All gates before live payments.
