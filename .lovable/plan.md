@@ -1,6 +1,6 @@
 # Supplementary payment assessment after Ziina's written reply
 
-Read-only. Nothing was changed, no payment started, the webhook registration and secret were not touched. Earlier findings (D1–D5, T1–T4) are kept and re-rated below. "Confirmed" means read in the current code, live database or Ziina's reply; "Assumption" is marked as such.
+Read-only: nothing changed, no payment started, webhook untouched. Earlier findings (D1–D5, T1–T4) are kept and re-rated. "Confirmed" means read in the code, live database or Ziina's reply.
 
 ## A. Updated findings
 
@@ -26,7 +26,6 @@ Read-only. Nothing was changed, no payment started, the webhook registration and
 - Payment status is always re-read from Ziina; webhook content is never trusted.
 - Stock deduction is claimed once per order; checkout locks products and stock and respects other holds.
 - Prices, shipping and totals are recalculated on the server; test mode defaults to on; reports and the UAE threshold already exclude test orders.
-- Till sale identity, tenders, VAT and refunds are untouched by this work.
 
 ## C/D. Risks ranked
 
@@ -40,12 +39,11 @@ Read-only. Nothing was changed, no payment started, the webhook registration and
 | 6 | Duplicate customer emails (D1) | Medium | High once email sending works |
 | 7 | Wrong amount or test/live accepted (N3) | Medium | Low |
 | 8 | Unverified webhook sender, unknown IDs dropped (N4) | Medium | Low |
-| 9 | Threshold alert duplicates or suppression (D5) | Medium | Low |
 
 ## E. Recommended database changes (additive only)
 
 - `checkout_attempts`: one row per browser checkout key (server-issued, unique), basket fingerprint, linked order. Repeat clicks, refreshes and concurrent requests resolve to the same order.
-- `payment_attempts` (dedicated table, recommended over extending `orders`): order, Ziina intent ID (unique, nullable until known), immutable server-set `is_test`, amount in minor units, currency, expiry sent, state (creating, creation_uncertain, open, completed, canceled, failed, superseded, late_completed), created/verified times, last Ziina status, check count, next check time. Never updated in place for a new attempt; the existing order column stays as "current attempt" only.
+- `payment_attempts` (dedicated table, recommended over extending `orders`): order, Ziina intent ID (unique, nullable until known), immutable server-set `is_test`, amount in minor units, currency, expiry sent, state (creating, creation_uncertain, open, completed, canceled, failed, superseded, late_completed), created/verified times, last Ziina status, check count, next check time. Rows are never reused; the order keeps only a pointer to the current attempt.
 - `payment_events`: every webhook and verification result, including unknown intent IDs, with source address and signature result.
 - `stock_holds`: add `protect_until` and `release_state` (active, awaiting_verification, released, converted, exception). Availability counts a hold until it is explicitly released, not until a clock time.
 - `order_exceptions`: paid-but-unfulfillable, duplicate payment, unknown payment, uncertain creation; with status, notes and audit trail.
@@ -67,7 +65,7 @@ Read-only. Nothing was changed, no payment started, the webhook registration and
 
 - Pay button disabled while working, carries the checkout key; refresh resumes the same payment.
 - Visible 15-minute countdown; after it, "we are confirming your payment" instead of "failed" until Ziina is checked.
-- Return page polls the shared status; clear message for received-but-under-review.
+- Return page shows a clear message for received-but-under-review.
 
 ## H. Scheduled processes
 
@@ -102,15 +100,12 @@ One background check every 15 minutes (about 2,880 starts a month of the 20,000 
 | Double click, refresh, two tabs | One order, one open attempt, same link |
 | Ziina create times out | Uncertain attempt kept, one replacement, stock protected, expiry not extended |
 | Reply lost to browser | Same link returned |
-| Reference save fails | Link not shown |
 | Expires unpaid | Protected to +30, GET shows canceled, released |
 | Ziina unreachable at +30 | Stays protected, warning then escalation |
-| Completes at minute 16–44 | Finalised normally |
 | Completes after release, stock free | Finalised |
 | Completes after item sold | Payment recorded, exception, no negative stock |
 | Two intents complete | One fulfilment, duplicate flagged |
 | Webhook + return + background together | One deduction, one email |
-| Repeated, out-of-order webhook | No change after first |
 | Unknown intent ID | Logged, not assumed live |
 | Wrong amount, currency or test flag | Not finalised, exception |
 | Test payment | No stock, report, threshold or production email effect |
