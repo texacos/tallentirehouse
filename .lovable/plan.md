@@ -1,6 +1,6 @@
 # Payment finalisation and inventory consistency — revised plan
 
-Architecture accepted in principle only: no implementation/provider creation/publish/configuration/email/transaction/history changes. Preserve pricing/weights/variants/CSV/design/Media Library, sequential uploads/all holds; POS holds separate.
+Architecture only approved in principle: no implementation/provider creation/publish/configuration/email/transaction/history changes. Preserve pricing/weights/variants/CSV/design/Media Library, sequential uploads/all holds; POS holds separate.
 
 P0/High: D1/T2 recovery/writes, D3/D4 holds/negative stock, verification, D2 sends. P1: T1 High; D5/T3 Medium. Code findings, not incidents; preserve deduction guard. August accepted, no further investigation/repair.
 
@@ -36,7 +36,7 @@ Persist tender-start; refresh resumes server state. Posting consumes own hold; c
 
 Server shopper cookie/Cloud context-generation/payload fingerprint converge first tabs under unique locks. Retry survives refresh; later purchase follows safe resolution.
 
-Persist request-start/reference before POST. Test one provider creation, lost response/binding and two retrying tabs: no second independent creation. operation_id unproven. Without safe retry/lookup, protect uncertainty; recover documented PAYMENT_INTENT_ID return/authenticated webhook only after authoritative reference/merchant/amount/currency match. Otherwise authorised Ziina-record investigation; unrecoverable capability blocks release.
+Persist request-start/reference before POST. Test one provider creation, lost response/binding and two retrying tabs: no second independent creation. operation_id unproven. Without safe retry/lookup, protect uncertainty; recover documented PAYMENT_INTENT_ID return/authenticated webhook only after authoritative reference/merchant/amount/currency match. Otherwise admin Ziina investigation; unresolved capability blocks release.
 
 Persist trusted configuration/documented test request flag, never infer mode from domain/assumed GET test field. Phase 0 verifies response evidence/account/environment binding; forbid crossover.
 
@@ -50,7 +50,7 @@ Active managed sender/branding/helper; independent customer/info@tallentirehouse
 
 ## Workflow evidence, recovery and costs
 
-App Workflows SDK1.5 step/sleepUntil/startRun/getRun; Cloud responsibility independent. SDK absent: Phase0 integration gate, no unrelated Zod upgrade.
+App Workflows SDK1.5 step/sleepUntil/startRun/getRun; Cloud owns responsibility. SDK absent: Phase0 integration gate, no unrelated Zod upgrade.
 
 CLI: workspace0/20,000 scheduled starts/month, app0, allowance shared across apps. Person/event/app starts excluded; waits/retries/resumptions are operations, not scheduled starts/free execution. Separate event quota unknown; handle SDK RunLimitReachedError.
 
@@ -61,11 +61,11 @@ CLI: workspace0/20,000 scheduled starts/month, app0, allowance shared across app
 
 Both fit; alternative4× idle starts, not4× guaranteed cost. Event/deadline runs primary, no unnecessary polling/cron. Minimum5min/hourly offset≤5min; schedules only after publish. Usage-dependent Cloud/provider/email/execution costs, no verified per-run price.
 
-SDK: step default2/max10min,128MB,result1MiB/input2MiB; recommend <~1,000 operations, not hard cap. Default one attempt, configurable fixed/exponential retries counting first. Global retry/run-duration cap unknown. Event/approval waits1min–365days; sleep SLA unknown. Start/read/cancel/deliver100each/sec/project.
+SDK: step default2/max10min,128MB,result1MiB/input2MiB; recommend <~1,000 operations, not hard cap. Default one attempt, configurable fixed/exponential retries counting first. Total retry/run cap unknown. Event/approval waits1min–365days; sleep SLA unknown. Start/read/cancel/deliver100each/sec/project.
 
 Published runs retain version/helpers; preview saves cancel. Retention SLA unknown. Commit responsibility before start; expired leases/bounded generations reclaim missing/failed work. Limits/outages retain holds/evidence, resume after service/budget restoration, never bypass quotas.
 
-Evidence: project CLI/allowance, SDK docs and email README/types/managed guides. Ziina [create](https://docs.ziina.com/api-reference/payment-intent/create), [get](https://docs.ziina.com/api-reference/payment-intent/get), [webhook](https://docs.ziina.com/api-reference/webhook). Unknown capabilities remain Phase 0 gates.
+Evidence: project CLI/guides, SDK docs/email types. Ziina [create](https://docs.ziina.com/api-reference/payment-intent/create), [get](https://docs.ziina.com/api-reference/payment-intent/get), [webhook](https://docs.ziina.com/api-reference/webhook). Unknown capabilities remain Phase 0 gates.
 
 ## Independent health
 
@@ -98,4 +98,4 @@ Retain original races/repeated/out-of-order events, payment/stock/line write fau
 
 Add expiry/extended provider outage, never-start/stopped recovery, checkout/settlement deployments, two tabs/lost intent response, two successes/one order, multi-line shortage, POS card race/refresh, email acceptance/save failure, allowance/execution refusal.
 
-Concurrent isolated operations where practical, simulations/Ziina test mode; demonstrate order/payment/stock/hold/ledger/task states/counts, messages/permissions/baseline. No real charge/refund/PIN change/old-order edit/external email. Separate config/publish/activation/post-check approval; Ziina registration overwrites URL, never redirect live to development. All gates before real payments.
+Concurrent isolated operations where practical, simulations/Ziina test mode; demonstrate order/payment/stock/hold/ledger/task states/counts, messages/permissions/baseline. No real charge/refund/PIN change/old-order edit/external email. Separate release/post-check approval; Ziina registration overwrites URL, never redirect live to development. All gates before live payments.
