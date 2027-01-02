@@ -2,9 +2,11 @@
 
 Architecture only approved in principle: no implementation/provider creation/publish/configuration/email/transaction/history changes. Preserve pricing/weights/variants/CSV/design/Media Library, sequential uploads/all holds; POS holds separate.
 
-P0/High: D1/T2 recovery/writes, D3/D4 holds/negative stock, verification, D2 sends. P1: T1 High; D5/T3 Medium. Code findings, not incidents; preserve deduction guard. August accepted, no further investigation/repair.
+P0/High: D1/T2/D3/D4/verification/D2; P1: T1 High,D5/T3 Medium. Code findings, not incidents; preserve deduction guard. August accepted: no further investigation/repair.
 
 ## Reservation lifecycle
+
+One server 15-minute deadline also sets Ziina expiry; no longer session. New attempts reprice/recheck stock; show reservation/expiry/basket-return/checking messages.
 
 | State | Protection / exit |
 |---|---|
@@ -34,7 +36,7 @@ Persist tender-start; refresh resumes server state. Posting consumes own hold; c
 
 ## Checkout/provider identity
 
-Server shopper cookie/Cloud context-generation/payload fingerprint converge first tabs under unique locks. Retry survives refresh; later purchase follows safe resolution.
+Enable checkout only after shared-cookie bootstrap/cross-tab coordination; Cloud context/fingerprint locks converge submissions. Retry survives refresh; safe resolution allows new purchase.
 
 Persist request-start/reference before POST. Test one provider creation, lost response/binding and two retrying tabs: no second independent creation. operation_id unproven. Without safe retry/lookup, protect uncertainty; recover documented PAYMENT_INTENT_ID return/authenticated webhook only after authoritative reference/merchant/amount/currency match. Otherwise admin Ziina investigation; unresolved capability blocks release.
 
@@ -65,7 +67,7 @@ SDK: step default2/max10min,128MB,result1MiB/input2MiB; recommend <~1,000 operat
 
 Published runs retain version/helpers; preview saves cancel. Retention SLA unknown. Commit responsibility before start; expired leases/bounded generations reclaim missing/failed work. Limits/outages retain holds/evidence, resume after service/budget restoration, never bypass quotas.
 
-Evidence: project CLI/guides, SDK docs/email types. Ziina [create](https://docs.ziina.com/api-reference/payment-intent/create), [get](https://docs.ziina.com/api-reference/payment-intent/get), [webhook](https://docs.ziina.com/api-reference/webhook). Unknown capabilities remain Phase 0 gates.
+Evidence: project CLI/guides; SDK1.5 workflows.md/steps.md/runs-api.md; email README/types. Ziina [create](https://docs.ziina.com/api-reference/payment-intent/create), [get](https://docs.ziina.com/api-reference/payment-intent/get), [webhook](https://docs.ziina.com/api-reference/webhook). Unknown capabilities remain Phase 0 gates.
 
 ## Independent health
 
@@ -88,7 +90,7 @@ Each phase: separate permission, diff/tests/states, commercial/media baseline/ro
 
 Attention Required: order/time/payment/stock/both notices/reason/action; prominent only unresolved. Audited admin recheck/retry/location/resolution, no false states/POS personal data.
 
-Settlement: Ziina evidence committed separately; locked full ledger/deduction/hold-consumption/follow-up transaction or paid exception. Check writes/resume incomplete, never regress Paid. Two successes both recorded, one deduction/fulfilment, prominent audited extra-payment exception; no auto-refund/charge.
+Webhook verifies raw HMAC/source and authoritative identity; acknowledge only durable work/retry responsibility. Database outage returns retryable failure; recovery rereads Ziina. Settlement: evidence committed separately; locked full ledger/deduction/hold-consumption/follow-up transaction or paid exception. Check writes/resume incomplete, never regress Paid. Two successes both recorded, one deduction/fulfilment, prominent audited extra-payment exception; no auto-refund/charge.
 
 Threshold unchanged: paid non-test web totals incl shipping, UAE1Jan00:00UTC+4, latest saved conversions, rounded USD>102,000. Separate methodology report; no tax/rate/period changes.
 
@@ -98,4 +100,4 @@ Retain original races/repeated/out-of-order events, payment/stock/line write fau
 
 Add expiry/extended provider outage, never-start/stopped recovery, checkout/settlement deployments, two tabs/lost intent response, two successes/one order, multi-line shortage, POS card race/refresh, email acceptance/save failure, allowance/execution refusal.
 
-Concurrent isolated operations where practical, simulations/Ziina test mode; demonstrate order/payment/stock/hold/ledger/task states/counts, messages/permissions/baseline. No real charge/refund/PIN change/old-order edit/external email. Separate release/post-check approval; Ziina registration overwrites URL, never redirect live to development. All gates before live payments.
+Concurrent isolated tests/simulations/Ziina test mode: order/payment/stock/hold/ledger/task states/counts, messages/permissions/baseline. No real charge/refund/PIN change/old-order edit/email. Separate release/post-check approval; Ziina overwrites webhook URL: never redirect live to development. All gates before live payments.
