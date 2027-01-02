@@ -28,6 +28,7 @@ import {
   type SaleLineForRefund,
 } from "./till-refund";
 import { isVoucherCode, newVoucherCode, normalizeVoucherCode } from "./till-voucher";
+import { validVariantPrice } from "./variant-calculations";
 import type { SaleReceipt, SettledPayment, TillPaymentInput } from "./till-sale";
 import { saveCustomerSchema, customerDisplayName } from "./till-customer";
 import type { z } from "zod";
@@ -152,7 +153,7 @@ export async function loadTillItems(
   let q = db
     .from("product_variants")
     .select(
-      "id,product_id,sku,barcode,size,colour,image,unit,price_usd,is_default,products!inner(name,categories,images,status,price,sale_price,barcode)",
+      "id,product_id,sku,barcode,size,colour,image,unit,price_usd,attributes,is_default,products!inner(name,categories,images,status,price,sale_price,barcode)",
       { count: "exact" },
     )
     .eq("is_active", true)
@@ -219,6 +220,7 @@ export async function loadTillItems(
             0,
           ),
       );
+    if (!r.is_default && !validVariantPrice({ price: Number(r.price_usd), attributes: r.attributes as Record<string, string> })) throw new Error("This variant needs a confirmed price before sale.");
     return {
       id: r.id,
       productId: r.product_id,

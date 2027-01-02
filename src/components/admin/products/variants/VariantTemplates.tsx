@@ -76,19 +76,20 @@ export function ApplyTemplateDialog({
   const templates = (query.data?.templates ?? []).filter((t) => !t.is_archived);
   const [id, setId] = useState(initialTemplateId ?? "");
   const [setWeight, setSetWeight] = useState(false);
+  const [commonPrice, setCommonPrice] = useState("");
   const template = templates.find((t) => t.id === id) ?? (templates.length === 1 ? templates[0] : undefined);
   const rows = useMemo(() => {
     if (!template) return [];
     const taken = new Set(existing.map((v) => v.sku.toUpperCase()).filter(Boolean));
     const seen = new Set<string>();
-    return templateDrafts(template.rows, { parentSku, productPrice, productColour, attributes: template.sku_attributes, abbreviations: query.data?.abbreviations ?? [] }).map((d) => {
+    return templateDrafts(template.rows, { parentSku, productPrice: commonPrice.trim() ? Number(commonPrice) : 0, productColour, attributes: template.sku_attributes, abbreviations: query.data?.abbreviations ?? [] }).map((d) => {
       const key = variantKey(d);
       const duplicate = !!d.sku && (taken.has(d.sku.toUpperCase()) || seen.has(d.sku.toUpperCase()));
       if (d.sku) seen.add(d.sku.toUpperCase());
       const status = existing.some((v) => variantKey(v) === key) ? ("exists" as const) : inactive.some((v) => variantKey(v) === key) ? ("inactive" as const) : ("new" as const);
       return { draft: d, key, duplicate, status };
     });
-  }, [template, existing, inactive, parentSku, productPrice, productColour, query.data]);
+  }, [template, existing, inactive, parentSku, productPrice, productColour, query.data, commonPrice]);
   const fresh = rows.filter((r) => r.status === "new" && r.draft.sku && !r.duplicate);
   const checkFn = useServerFn(adminCheckVariantSkus);
   const clashes = useQuery({
@@ -109,7 +110,7 @@ export function ApplyTemplateDialog({
           const match = inactive.find((v) => variantKey(v) === r.key);
           return match ? [reactivated(match)] : [];
         }
-        return [draftVariant({ size: r.draft.size, colour: r.draft.colour, material: r.draft.material, sku: r.draft.sku, price: r.draft.price, attributes: { price_source: template?.rows[rows.indexOf(r)]?.price == null ? (productPrice > 0 ? "product" : "missing") : "explicit" }, weight_kg: r.draft.weight_kg })];
+        return [draftVariant({ size: r.draft.size, colour: r.draft.colour, material: r.draft.material, sku: r.draft.sku, price: r.draft.price, attributes: { price_source: template?.rows[rows.indexOf(r)]?.price == null ? (commonPrice.trim() ? "explicit" : "missing") : "explicit" }, weight_kg: r.draft.weight_kg })];
       }),
       setWeight && heaviest != null ? heaviest : null,
     );
@@ -133,7 +134,8 @@ export function ApplyTemplateDialog({
           </div>
           <Button type="button" variant="outline" onClick={onManage}>Manage templates</Button>
         </div>
-        <p className="text-xs text-muted-foreground">Blank template prices use the product price when applied. An entered zero means intentionally free. Missing or zero prices require review before publication.</p>
+        <p className="text-xs text-muted-foreground">Blank template prices remain missing unless you explicitly apply a common price. Zero prices require confirmation before publication.</p>
+        <div className="space-y-1"><Label htmlFor="template-common-price">Apply common price to unspecified variants (USD)</Label><Input id="template-common-price" type="number" min={0} value={commonPrice} placeholder="Leave missing" onChange={e => setCommonPrice(e.target.value)} /><Button type="button" variant="outline" onClick={() => setCommonPrice(String(productPrice))}>Use current product price explicitly</Button></div>
         {template && (
           <>
             <div className="max-h-72 overflow-auto rounded-md border border-border">
@@ -148,7 +150,7 @@ export function ApplyTemplateDialog({
                       <tr key={`${r.key}-${i}`} className="border-t border-border">
                         <td className="p-2">{variantLabel(r.draft)}</td>
                         <td className="p-2 font-mono text-xs">{r.status === "new" ? r.draft.sku || <span className="font-sans text-muted-foreground">Enter after adding</span> : "—"}</td>
-                        <td className="p-2 text-right tabular-nums">{template.rows[i]?.price == null ? `Product price: USD ${money(productPrice)}${productPrice <= 0 ? " — not specified" : ""}` : r.draft.price === 0 ? "USD 0.00 — intentionally free" : `USD ${money(r.draft.price)}`}</td>
+                        <td className="p-2 text-right tabular-nums">{template.rows[i]?.price == null ? commonPrice.trim() ? `Common price: USD ${money(Number(commonPrice))}` : "Not specified" : r.draft.price === 0 ? "USD 0.00 — intentionally free" : `USD ${money(r.draft.price)}`}</td>
                         <td className="p-2 text-right tabular-nums">{r.draft.weight_kg > 0 ? `${r.draft.weight_kg} kg` : "Product weight"}</td>
                         <td className={problem ? "p-2 text-xs text-destructive" : "p-2 text-xs text-muted-foreground"}>
                           {problem ?? (r.status === "exists" ? "Already exists — kept as is" : r.status === "inactive" ? "Inactive variant — will be reactivated" : "Will be added")}
@@ -160,7 +162,7 @@ export function ApplyTemplateDialog({
               </table>
             </div>
             {!template.inherit_image && <p className="text-xs text-muted-foreground">This template expects each variant to get its own photograph; until then the main product image is used.</p>}
-            {heaviest != null && heaviest !== productWeight && (
+            {false && heaviest != null && heaviest !== productWeight && (
               <label className="flex items-center gap-2 text-sm">
                 <Checkbox checked={setWeight} onCheckedChange={(on) => setSetWeight(on === true)} />
                 Set product weight to heaviest variant ({productWeight} kg → {heaviest} kg)

@@ -44,6 +44,7 @@ function checkoutDb(product: ReturnType<typeof productWithStatus>) {
   };
   return {
     from: (table: string) => {
+      if (table === "product_variants") { const variants = { select: () => variants, in: async () => ({ data: [{ id: "default-variant", product_id: product.id, sku: product.sku, is_active: true, is_default: true }], error: null }) }; return variants; }
       if (table !== "products") throw new Error(`Unexpected table: ${table}`);
       return query;
     },

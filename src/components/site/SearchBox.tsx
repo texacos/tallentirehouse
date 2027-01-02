@@ -6,7 +6,7 @@ import { Search, X } from "lucide-react";
 import { searchProducts } from "@/lib/search.functions";
 import { normaliseQuery, MAX_QUERY_LENGTH } from "@/lib/search";
 import { ProductImage } from "@/components/site/ProductImage";
-import { formatPrice, displayPrice } from "@/lib/products";
+import { formatPrice, displayPrice, priceSummary } from "@/lib/products";
 
 const DEBOUNCE_MS = 250;
 const SUGGESTION_COUNT = 5;
@@ -171,7 +171,7 @@ export function SearchBox() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-display text-base leading-tight">{p.name}</span>
                     <span className="block text-[11px] tabular-nums text-foreground/60">
-                      {formatPrice(displayPrice(p))}
+                      {priceSummary(p).from ? "From " : ""}{priceSummary(p).priced ? formatPrice(displayPrice(p)) : "Price unavailable"}
                     </span>
                   </span>
                 </button>

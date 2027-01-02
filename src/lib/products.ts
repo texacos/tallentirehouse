@@ -1,8 +1,13 @@
+import { validVariantPrice } from "./variant-calculations";
 // Product types + category metadata.
 // The product data itself lives in the database (public.products);
 // use the hooks in `products-store.ts` to read it.
 
 export type ProductVariant = {
+  id?: string;
+  colour?: string;
+  material?: string;
+  attributes?: Record<string, string>;
   size: string; // e.g. "S", "M", "L", or any custom label
   sku?: string;
   price: number; // USD
@@ -12,6 +17,9 @@ export type ProductVariant = {
 };
 
 export type Product = {
+  id?: string;
+  track_inventory?: boolean;
+  backorders?: boolean;
   slug: string;
   name: string;
   sku: string;
@@ -39,11 +47,16 @@ export const SIZE_OPTIONS: Array<{ value: string; label: string }> = [
 export const isVariable = (p: Pick<Product, "variants">): boolean =>
   Array.isArray(p.variants) && p.variants.length > 0;
 
-/** Lowest price across variants (falls back to base price). */
-export const displayPrice = (p: Product): number => {
-  if (!isVariable(p)) return p.price;
-  return p.variants.reduce((min, v) => (v.price < min ? v.price : min), p.variants[0].price);
-};
+/** Actual purchasable starting price, independent of stored automatic minimum. */
+export function priceSummary(p: Product): { price: number; from: boolean; priced: boolean } {
+  if (!isVariable(p)) return { price: p.price, from: false, priced: true };
+  const valid = p.variants.filter(validVariantPrice);
+  const available = valid.filter(v => (v.stock ?? 0) > 0);
+  const candidates = available.length ? available : valid;
+  const prices = candidates.map(v => v.price);
+  return { price: prices.length ? Math.min(...prices) : p.price, from: new Set(prices).size > 1, priced: prices.length > 0 || p.price > 0 };
+}
+export const displayPrice = (p: Product): number => priceSummary(p).price;
 
 /** Total stock — sum of variants for variable products, else base stock. */
 export const totalStock = (p: Product): number => {
@@ -52,7 +65,7 @@ export const totalStock = (p: Product): number => {
 };
 
 /** True when the whole product is out of stock (no variant/simple stock left). */
-export const isOutOfStock = (p: Product): boolean => totalStock(p) <= 0;
+export const isOutOfStock = (p: Product): boolean => isVariable(p) ? !p.variants.some(v => validVariantPrice(v) && (v.stock ?? 0) > 0) : totalStock(p) <= 0;
 
 /** Shipping weight for the selected variant, with the product weight as the unset-variant fallback. */
 export function shippingWeightFor(

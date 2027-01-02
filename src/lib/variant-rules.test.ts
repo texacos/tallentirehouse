@@ -132,7 +132,7 @@ describe("generator, bulk edits, weights, columns and templates", () => {
     const list = [{ ...v("S"), price: 10, weight_kg: 0.2, image: "a", stock: 3 }, { ...v("M"), price: 20, weight_kg: 0, image: "", stock: 5 }];
     const next = applyBulkEdit(list, (_x, i) => i === 1, { type: "price_percent", percent: 10 });
     expect(next[0]).toBe(list[0]);
-    expect(next[1]).toEqual({ ...list[1], price: 22 });
+    expect(next[1]).toEqual({ ...list[1], price: 22, attributes: { zero_price_confirmed: "" } });
     expect(applyBulkEdit(list, () => true, { type: "image", value: "" }).map((x) => x.stock)).toEqual([3, 5]);
   });
   it("tells entered, inherited and missing weights apart without writing the inherited one", () => {

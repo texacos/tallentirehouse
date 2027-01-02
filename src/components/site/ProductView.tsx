@@ -1,3 +1,5 @@
+import { validVariantPrice } from "@/lib/variant-calculations";
+import { resolveWebsiteVariant, variantOptionName } from "@/lib/website-variant";
 import { inheritedImage } from "@/lib/media-library";
 import { RichText } from "@/components/RichText";
 import { Link } from "@tanstack/react-router";
@@ -9,6 +11,7 @@ import {
   formatPrice,
   isVariable,
   displayPrice,
+  priceSummary,
   isOutOfStock,
   productGalleryImages,
   type Product,
@@ -132,19 +135,19 @@ export function ProductView({ product, preview = false }: { product: Product; pr
   const [activeImg, setActiveImg] = useState(0);
   const variable = product ? isVariable(product) : false;
   const [selectedSize, setSelectedSize] = useState<string | undefined>(
-    variable ? product.variants[0]?.size : undefined,
+    variable && product.variants.length === 1 ? product.variants[0]?.id : undefined,
   );
 
   const activeVariant = useMemo(() => {
     if (!product || !variable || !selectedSize) return undefined;
-    return product.variants.find((v) => v.size === selectedSize);
+    return resolveWebsiteVariant(product.variants, { ...(selectedSize ? { variantId: selectedSize } : {}) });
   }, [product, variable, selectedSize]);
   const galleryImages = useMemo(() => productGalleryImages(product), [product]);
   const activeImage = galleryImages[activeImg] ?? galleryImages[0];
 
   const selectSize = (size: string) => {
     setSelectedSize(size);
-    const image = inheritedImage(product.images, product.variants.find((v) => v.size === size)?.image);
+    const image = inheritedImage(product.images, product.variants.find((v) => v.id === size)?.image);
     const imageIndex = image ? galleryImages.indexOf(image) : -1;
     setActiveImg(imageIndex >= 0 ? imageIndex : 0);
   };
@@ -172,13 +175,13 @@ export function ProductView({ product, preview = false }: { product: Product; pr
   const variantOutOfStock = variable && !!activeVariant && (activeVariant.stock ?? 0) <= 0;
   const canAdd =
     !productOutOfStock &&
-    (!variable || (!!activeVariant && !variantOutOfStock));
+    (!variable || (!!activeVariant && validVariantPrice(activeVariant) && !variantOutOfStock));
 
   const handleAdd = () => {
     if (!canAdd) return;
     if (variable && !selectedSize) return;
     const cappedQty = Math.min(qty, currentStock || qty);
-    add(product.slug, cappedQty, selectedSize);
+    add(product.slug, cappedQty, activeVariant?.size, activeVariant?.id);
     openDrawer();
   };
 
@@ -281,10 +284,10 @@ export function ProductView({ product, preview = false }: { product: Product; pr
             {primaryCategory && <p className="eyebrow text-foreground/60">{primaryCategory.label}</p>}
             <h1 className="mt-4 font-display text-4xl md:text-5xl leading-[1.05]">{product.name}</h1>
             <div className="mt-5 text-xl tabular-nums">
-              {variable && (
+              {variable && !activeVariant && priceSummary(product).from && (
                 <span className="text-xs uppercase tracking-[0.18em] mr-2 text-foreground/60">from</span>
               )}
-              {formatPrice(variable ? displayPrice(product) : product.price)}
+              {activeVariant && !validVariantPrice(activeVariant) ? "Price unavailable" : priceSummary(product).priced ? formatPrice(activeVariant?.price ?? (variable ? displayPrice(product) : product.price)) : "Price unavailable"}
             </div>
 
             {/* Stock indicator (simple products only) */}
@@ -305,15 +308,15 @@ export function ProductView({ product, preview = false }: { product: Product; pr
 
             {variable && (
               <div className="mt-8">
-                <p className="eyebrow text-foreground/60 mb-3">Size</p>
+                <p className="eyebrow text-foreground/60 mb-3">Select your product option</p>
                 <div className="flex flex-wrap gap-2">
                   {product.variants.map((v) => {
-                    const active = selectedSize === v.size;
+                    const active = selectedSize === v.id;
                     const vOOS = (v.stock ?? 0) <= 0;
                     return (
                       <button
-                        key={v.size}
-                        onClick={() => selectSize(v.size)}
+                        key={v.id ?? v.sku}
+                        onClick={() => selectSize(v.id ?? "")}
                         aria-pressed={active}
                         className={`px-4 py-2 text-xs border transition ${
                           active
@@ -321,7 +324,7 @@ export function ProductView({ product, preview = false }: { product: Product; pr
                             : "border-border hover:border-foreground"
                         } ${vOOS ? "opacity-60" : ""}`}
                       >
-                        <span className="font-medium">{v.size}</span>
+                        <span className="font-medium">{variantOptionName(v)}</span>
                         <span className="ml-2 text-[10px] opacity-70">
                           {vOOS ? "· out" : `· ${stockUnit(product, v.stock ?? 0, unitOf)} left`}
                         </span>
@@ -335,7 +338,7 @@ export function ProductView({ product, preview = false }: { product: Product; pr
             {/* Add to cart OR restock form */}
             {preview ? (
               <p className="mt-10 text-sm text-muted-foreground">Preview only — return to Products to edit or publish this item.</p>
-            ) : canAdd ? (
+            ) : variable && !activeVariant && !productOutOfStock ? (<p className="mt-10 text-sm" role="status">Select your required product option before adding to your basket.</p>) : canAdd ? (
               <>
                 <div className="mt-10 flex items-stretch gap-3">
                   <div className="inline-flex items-center border border-foreground">

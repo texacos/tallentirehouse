@@ -533,6 +533,27 @@
       "when": 1798879979660,
       "tag": "0075_stock_transfers_respect_checkout_holds",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1798886150548,
+      "tag": "0076_variant_calculation_modes",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798886369395,
+      "tag": "0077_online_order_saved_variant_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798886445779,
+      "tag": "0078_retain_automatic_weight_fallback",
+      "breakpoints": true
     }
   ]
 }

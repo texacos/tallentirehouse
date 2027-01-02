@@ -26,7 +26,7 @@ export function loose(client: unknown): Db {
 }
 
 export const PRODUCT_COLUMNS =
-  "id,slug,name,sku,barcode,brand,supplier,collection,colour,textile_technique,garment_style_id,tags,price,sale_price,cost_price,weight_kg,stock,stock_exact,total_stock,reorder_level,track_inventory,backorders,sell_online,location,description,care_instructions,dimensions,how_we_make_it,seo_title,seo_description,categories,images,image_alts,variants,status,published_at,created_at,updated_at";
+  "id,slug,name,sku,barcode,brand,supplier,collection,colour,textile_technique,garment_style_id,tags,price,price_mode,weight_mode,sale_price,cost_price,weight_kg,stock,stock_exact,total_stock,reorder_level,track_inventory,backorders,sell_online,location,description,care_instructions,dimensions,how_we_make_it,seo_title,seo_description,categories,images,image_alts,variants,status,published_at,created_at,updated_at";
 
 /** Throws when the caller is not an admin. Never trust the client. */
 export async function assertAdmin(supabase: Db, userId: string): Promise<void> {
@@ -44,19 +44,22 @@ export async function assertAdmin(supabase: Db, userId: string): Promise<void> {
 export async function readProductPreview(db: Db, userId: string, slug: string) {
   await assertAdmin(db, userId);
   const { data: row, error } = await db.from("products")
-    .select("slug,name,sku,price,weight_kg,colour,description,care_instructions,dimensions,how_we_make_it,categories,garment_style_id,images,variants,stock,stock_exact")
+    .select("id,slug,name,sku,price,price_mode,weight_mode,track_inventory,backorders,weight_kg,colour,description,care_instructions,dimensions,how_we_make_it,categories,garment_style_id,images,variants,stock,stock_exact")
     .eq("slug", slug).maybeSingle();
   if (error) throw new Error("Could not load the product preview");
   if (!row) return null;
   const product = mapRow(row);
+  const { data: identities } = await db.from("product_variants").select("id,sku").eq("product_id", row.id).eq("is_active", true);
+  const ids = new Map((identities ?? []).map((v: { sku: string; id: string }) => [v.sku, v.id]));
   return {
+    id: product.id, track_inventory: product.track_inventory, backorders: product.backorders,
     slug: product.slug, name: product.name, sku: product.sku,
     price: product.price, weight_kg: product.weight_kg, colour: product.colour,
     description: product.description, care_instructions: product.care_instructions,
     dimensions: product.dimensions, how_we_make_it: product.how_we_make_it,
     categories: product.categories, garment_style_id: product.garment_style_id,
     images: product.images, stock: product.stock,
-    variants: product.variants.map(({ size, sku, price, stock, weight_kg, image }) => ({ size, sku, price, stock, weight_kg, image })),
+    variants: product.variants.map(v => ({ ...v, id: ids.get(v.sku) })),
   };
 }
 
@@ -109,6 +112,8 @@ export function mapRow(row: Record<string, unknown>): AdminProduct {
     garment_style_id: row["garment_style_id"] ? String(row["garment_style_id"]) : null,
     tags: Array.isArray(row["tags"]) ? (row["tags"] as string[]) : [],
     price: num(row["price"]),
+    price_mode: row["price_mode"] === "automatic" ? "automatic" : "manual",
+    weight_mode: row["weight_mode"] === "automatic" ? "automatic" : "manual",
     sale_price: row["sale_price"] == null ? null : num(row["sale_price"]),
     cost_price: row["cost_price"] == null ? null : num(row["cost_price"]),
     weight_kg: num(row["weight_kg"], 0.5),
@@ -156,6 +161,8 @@ export function toRow(values: AdminProductValues): Record<string, unknown> {
     garment_style_id: values.garment_style_id,
     tags: values.tags,
     price: values.price,
+    price_mode: values.price_mode,
+    weight_mode: values.weight_mode,
     sale_price: values.sale_price,
     cost_price: values.cost_price,
     weight_kg: values.weight_kg,

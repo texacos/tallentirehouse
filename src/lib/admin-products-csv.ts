@@ -15,6 +15,8 @@ export const CSV_COLUMNS = [
   "garment_style",
   "tags",
   "price",
+  "price_mode",
+  "weight_mode",
   "sale_price",
   "cost_price",
   "weight_kg",
@@ -57,6 +59,8 @@ export function productToCsvRow(
     garment_style: p.garment_style_name,
     tags: p.tags.join("|"),
     price: String(p.price),
+    price_mode: p.price_mode,
+    weight_mode: p.weight_mode,
     sale_price: p.sale_price == null ? "" : String(p.sale_price),
     cost_price: p.cost_price == null ? "" : String(p.cost_price),
     weight_kg: String(p.weight_kg),
@@ -180,6 +184,9 @@ export function validateRows(
       } else if (col === "status") {
         if (!(PRODUCT_STATUSES as readonly string[]).includes(raw)) return { ok: false, index: i, error: `status: "${raw}" is not a valid status` };
         patch[col] = raw;
+      } else if (col === "price_mode" || col === "weight_mode") {
+        if (!["automatic", "manual"].includes(raw)) return { ok: false, index: i, error: `${col}: use automatic or manual` };
+        patch[col] = raw;
       } else if (col === "variants") {
         try {
           const parsed: unknown = JSON.parse(raw);
@@ -188,6 +195,7 @@ export function validateRows(
             const rawVariant = v as Record<string, unknown>;
             const image = rawVariant["image"];
             const result: Record<string, unknown> = adminVariantSchema.parse({ stock: 0, ...rawVariant, ...(image === "[inherit]" ? { image: "" } : {}) });
+            if (!Object.hasOwn(rawVariant, "price") || rawVariant["price"] === "") { delete result["price"]; result["attributes"] = rawVariant["attributes"] ?? {}; }
             // Blank/omitted means no assignment instruction; creation defaults to inheritance.
             if (image == null || (typeof image === "string" && !image.trim())) delete result["image"];
             return result;

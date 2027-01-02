@@ -88,19 +88,20 @@ export async function deactivationBlocks(db: Db, rows: Row[]): Promise<Map<strin
   }
   const ids = rows.map((r) => r.id);
   const skus = rows.map((r) => r.sku);
-  const [holds, orders, baskets] = await Promise.all([
+  const [holds, orders, identityOrders, baskets] = await Promise.all([
     db.from("stock_holds").select("variant_id").in("variant_id", ids).gt("expires_at", new Date().toISOString()).limit(500),
     db.from("order_items").select("sku,orders!inner(order_number,status,fulfilment_status)").in("sku", skus).limit(500),
+    db.from("order_items").select("sku,variant_id,orders!inner(order_number,status,fulfilment_status)").in("variant_id", ids).limit(500),
     db.from("till_held_baskets").select("name,lines").limit(500),
   ]);
-  if (holds.error || orders.error || baskets.error) throw new Error("Could not check what still depends on these variants");
+  if (holds.error || orders.error || identityOrders.error || baskets.error) throw new Error("Could not check what still depends on these variants");
   for (const h of (holds.data ?? []) as Array<{ variant_id: string }>) {
     const row = rows.find((r) => r.id === h.variant_id);
     if (row && !(blocks.get(row.sku) ?? []).includes("held by a checkout in progress")) add(row.sku, "held by a checkout in progress");
   }
-  for (const o of (orders.data ?? []) as unknown as Array<{ sku: string; orders: { order_number: string; status: string; fulfilment_status: string } }>) {
+  for (const o of [...(orders.data ?? []), ...(identityOrders.data ?? [])] as unknown as Array<{ sku: string; variant_id?: string; orders: { order_number: string; status: string; fulfilment_status: string } }>) {
     const open = o.orders.status === "pending" || (o.orders.status === "paid" && !["shipped", "completed"].includes(o.orders.fulfilment_status));
-    if (open) add(o.sku, `open order ${o.orders.order_number}`);
+    if (open) add(rows.find(r => r.id === o.variant_id)?.sku ?? o.sku, `open order ${o.orders.order_number}`);
   }
   for (const b of (baskets.data ?? []) as Array<{ name: string; lines: unknown }>) {
     const lines = Array.isArray(b.lines) ? (b.lines as Array<{ variantId?: string }>) : [];

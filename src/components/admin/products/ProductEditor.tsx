@@ -51,6 +51,8 @@ import { ApplyTemplateDialog, useVariantTemplates } from "@/components/admin/pro
 import { newKey, variantLabel } from "@/components/admin/products/variants/draft";
 import { adminRegenerateSku, adminSkuRegenerationPreview, adminSuggestSku, adminVariantOverview } from "@/lib/variant-admin.functions";
 import { variantPriceWarnings, publicationPriceReviewNeeded } from "@/lib/product-duplication";
+import { calculatedProduct } from "@/lib/variant-calculations";
+import { VariantCalculationMode } from "./VariantCalculationMode";
 import { templatesForCategories } from "@/lib/variant-rules";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -124,7 +126,7 @@ export function ProductEditor({
   const physicalSimpleStock = simpleInventory.data?.variants.filter(v => v.isActive).reduce((n, v) => n + v.onHand, 0);
 
   const patch = useCallback((p: Partial<AdminProductValues>) => {
-    setValues((v) => ({ ...v, ...p }));
+    setValues((v) => calculatedProduct({ ...v, ...p }));
     setDirty(true);
   }, []);
 
@@ -158,6 +160,7 @@ export function ProductEditor({
         return false;
       }
       const priceWarnings = variantPriceWarnings(values);
+      if (silent && priceWarnings.length) return false; // Incomplete typing never overwrites established prices through autosave.
       if (publicationPriceReviewNeeded(values, lastPriceValues) && priceWarnings.length && !zeroConfirmed) {
         if (!silent) setZeroPriceConfirm({ warnings: priceWarnings, renamesConfirmed: confirmed });
         return false;
@@ -214,7 +217,7 @@ export function ProductEditor({
             if (!stored) return row;
             const { reactivate: _r, ...rest } = row;
             const untouched = row.sku.trim().toUpperCase() === (sent[index]?.sku ?? "").trim().toUpperCase();
-            return { ...rest, sku: untouched ? stored.sku : row.sku, original_sku: stored.sku, stock: stored.stock };
+            return { ...rest, sku: untouched ? stored.sku : row.sku, original_sku: stored.sku, stock: stored.stock, ...(row.price === sent[index]?.price && JSON.stringify(row.attributes) === JSON.stringify(sent[index]?.attributes) ? { attributes: stored.attributes } : {}) };
           }),
         }));
         setSavedSkus(saved.variants.map((x) => x.sku));
@@ -945,6 +948,7 @@ export function ProductEditor({
 
         {/* PRICING */}
         <TabsContent value="pricing" className="grid gap-5 pt-4 md:grid-cols-3">
+          {variants.length > 0 && <VariantCalculationMode values={values} kind="price" existing={!!initial} onChange={patch} />}
           <Field label="Regular price (USD)" error={errors.price} htmlFor="p-price">
             <Input
               id="p-price"
@@ -952,6 +956,7 @@ export function ProductEditor({
               min={0}
               step={0.5}
               value={values.price}
+              readOnly={variants.length > 0 && values.price_mode === "automatic"}
               onChange={(e) => patch({ price: Number(e.target.value) })}
             />
           </Field>
@@ -961,6 +966,7 @@ export function ProductEditor({
               type="number"
               min={0}
               step={0.5}
+              disabled={variants.length > 0}
               value={values.sale_price ?? ""}
               onChange={(e) =>
                 patch({ sale_price: e.target.value === "" ? null : Number(e.target.value) })
@@ -996,6 +1002,7 @@ export function ProductEditor({
 
         {/* SHIPPING */}
         <TabsContent value="shipping" className="grid gap-5 pt-4 md:grid-cols-2">
+          {variants.length > 0 && <VariantCalculationMode values={values} kind="weight" existing={!!initial} onChange={patch} />}
           <Field
             label="Weight (kg)"
             hint="Used by the shipping calculator at checkout"
@@ -1007,6 +1014,7 @@ export function ProductEditor({
               min={0}
               step={0.01}
               value={values.weight_kg}
+              readOnly={variants.length > 0 && values.weight_mode === "automatic"}
               onChange={(e) => patch({ weight_kg: Number(e.target.value) })}
             />
           </Field>

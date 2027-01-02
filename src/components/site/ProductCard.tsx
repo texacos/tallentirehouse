@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { ProductImage } from "@/components/site/ProductImage";
-import { formatPrice, isVariable, displayPrice, isOutOfStock, type Product } from "@/lib/products";
+import { formatPrice, isVariable, priceSummary, displayPrice, isOutOfStock, type Product } from "@/lib/products";
 
 export function ProductCard({ product }: { product: Product }) {
-  const variable = isVariable(product);
+  const variable = priceSummary(product).from;
   const shownPrice = displayPrice(product);
   const oos = isOutOfStock(product);
   return (
@@ -29,7 +29,7 @@ export function ProductCard({ product }: { product: Product }) {
         <h3 className="font-display text-lg leading-snug">{product.name}</h3>
         <span className="text-sm tabular-nums text-foreground/80 whitespace-nowrap">
           {variable && <span className="text-[10px] uppercase tracking-[0.18em] mr-1 text-foreground/50">from</span>}
-          {formatPrice(shownPrice)}
+          {priceSummary(product).priced ? formatPrice(shownPrice) : "Price unavailable"}
         </span>
       </div>
     </Link>

@@ -4,6 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { alignImageAlts } from "./product-image-alts";
 import { matchStyle } from "./garment-styles";
+import { calculatedProduct } from "./variant-calculations";
 import { duplicateProductDraft, variantPriceWarnings, assertDuplicationAddress, publicationPriceReviewNeeded } from "./product-duplication";
 import { roundMetres } from "./stock-quantity";
 import { z } from "zod";
@@ -82,7 +83,7 @@ type Actor = { userId: string; claims: unknown };
 
 /** Shared create/update path for the editor and CSV import (same SKU rules). */
 async function saveProductCore(db: Db, data: unknown, context: Actor, explicitImageAlts = false): Promise<AdminProduct> {
-    const values = parseProductValues(data);
+    let values = parseProductValues(data);
     const { data: category, error: categoryError } = await db
       .from("categories")
       .select("unit")
@@ -100,7 +101,7 @@ async function saveProductCore(db: Db, data: unknown, context: Actor, explicitIm
           : "Stock must be whole numbers for this product",
       );
     }
-    const row = toRow(values);
+    let row = toRow(values);
 
     const { data: existing } = await db
       .from("products")
@@ -115,6 +116,13 @@ async function saveProductCore(db: Db, data: unknown, context: Actor, explicitIm
       values.variants = values.variants.map(v => ({ ...v, stock: 0, original_sku: "", barcode: "" }));
     }
     const previous = existing ? mapRow(existing as Record<string, unknown>) : null;
+    if (previous && data && typeof data === "object") {
+      if (!Object.hasOwn(data, "price_mode")) values.price_mode = previous.price_mode;
+      if (!Object.hasOwn(data, "weight_mode")) values.weight_mode = previous.weight_mode;
+    }
+    if (values.confirm_zero_prices) values.variants = values.variants.map(v => ({ ...v, attributes: { ...v.attributes, ...(v.price === 0 && v.attributes["price_source"] !== "missing" ? { zero_price_confirmed: "true" } : {}) } }));
+    values = calculatedProduct(values);
+    row = { ...row, ...toRow(values) };
     if (!explicitImageAlts && previous && JSON.stringify(values.images) !== JSON.stringify(previous.images) && JSON.stringify(values.image_alts) === JSON.stringify(previous.image_alts)) {
       row["image_alts"] = alignImageAlts(previous.images, previous.image_alts, values.images);
     }
@@ -297,6 +305,7 @@ export const adminBulkAction = createServerFn({ method: "POST" })
       if (data.action.type === "inventory") throw new Error("Stock is managed by location. Open the product Inventory tab to correct or transfer stock.");
       let affected = 0;
       for (const p of products) {
+        if (data.action.type === "price" && p.variants.length && p.price_mode === "automatic" && data.action.field === "price") throw new Error("Edit variant prices or switch to Manual pricing first.");
         const patch = bulkPatch(p, data.action);
         if (!patch) continue;
         // Saved SKUs are permanent: bulk category or design edits never regenerate them.
@@ -608,6 +617,8 @@ export const adminImportProducts = createServerFn({ method: "POST" })
             }
             merged["variants"] = matched.variants.map((v) => ({
               ...v,
+              price: Object.hasOwn(v, "price") ? (v as unknown as Record<string, unknown>)["price"] : ex.variants.find(e => e.sku === v.original_sku)?.price ?? 0,
+              attributes: Object.hasOwn(v, "price") ? (v as unknown as Record<string, unknown>)["attributes"] : { ...ex.variants.find(e => e.sku === v.original_sku)?.attributes, ...((v as unknown as Record<string, unknown>)["attributes"] as Record<string, string> ?? {}) },
               image: Object.hasOwn(v, "image") ? (v as Record<string, unknown>)["image"] : ex.variants.find(e => e.sku === v.original_sku)?.image ?? "",
               stock: ex.variants.find((e) => e.sku === v.original_sku)?.stock ?? 0,
             }));

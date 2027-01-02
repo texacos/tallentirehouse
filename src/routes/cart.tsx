@@ -49,7 +49,7 @@ const emptyAddress = (): Address => ({
 });
 
 function CartPage() {
-  const { detailed, subtotal, setQty, remove, count } = useCart();
+  const { items, detailed, subtotal, setQty, remove, count } = useCart();
   const [submitting, setSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [billing, setBilling] = useState<Address>(emptyAddress());
@@ -158,6 +158,7 @@ function CartPage() {
 
   async function startCheckout() {
     if (submitting) return;
+    if (items.length !== detailed.length || detailed.some(d => d.selectionRequired)) { setCheckoutError("Re-select an available option for each basket item before checkout."); return; }
     setSubmitting(true);
     setCheckoutError(null);
     try {
@@ -166,6 +167,7 @@ function CartPage() {
           items: detailed.map((d) => ({
             slug: d.product.slug,
             size: d.size ?? undefined,
+            variantId: d.variantId ?? undefined,
             qty: d.qty,
           })),
           billing,
@@ -215,8 +217,8 @@ function CartPage() {
         {/* Items + address */}
         <div className="lg:col-span-2 space-y-12">
           <ul className="divide-y divide-border border-t border-b border-border">
-            {detailed.map(({ product, qty, lineTotal, unitPrice, size, variant }) => (
-              <li key={product.slug + "::" + (size ?? "")} className="flex gap-5 py-6">
+            {detailed.map(({ product, qty, lineTotal, unitPrice, size, variant, variantId, selectionRequired }) => (
+              <li key={product.slug + "::" + (variantId ?? size ?? "")} className="flex gap-5 py-6">
                 <Link to="/product/$slug" params={{ slug: product.slug }} className="shrink-0">
                   <ProductImage
                     src={inheritedImage(product.images, variant?.image)}
@@ -239,7 +241,7 @@ function CartPage() {
                       </Link>
                       {size && (
                         <p className="text-xs text-muted-foreground mt-1 uppercase tracking-[0.18em]">
-                          Size: {size}
+                          Option: {[size, variant?.colour, variant?.material].filter(Boolean).join(" · ")}
                         </p>
                       )}
                       {(variant?.sku || product.sku) && (
@@ -252,7 +254,7 @@ function CartPage() {
                       </p>
                     </div>
                     <button
-                      onClick={() => remove(product.slug, size)}
+                      onClick={() => remove(product.slug, size, variantId)}
                       aria-label="Remove"
                       className="p-1 text-foreground/50 hover:text-foreground"
                     >
@@ -263,7 +265,7 @@ function CartPage() {
                   <div className="mt-auto flex items-end justify-between pt-4">
                     <div className="inline-flex items-center border border-border">
                       <button
-                        onClick={() => setQty(product.slug, qty - 1, size)}
+                        onClick={() => setQty(product.slug, qty - 1, size, variantId)}
                         className="p-2"
                         aria-label="Decrease"
                       >
@@ -271,7 +273,7 @@ function CartPage() {
                       </button>
                       <span className="px-3 text-sm tabular-nums">{qty}</span>
                       <button
-                        onClick={() => setQty(product.slug, qty + 1, size)}
+                        onClick={() => setQty(product.slug, qty + 1, size, variantId)}
                         className="p-2"
                         aria-label="Increase"
                       >
@@ -279,9 +281,9 @@ function CartPage() {
                       </button>
                     </div>
                     <div className="text-right">
-                      <div className="tabular-nums">{formatPrice(lineTotal)}</div>
+                      <div className="tabular-nums">{selectionRequired ? "Re-select an available option" : formatPrice(lineTotal)}</div>
                       <div className="text-xs text-muted-foreground">
-                        {formatPrice(unitPrice)} each
+                        {selectionRequired ? "Select your exact option again" : `${formatPrice(unitPrice)} each`}
                       </div>
                     </div>
                   </div>

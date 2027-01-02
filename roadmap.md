@@ -113,3 +113,11 @@
 - [x] Isolated standard Media Library upload + filename-only browser CSV import/export
 - [x] Verify resolver edge cases, blank/update inheritance and inventory safety
 - [x] Fresh interface screenshots, concise report, cleanup and preservation reconciliation
+
+# Automatic variant pricing and weight — approved 2 January 2027
+- [x] Shared calculations, missing/confirmed-zero safeguards and compatible manual modes
+- [x] Stable variant identity through selection, basket/restoration and validated checkout
+- [x] Editor, templates/generator, copies and CSV modes
+- [x] Honest available starting prices, selected photos/prices and till/label safeguards
+- [x] Isolated administrator/storefront tests, example CSVs, screenshots and baseline reconciliation
+- [ ] Authorised POS session verification (manual; no staff PIN requests or changes)

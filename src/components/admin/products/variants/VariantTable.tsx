@@ -122,7 +122,7 @@ export function VariantTable(props: VariantTableProps) {
   const bySku = useMemo(() => new Map((overview.data?.variants ?? []).map((v) => [v.sku, v])), [overview.data]);
   const inactive: InactiveVariant[] = (overview.data?.variants ?? [])
     .filter((v) => !v.isActive && !v.isDefault && !variants.some((x) => (x.original_sku || x.sku).toUpperCase() === v.sku.toUpperCase()))
-    .map((v) => ({ sku: v.sku, size: v.size, colour: v.colour, material: v.material, price: v.price, weight_kg: v.weight_kg, image: v.image, onHand: v.onHand }));
+    .map((v) => ({ sku: v.sku, size: v.size, colour: v.colour, material: v.material, price: v.price, weight_kg: v.weight_kg, image: v.image, onHand: v.onHand, attributes: v.attributes }));
   const stockOf = (v: AdminVariant) => (v.original_sku ? bySku.get(v.original_sku)?.onHand ?? v.stock : v.stock);
   const fmtStock = (n: number) => `${formatStockQuantity(n, unit)}${unit === "metre" ? " m" : ""}`;
 
@@ -171,7 +171,7 @@ export function VariantTable(props: VariantTableProps) {
   };
 
   const add = () => {
-    const row = draftVariant({ price: productPrice });
+    const row = draftVariant();
     onChange([...variants, row]);
     setFocusKey(row.key ?? null);
     setHighlight(row.key ?? null);
@@ -329,7 +329,7 @@ export function VariantTable(props: VariantTableProps) {
                     </div>
                   );
                 case "price":
-                  return <MoneyCell id={id} aria-label={`Price (USD) for ${label}`} placeholder="Not specified" title={v.attributes["price_source"] === "product" ? "Price copied from the product when applying the template." : undefined} value={v.attributes["price_source"] === "missing" ? null : v.price} onChange={(price, missing) => update(key, { price, attributes: { ...v.attributes, price_source: missing ? "missing" : "explicit" } })} />;
+                  return <MoneyCell id={id} aria-label={`Price (USD) for ${label}`} placeholder="Not specified" title={v.attributes["price_source"] === "product" ? "Price copied from the product when applying the template." : undefined} value={v.attributes["price_source"] === "missing" ? null : v.price} onChange={(price, missing) => update(key, { price, attributes: { ...v.attributes, price_source: missing ? "missing" : "explicit", zero_price_confirmed: "" } })} />;
                 case "stock":
                   return v.original_sku ? (
                     <button type="button" className="h-9 w-full rounded-md border border-transparent px-2 text-right text-sm tabular-nums underline decoration-dotted underline-offset-4 hover:border-border" aria-label={`Stock for ${label}: ${fmtStock(stockOf(v))}. View by location`}

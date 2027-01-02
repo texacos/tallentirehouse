@@ -60,8 +60,8 @@ export function CartDrawer() {
           <>
             <div className="flex-1 overflow-y-auto px-6 py-4">
               <ul className="divide-y divide-border">
-                {detailed.map(({ product, qty, lineTotal, size, variant }) => (
-                  <li key={product.slug + "::" + (size ?? "")} className="flex gap-4 py-5">
+                {detailed.map(({ product, qty, lineTotal, size, variant, variantId, selectionRequired }) => (
+                  <li key={product.slug + "::" + (variantId ?? size ?? "")} className="flex gap-4 py-5">
                     <Link to="/product/$slug" params={{ slug: product.slug }} onClick={closeDrawer} className="shrink-0">
                       <ProductImage
                         src={inheritedImage(product.images, variant?.image)}
@@ -82,26 +82,26 @@ export function CartDrawer() {
                         >
                           {product.name}
                         </Link>
-                        <div className="text-sm">{formatPrice(lineTotal)}</div>
+                        <div className="text-sm">{selectionRequired ? "Re-select an available option" : formatPrice(lineTotal)}</div>
                       </div>
                       {size && (
-                        <p className="text-xs text-muted-foreground mt-1 uppercase tracking-[0.16em]">Size: {size}</p>
+                        <p className="text-xs text-muted-foreground mt-1 uppercase tracking-[0.16em]">Option: {[size, variant?.colour, variant?.material].filter(Boolean).join(" · ")}</p>
                       )}
                       {(variant?.sku || product.sku) && (
                         <p className="text-xs text-muted-foreground mt-1">SKU: {variant?.sku || product.sku}</p>
                       )}
                       <div className="mt-3 flex items-center justify-between">
                         <div className="inline-flex items-center border border-border">
-                          <button onClick={() => setQty(product.slug, qty - 1, size)} className="p-1.5" aria-label="Decrease">
+                          <button onClick={() => setQty(product.slug, qty - 1, size, variantId)} className="p-1.5" aria-label="Decrease">
                             <Minus size={12} />
                           </button>
                           <span className="px-3 text-sm tabular-nums">{qty}</span>
-                          <button onClick={() => setQty(product.slug, qty + 1, size)} className="p-1.5" aria-label="Increase">
+                          <button onClick={() => setQty(product.slug, qty + 1, size, variantId)} className="p-1.5" aria-label="Increase">
                             <Plus size={12} />
                           </button>
                         </div>
                         <button
-                          onClick={() => remove(product.slug, size)}
+                          onClick={() => remove(product.slug, size, variantId)}
                           className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-4"
                         >
                           Remove

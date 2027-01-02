@@ -1,5 +1,7 @@
 // Server-only checkout helpers: pricing, order creation and settlement.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { validVariantPrice } from "./variant-calculations";
+import { resolveWebsiteVariant } from "./website-variant";
 import { shippingWeightFor } from "./products";
 import { quoteShippingFor } from "./shipping-quote.server";
 import { fetchPaymentIntent, mapStatus } from "./ziina.server";
@@ -20,6 +22,7 @@ export type CheckoutAddress = {
 
 export type CheckoutLine = {
   product_id: string | null;
+  variant_id?: string;
   product_slug: string;
   product_name: string;
   sku: string;
@@ -52,7 +55,7 @@ export function orderNumber(): string {
 /** Re-prices the basket from the database. Never trusts browser totals. */
 export async function priceBasket(
   db: Db,
-  items: { slug: string; size?: string; qty: number }[],
+  items: { slug: string; size?: string; variantId?: string; qty: number }[],
 ): Promise<{ lines: CheckoutLine[]; subtotal: number; weightKg: number }> {
   const slugs = [...new Set(items.map((i) => i.slug))];
   const { data, error } = await db
@@ -69,15 +72,21 @@ export async function priceBasket(
   if (availErr) throw new Error(availErr.message);
   const avail = new Map<string, number>((availRows ?? []).map((r: any) => [r.sku, Number(r.available)]));
 
+  const { data: variantRows, error: variantError } = await db.from("product_variants").select("id,product_id,sku,is_active,is_default").in("product_id", (data ?? []).map((p: any) => p.id));
+  if (variantError) throw new Error("Could not validate product options.");
   const lines: CheckoutLine[] = [];
   for (const item of items) {
     const p = bySlug.get(item.slug);
     if (!p) throw new Error(`A product in your basket is no longer available.`);
     const variants = Array.isArray(p.variants) ? p.variants : [];
-    const variant = item.size ? variants.find((v: any) => v?.size === item.size) : undefined;
+    const choices = variants.map((v: any) => ({ ...v, id: (variantRows ?? []).find((r: any) => r.product_id === p.id && r.sku === v.sku && r.is_active)?.id }));
+    const variant = resolveWebsiteVariant(choices, item);
+    if (item.variantId && !(variantRows ?? []).some((r: any) => r.id === item.variantId && r.product_id === p.id && r.is_active)) throw new Error("Re-select a valid option for this product.");
     if (variants.length > 0 && !variant) {
       throw new Error(`Please re-select a size for ${p.name}.`);
     }
+    if (variant && !validVariantPrice(variant)) throw new Error(`Pricing is not complete for ${p.name}. Please select another option.`);
+    const identity = variant ? variant.id : (variantRows ?? []).find((r: any) => r.product_id === p.id && r.is_default && r.is_active)?.id;
     const sku = variant ? variant.sku : p.sku;
     const stock = Math.max(0, Number(avail.get(sku) ?? (variant ? variant.stock : p.stock)) || 0);
     if (item.qty > stock) {
@@ -91,10 +100,11 @@ export async function priceBasket(
     const weight = shippingWeightFor(p, variant);
     lines.push({
       product_id: p.id as string,
+      ...(identity ? { variant_id: String(identity) } : {}),
       product_slug: p.slug as string,
       product_name: p.name as string,
       sku: String(variant?.sku || p.sku || ""),
-      size: item.size ?? "",
+      size: variant?.size ?? item.size ?? "",
       qty: item.qty,
       unit_price: unit,
       line_total: money(unit * item.qty),
@@ -103,6 +113,8 @@ export async function priceBasket(
   }
 
   const subtotal = money(lines.reduce((s, l) => s + l.line_total, 0));
+  const quantities = new Map<string, number>();
+  for (const line of lines) { const key=line.variant_id ?? line.sku; quantities.set(key,(quantities.get(key) ?? 0)+line.qty); if ((quantities.get(key) ?? 0) > Number(avail.get(line.sku) ?? 0)) throw new Error(`Not enough stock of ${line.product_name}.`); }
   const weightKg =
     Math.round(lines.reduce((s, l) => s + l.weight_kg * l.qty, 0) * 1000) / 1000;
   return { lines, subtotal, weightKg };

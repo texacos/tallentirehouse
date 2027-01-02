@@ -33,7 +33,7 @@ export function VariantGenerator({
   const [text, setText] = useState<Record<SkuAttribute, string>>({ size: "", colour: "", material: "" });
   const [codes, setCodes] = useState<Record<string, string>>({});
   const [attributes, setAttributes] = useState<SkuAttribute[]>(["size", "colour"]);
-  const [price, setPrice] = useState(String(productPrice || 0));
+  const [price, setPrice] = useState("");
   const [weight, setWeight] = useState("");
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
   const values = { size: splitValues(text.size), colour: splitValues(text.colour), material: splitValues(text.material) };
@@ -78,7 +78,7 @@ export function VariantGenerator({
         const match = inactive.find((v) => variantKey(v) === r.key);
         return match ? [reactivated(match)] : [];
       }),
-      ...toCreate.map((r) => draftVariant({ ...r.fields, sku: r.sku, price: Number(price) >= 0 ? Number(price) : productPrice, weight_kg: weightValue })),
+      ...toCreate.map((r) => draftVariant({ ...r.fields, sku: r.sku, price: price.trim() ? Number(price) : 0, attributes: { price_source: price.trim() ? "explicit" : "missing" }, weight_kg: weightValue })),
     ]);
     onClose();
   };
@@ -120,7 +120,7 @@ export function VariantGenerator({
           </fieldset>
         )}
         <div className="grid gap-3 sm:grid-cols-3">
-          <div className="space-y-1.5"><Label htmlFor="gen-price">Default price (USD)</Label><Input id="gen-price" type="number" min={0} step={0.5} value={price} onChange={(e) => setPrice(e.target.value)} /></div>
+          <div className="space-y-1.5"><Label htmlFor="gen-price">Apply common price (USD)</Label><Input id="gen-price" type="number" min={0} step={0.5} value={price} onChange={(e) => setPrice(e.target.value)} /></div>
           <div className="space-y-1.5"><Label htmlFor="gen-weight">Default weight (kg)</Label><Input id="gen-weight" type="number" min={0} step={0.01} value={weight} placeholder="Use product weight" onChange={(e) => setWeight(e.target.value)} /></div>
           <p className="self-end text-xs text-muted-foreground">New variants start with no stock and use the main product image.</p>
         </div>

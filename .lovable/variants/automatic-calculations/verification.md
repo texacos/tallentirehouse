@@ -1,0 +1,12 @@
+# Automatic calculation verification
+- 377 tests across 52 files passed; build OK.
+- Browser check.py: filename-only import/export, stale calculated fields, unsaved min/max, missing price, dynamic weight, manual modes.
+- identity.py: same-size colours, correct photos/prices, quantities, restoration/removal, no-payment server validation and sold-out cheapest.
+- template.py: blank-parent template calculation, read-only Esme fallback review and incomplete-price autosave protection.
+- lifecycle.py: deactivate/reactivate and original SKU retention; explicit free confirmation; missing-price publication blocked.
+- final.py: all unavailable, visible CSV conflict warnings, final export and mobile overflow check.
+- cleanup.py: no fixture products; Esme unchanged/manual.
+- Database test order c8c7bb25-b4ad-48d4-9aa9-fdf6d668d3b1: deliberately swapped SKU with saved Blue ID reserved and deducted Blue, not Red. Unpaid test order deleted; no payment.
+- Reconciliation fingerprints/counts exactly match baseline for products (excluding additive mode columns), variants, levels, ledger, aliases, orders, sales, media assets/usages. Existing 77 products manual.
+- Independent review clean (0 critical/high); later refinements covered by regression/browser tests.
+- No authorised POS session test, real concurrent payment/sale test or simple-product promotion policy change. Known pre-existing header hydration mismatch observed.

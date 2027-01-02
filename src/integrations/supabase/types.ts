@@ -1679,6 +1679,7 @@ export type Database = {
           size: string
           sku: string
           unit_price: number
+          variant_id: string | null
           weight_kg: number
         }
         ComputedFields: never
@@ -1694,6 +1695,7 @@ export type Database = {
           size?: string
           sku?: string
           unit_price?: number
+          variant_id?: string | null
           weight_kg?: number
         }
         Update: {
@@ -1708,6 +1710,7 @@ export type Database = {
           size?: string
           sku?: string
           unit_price?: number
+          variant_id?: string | null
           weight_kg?: number
         }
         Relationships: [
@@ -1716,6 +1719,13 @@ export type Database = {
             columns: ["order_id"]
             isOneToOne: false
             referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
             referencedColumns: ["id"]
           },
         ]
@@ -2045,6 +2055,7 @@ export type Database = {
           location: string
           name: string
           price: number
+          price_mode: string
           published_at: string | null
           reorder_level: number
           sale_price: number | null
@@ -2064,6 +2075,7 @@ export type Database = {
           updated_at: string
           variants: NonNullable<Json>
           weight_kg: number
+          weight_mode: string
         }
         ComputedFields: never
         Insert: {
@@ -2087,6 +2099,7 @@ export type Database = {
           location?: string
           name: string
           price?: number
+          price_mode?: string
           published_at?: string | null
           reorder_level?: number
           sale_price?: number | null
@@ -2106,6 +2119,7 @@ export type Database = {
           updated_at?: string
           variants?: NonNullable<Json>
           weight_kg?: number
+          weight_mode?: string
         }
         Update: {
           backorders?: boolean
@@ -2128,6 +2142,7 @@ export type Database = {
           location?: string
           name?: string
           price?: number
+          price_mode?: string
           published_at?: string | null
           reorder_level?: number
           sale_price?: number | null
@@ -2147,6 +2162,7 @@ export type Database = {
           updated_at?: string
           variants?: NonNullable<Json>
           weight_kg?: number
+          weight_mode?: string
         }
         Relationships: [
           {
@@ -3691,6 +3707,14 @@ export type Database = {
           sku: string
         }[]
       }
+      catalog_variant_identities: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          product_id: string
+          sku: string
+        }[]
+      }
       finish_till_approval_attempt: {
         Args: {
           p_action: string
@@ -3827,6 +3851,7 @@ export type Database = {
         Args: { p_from: string; p_quantity: number; p_variant: string }
         Returns: undefined
       }
+      variant_price_valid: { Args: { v: Json }; Returns: boolean }
     }
     Enums: {
       app_role:

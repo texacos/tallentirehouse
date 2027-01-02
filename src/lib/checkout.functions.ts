@@ -21,6 +21,7 @@ const checkoutSchema = z.object({
       z.object({
         slug: z.string().trim().min(1).max(200),
         size: z.string().trim().max(120).optional(),
+        variantId: z.string().uuid().optional(),
         qty: z.number().int().min(1).max(99),
       }),
     )

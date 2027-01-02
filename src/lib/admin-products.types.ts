@@ -21,7 +21,12 @@ export const STATUS_LABEL: Record<ProductStatus, string> = {
 
 export type StockLevel = "in" | "low" | "out" | "archived";
 
-export const adminVariantSchema = z.object({
+export const adminVariantSchema = z.preprocess((raw) => {
+  if (!raw || typeof raw !== "object") return raw;
+  const v = raw as Record<string, unknown>;
+  if (v["price"] == null || v["price"] === "") return { ...v, price: 0, attributes: { ...(v["attributes"] as object ?? {}), price_source: "missing" } };
+  return raw;
+}, z.object({
   size: z.string().trim().min(1).max(60),
   colour: z.string().trim().max(60).default(""),
   material: z.string().trim().max(60).default(""),
@@ -37,7 +42,7 @@ export const adminVariantSchema = z.object({
   reactivate: z.boolean().optional(),
   key: z.string().max(40).optional(),
   duplicate_suffix: z.string().max(60).optional(),
-});
+}));
 export type AdminVariant = z.infer<typeof adminVariantSchema>;
 
 /** Fabric can be stocked in fractional metres; every other simple product uses whole units. */
@@ -69,6 +74,8 @@ export const adminProductSchema = z.object({
   garment_style_id: z.string().uuid().nullable().default(null),
   tags: z.array(z.string().trim().min(1).max(40)).max(50).default([]),
   price: z.coerce.number().min(0, "Price must be 0 or more").max(1_000_000),
+  price_mode: z.enum(["automatic", "manual"]).default("automatic"),
+  weight_mode: z.enum(["automatic", "manual"]).default("automatic"),
   sale_price: z.coerce.number().min(0).max(1_000_000).nullable().default(null),
   cost_price: z.coerce.number().min(0).max(1_000_000).nullable().default(null),
   weight_kg: z.coerce.number().min(0).max(1000),

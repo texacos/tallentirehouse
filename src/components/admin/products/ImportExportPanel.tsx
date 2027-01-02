@@ -17,6 +17,7 @@ import {
 } from "@/lib/admin-products-csv";
 import { useExportProducts, useImportProducts } from "@/lib/admin-products-client";
 import type { ListFilters } from "@/lib/admin-products.types";
+import { variantCalculations, type PriceVariant } from "@/lib/variant-calculations";
 
 export function ImportExportPanel({ filters }: { filters: ListFilters }) {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -31,6 +32,17 @@ export function ImportExportPanel({ filters }: { filters: ListFilters }) {
 
   const valid = results?.filter((r) => r.ok) ?? [];
   const invalid = results?.filter((r) => !r.ok) ?? [];
+  const calculationWarnings = valid.flatMap(r => {
+    if (!r.ok || !Array.isArray(r.patch["variants"])) return [];
+    const c = variantCalculations(r.patch["variants"] as PriceVariant[]);
+    const p = r.patch;
+    const warnings: string[] = [];
+    if ((p["price_mode"] === "automatic" || r.isNew && p["price_mode"] !== "manual") && p["price"] != null && c.minimum != null && Number(p["price"]) !== c.minimum) warnings.push(`Row ${r.index + 2}: supplied parent price ${p["price"]} will be recalculated from variants (${c.minimum}).`);
+    if ((p["weight_mode"] === "automatic" || r.isNew && p["weight_mode"] !== "manual") && p["weight_kg"] != null && c.weight != null && Number(p["weight_kg"]) !== c.weight) warnings.push(`Row ${r.index + 2}: supplied parent weight ${p["weight_kg"]} will be recalculated from explicit variants (${c.weight} kg).`);
+    if (r.isNew && c.missing.length) warnings.push(`Row ${r.index + 2}: complete missing prices or confirm free variants before publication.`);
+    if (r.isNew && c.weight == null) warnings.push(`Row ${r.index + 2}: no explicit variant weight source; review the product shipping fallback.`);
+    return warnings;
+  });
 
   async function onFile(file: File) {
     const text = await file.text();
@@ -140,6 +152,7 @@ export function ImportExportPanel({ filters }: { filters: ListFilters }) {
 
       {headers.length > 0 && (
         <>
+          {calculationWarnings.length > 0 && <ul className="rounded border border-border p-3 text-sm" aria-label="Automatic calculation warnings">{calculationWarnings.map(w => <li key={w}>{w}</li>)}</ul>}
           <div>
             <Label className="text-xs">Field mapping</Label>
             <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

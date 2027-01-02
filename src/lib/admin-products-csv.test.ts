@@ -45,3 +45,10 @@ describe("CSV photograph instructions", () => {
  it("explicit inheritance removes only the custom image", () => expect(run([{sku:"A",variants:JSON.stringify([{size:"50",sku:"A-50",price:10,image:"[inherit]"}])}])[0]).toMatchObject({ok:true,patch:{variants:[{image:""}]}}));
  it("filename instructions are accepted only in images and variant image", () => expect(run([{sku:"A",images:"Square.webp",image_filenames:"Ignored.webp",image_media_ids:"media:ignored",variant_media_references:"ignored"}])[0]).toMatchObject({ok:true,patch:{sku:"A",images:["Square.webp"]}}));
 });
+
+describe("automatic calculation CSV modes", () => {
+ it("accepts independent automatic/manual modes",()=>expect(run([{sku:"A",price_mode:"automatic",weight_mode:"manual"}])[0]).toMatchObject({ok:true,patch:{price_mode:"automatic",weight_mode:"manual"}}));
+ it("rejects unknown calculation modes",()=>expect(run([{sku:"A",price_mode:"cheapest"}])[0]).toMatchObject({ok:false}));
+ it("omitted variant price remains an omitted update instruction",()=>{const r=run([{sku:"A",variants:JSON.stringify([{size:"M",sku:"A-M",attributes:{Design:"Check"}}])}])[0];expect(r?.ok).toBe(true);if(r?.ok){const v=(r.patch["variants"] as Array<Record<string,unknown>>)[0]!;expect(v).not.toHaveProperty("price");expect(v["attributes"]).toEqual({Design:"Check"});}});
+ it("explicit null is a missing price, not a confirmed free price",()=>expect(run([{sku:"A",variants:JSON.stringify([{size:"M",sku:"A-M",price:null}])}])[0]).toMatchObject({ok:true,patch:{variants:[{price:0,attributes:{price_source:"missing"}}]}}));
+});

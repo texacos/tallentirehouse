@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { validVariantPrice } from "./variant-calculations";
 import { priceRules } from "./till.server";
 import type { LabelRates, LabelRow, LabelSearch } from "./print-templates";
 
@@ -15,7 +16,7 @@ export async function assertLabelAccess(db: Db, userId: string) {
 export type { LabelRow, LabelSearch } from "./print-templates";
 
 const SELECT =
-  "id,product_id,sku,barcode,size,colour,unit,price_usd,is_default,label_reprint_needed,label_printed_at,products!inner(name,categories,collection,price,sale_price,import_batch_id)";
+  "id,product_id,sku,barcode,size,colour,unit,price_usd,attributes,is_default,label_reprint_needed,label_printed_at,products!inner(name,categories,collection,price,sale_price,import_batch_id)";
 
 export async function searchLabelItems(db: Db, q: LabelSearch): Promise<{ rows: LabelRow[]; batchAt: string | null; truncated: boolean }> {
   let batchAt: string | null = null;
@@ -43,7 +44,7 @@ export async function searchLabelItems(db: Db, q: LabelSearch): Promise<{ rows: 
   }
   const { data, error } = await query;
   if (error) throw new Error("Could not search products.");
-  const variants = data ?? [];
+  const variants = (data ?? []).filter(v => v.is_default || validVariantPrice({ price: Number(v.price_usd), attributes: v.attributes as Record<string, string> }));
   const levels = new Map<string, { shop: number; studio: number }>();
   if (variants.length) {
     const { data: locs } = await db.from("locations").select("id,code");

@@ -279,7 +279,7 @@ export type BulkEdit =
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 
-export function applyBulkEdit<T extends VariantFields & { price: number; weight_kg: number; image: string }>(
+export function applyBulkEdit<T extends VariantFields & { price: number; weight_kg: number; image: string; attributes?: Record<string, string> }>(
   variants: T[],
   selected: (v: T, index: number) => boolean,
   edit: BulkEdit,
@@ -287,8 +287,8 @@ export function applyBulkEdit<T extends VariantFields & { price: number; weight_
   return variants.map((v, i) => {
     if (!selected(v, i)) return v;
     switch (edit.type) {
-      case "price": return { ...v, price: cents(Math.max(0, edit.value)) };
-      case "price_percent": return { ...v, price: cents(Math.max(0, v.price * (1 + edit.percent / 100))) };
+      case "price": return { ...v, price: cents(Math.max(0, edit.value)), attributes: { ...v.attributes, price_source: "explicit", zero_price_confirmed: "" } };
+      case "price_percent": return { ...v, price: cents(Math.max(0, v.price * (1 + edit.percent / 100))), attributes: { ...v.attributes, zero_price_confirmed: "" } };
       case "weight": return { ...v, weight_kg: Math.max(0, edit.value) };
       case "colour": return { ...v, colour: edit.value.trim() };
       case "material": return { ...v, material: edit.value.trim() };

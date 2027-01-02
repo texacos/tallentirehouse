@@ -1,4 +1,5 @@
 import { adminProductSchema, type AdminProduct, type AdminProductValues } from "./admin-products.types";
+import { validVariantPrice } from "./variant-calculations";
 import { positionalImageAlts } from "./product-image-alts";
 import { suffixOf } from "./variant-rules";
 
@@ -17,7 +18,7 @@ export function duplicateProductDraft(source: AdminProduct, slug: string, includ
 }
 
 export function variantPriceWarnings(values: Pick<AdminProductValues, "variants">): string[] {
-  return values.variants.filter(v => v.price <= 0 || v.attributes["price_source"] === "missing")
+  return values.variants.filter(v => !validVariantPrice(v))
     .map(v => `${v.size}: ${v.attributes["price_source"] === "missing" ? "price not specified" : "USD 0.00"}`);
 }
 export function assertDuplicationAddress(isDuplicate: boolean, addressExists: boolean): void {

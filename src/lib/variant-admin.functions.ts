@@ -63,7 +63,7 @@ export const adminVariantOverview = createServerFn({ method: "POST" })
     const db = await adminDb();
     const [variants, locations, holds] = await Promise.all([
       db.from("product_variants")
-        .select("id,sku,size,colour,material,price_usd,weight_kg,image,unit,is_active,is_default,label_reprint_needed,label_printed_at,inventory_levels(on_hand,reserved,damaged,locations(code,name))")
+        .select("id,sku,size,colour,material,attributes,price_usd,weight_kg,image,unit,is_active,is_default,label_reprint_needed,label_printed_at,inventory_levels(on_hand,reserved,damaged,locations(code,name))")
         .eq("product_id", data.productId).order("sort_order").limit(500),
       db.from("locations").select("code,name").eq("is_active", true).order("code"),
       db.from("stock_holds").select("variant_id,quantity,locations(code),product_variants!inner(product_id)").eq("product_variants.product_id", data.productId).gt("expires_at", new Date().toISOString()).limit(1000),
@@ -90,6 +90,7 @@ export const adminVariantOverview = createServerFn({ method: "POST" })
           colour: String(v["colour"] ?? ""),
           material: String(v["material"] ?? ""),
           price: Number(v["price_usd"] ?? 0),
+          attributes: (v["attributes"] ?? {}) as Record<string, string>,
           weight_kg: Number(v["weight_kg"] ?? 0),
           image: String(v["image"] ?? ""),
           unit: String(v["unit"] ?? "piece"),
