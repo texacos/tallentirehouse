@@ -170,7 +170,7 @@ export function validateRows(
         if (!Number.isFinite(n) || n < 0) return { ok: false, index: i, error: `${col}: "${raw}" is not a number` };
         patch[col] = col === "reorder_level" ? Math.trunc(n) : n;
       } else if ((LISTS as readonly string[]).includes(col)) {
-        patch[col] = list(raw);
+        patch[col] = col === "image_alts" ? raw.split("|").map(s => s.trim()) : list(raw);
       } else if (col === "track_inventory" || col === "backorders") {
         if (!BOOL.has(raw.toLowerCase())) return { ok: false, index: i, error: `${col}: use true or false` };
         patch[col] = ["true", "1", "yes"].includes(raw.toLowerCase());
@@ -184,7 +184,14 @@ export function validateRows(
         try {
           const parsed: unknown = JSON.parse(raw);
           if (!Array.isArray(parsed)) throw new Error();
-          const vs = parsed.map((v) => adminVariantSchema.parse({ stock: 0, ...(v as object) }));
+          const vs = parsed.map((v) => {
+            const rawVariant = v as Record<string, unknown>;
+            const image = rawVariant["image"];
+            const result: Record<string, unknown> = adminVariantSchema.parse({ stock: 0, ...rawVariant, ...(image === "[inherit]" ? { image: "" } : {}) });
+            // Blank/omitted means no assignment instruction; creation defaults to inheritance.
+            if (image == null || (typeof image === "string" && !image.trim())) delete result["image"];
+            return result;
+          });
           patch[col] = vs;
         } catch {
           return { ok: false, index: i, error: "Variants column is not valid variant data" };

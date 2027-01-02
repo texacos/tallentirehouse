@@ -2,6 +2,7 @@
 // All heavy lifting lives in admin-products.server.ts (server-fn splitting rule).
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { alignImageAlts } from "./product-image-alts";
 import { matchStyle } from "./garment-styles";
 import { duplicateProductDraft, variantPriceWarnings, assertDuplicationAddress, publicationPriceReviewNeeded } from "./product-duplication";
 import { roundMetres } from "./stock-quantity";
@@ -114,6 +115,9 @@ async function saveProductCore(db: Db, data: unknown, context: Actor): Promise<A
       values.variants = values.variants.map(v => ({ ...v, stock: 0, original_sku: "", barcode: "" }));
     }
     const previous = existing ? mapRow(existing as Record<string, unknown>) : null;
+    if (previous && JSON.stringify(values.images) !== JSON.stringify(previous.images) && JSON.stringify(values.image_alts) === JSON.stringify(previous.image_alts)) {
+      row["image_alts"] = alignImageAlts(previous.images, previous.image_alts, values.images);
+    }
     const priceChanged = publicationPriceReviewNeeded(values, previous);
     const priceWarnings = variantPriceWarnings(values);
     if (priceChanged && priceWarnings.length) {
@@ -584,6 +588,9 @@ export const adminImportProducts = createServerFn({ method: "POST" })
           }
           const ex = mapRow(existingRow);
           merged = { ...ex, ...fields, slug: ex.slug, sku: ex.sku, stock: ex.stock, variants: ex.variants };
+          if (Array.isArray(fields["images"]) && !Object.hasOwn(fields, "image_alts")) {
+            merged["image_alts"] = alignImageAlts(ex.images, ex.image_alts, fields["images"] as string[]);
+          }
           if (Array.isArray(fields["variants"])) {
             // Identity is the SKU or an unambiguous label, never the row position.
             const { matchCsvVariants } = await import("./variant-rules");
@@ -601,6 +608,7 @@ export const adminImportProducts = createServerFn({ method: "POST" })
             }
             merged["variants"] = matched.variants.map((v) => ({
               ...v,
+              image: Object.hasOwn(v, "image") ? (v as Record<string, unknown>)["image"] : ex.variants.find(e => e.sku === v.original_sku)?.image ?? "",
               stock: ex.variants.find((e) => e.sku === v.original_sku)?.stock ?? 0,
             }));
           }

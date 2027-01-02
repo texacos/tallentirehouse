@@ -1,3 +1,4 @@
+import { positionalImageAlts } from "@/lib/product-image-alts";
 import { MediaSelector } from "@/components/admin/media/MediaLibrary";
 import { mediaUrl, type MediaAsset } from "@/lib/media-library";
 import { useCallback, useRef, useState } from "react";
@@ -74,8 +75,8 @@ export function ImageUploader({
   const [busy, setBusy] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const dragIndex = useRef<number | null>(null);
-  const stateRef = useRef({ images, alts: alts ?? [] });
-  stateRef.current = { images, alts: alts ?? [] };
+  const stateRef = useRef({ images, alts: positionalImageAlts(images, alts ?? []) });
+  stateRef.current = { images, alts: positionalImageAlts(images, alts ?? []) };
 
   const patchQueue = (key: string, p: Partial<QueueItem>) =>
     setQueue((q) => q.map((i) => (i.key === key ? { ...i, ...p } : i)));
@@ -167,7 +168,7 @@ export function ImageUploader({
   async function remove(i: number) {
     if (!window.confirm("Remove this image from this item? The stored file will be kept. Save to confirm the change.")) return;
     const nextImages = images.filter((_, idx) => idx !== i);
-    const nextAlts = (alts ?? []).filter((_, idx) => idx !== i);
+    const nextAlts = positionalImageAlts(images, alts ?? []).filter((_, idx) => idx !== i);
     onChange(nextImages, nextAlts);
   }
 

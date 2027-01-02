@@ -32,3 +32,16 @@ describe("product CSV import rows", () => {
     expect(res[1]?.ok).toBe(false);
   });
 });
+
+describe("CSV photograph instructions", () => {
+ it("keeps empty alt positions", () => expect(run([{sku:"A",image_alts:"|Detail"}])[0]).toMatchObject({ok:true,patch:{image_alts:["","Detail"]}}));
+ it("blank or omitted variant image does not remove a saved assignment", () => {
+  for (const image of [undefined, ""]) {
+   const [r]=run([{sku:"A",variants:JSON.stringify([{size:"50",sku:"A-50",price:10,image}])}]);
+   expect(r?.ok).toBe(true);
+   if(r?.ok)expect((r.patch["variants"] as Array<Record<string,unknown>>)[0]).not.toHaveProperty("image");
+  }
+ });
+ it("explicit inheritance removes only the custom image", () => expect(run([{sku:"A",variants:JSON.stringify([{size:"50",sku:"A-50",price:10,image:"[inherit]"}])}])[0]).toMatchObject({ok:true,patch:{variants:[{image:""}]}}));
+ it("filename instructions are accepted only in images and variant image", () => expect(run([{sku:"A",images:"Square.webp",image_filenames:"Ignored.webp",image_media_ids:"media:ignored",variant_media_references:"ignored"}])[0]).toMatchObject({ok:true,patch:{sku:"A",images:["Square.webp"]}}));
+});

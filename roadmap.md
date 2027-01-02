@@ -107,3 +107,9 @@
 - [x] Completion report and exported example CSV
 - [ ] Actual unlocked till order display waits on authorised staff PIN access; no real financial transaction created
 - [ ] Physical desktop file dragging waits on administrator desktop testing (browser File/DataTransfer drop handler and duplicate reuse passed)
+
+# Final CSV migration compatibility
+- [ ] Trace and fix stale photo/alt pairing without changing live products
+- [ ] Isolated standard Media Library upload + filename-only browser CSV import/export
+- [ ] Verify resolver edge cases, blank/update inheritance and inventory safety
+- [ ] Fresh interface screenshots, concise report, cleanup and preservation reconciliation
