@@ -2,15 +2,15 @@
 
 ## Scope and approval
 
-Resolve payment recording/recovery, shared stock safety and reliable acknowledgements before live payments. Planning changes no app, configuration or records. Approval permits implementation, not live activation, webhook registration, external email tests or historical repairs. Pricing, weights, variant identities, CSV, website design and Media Library remain unchanged; sequential uploads and all development holds remain.
+Plan only: no app/configuration/record changes. Implementation approval excludes live activation, webhook registration, external email tests and historical repairs. Preserve pricing/weights/variant identities/CSV/design/Media Library, sequential uploads and all holds.
 
 ## Confirmed findings and priorities
 
-Code/live definitions confirm D1/T2 skip Paid recovery and leave saves unchecked; D3/D4 ignore holds at posting and permit negative online stock; verification lacks amount/currency/account and signature/IP checks; D2 duplicates sends and requires an absent Resend secret. All are P0/High readiness blockers.
+Confirmed code defects: D1/T2 skip Paid recovery/unchecked saves; D3/D4 ignore holds and permit negative stock; verification lacks amount/currency/account/signature/IP checks; D2 duplicates sends/absent Resend secret. P0/High readiness blockers.
 
 T1 lacks checkout identity/unique intent binding (P1/High); D5 lacks period uniqueness/retryable delivery; T3 may misreport completed duplicates (P1/Medium). Corrections follow below.
 
-Three website orders are tests; no negative levels. These are code findings, not reproduced incidents or proof of no past damage. Preserve one-deduction protection. T4: August paid test has applied flag but no movement/current product; surviving ledger starts 2 December, posting migration commit 3 December. Likely predates ledger; cause unproven. Read-only/Low, no repair.
+Three test orders, no current negative stock: not proof of no past damage. Preserve one-deduction guard. T4 August paid test lacks movement/current product; ledger starts 2 December, posting commit 3 December. Likely predates ledger, cause unproven; read-only/Low.
 
 ## 1. Provider contract and baseline
 
@@ -20,7 +20,7 @@ Independently verify merchant, expiry/pending semantics and trusted hosted sourc
 
 Response documents client-generated operation_id, create schema omits it: prove test-mode retry support; never blindly repeat uncertain creation. Baseline commercial/inventory/media records; exclude old tests from recovery.
 
-Sources: [create](https://docs.ziina.com/api-reference/payment-intent/create), [get](https://docs.ziina.com/api-reference/payment-intent/get), [webhooks](https://docs.ziina.com/api-reference/webhook). No provider call/registration change during planning.
+Official sources: [create](https://docs.ziina.com/api-reference/payment-intent/create), [get](https://docs.ziina.com/api-reference/payment-intent/get), [webhooks](https://docs.ziina.com/api-reference/webhook). No provider call/registration change.
 
 ## 2. Persistent checkout and payment evidence
 
@@ -47,7 +47,7 @@ Commit payment evidence before stock work. Database outage cannot be atomic with
 
 Unique success per payment identity; deterministic order/product/variant/location locks. Validate all lines before depletion. Ledger, stock-applied, hold consumption and follow-up responsibility commit together. Shortage: paid exception, no partial depletion/negative stock/borrowing holds. Infrastructure failure retains paid evidence/retry work. No automatic refund/extra charge.
 
-Repeated calls resume incomplete work; Paid never regresses on stale events. Additional payments remain visible without repeated fulfilment/deduction. Ordinary admin edits cannot falsify financial states.
+Resume incomplete work; Paid never regresses. Additional payments remain visible without repeated fulfilment/deduction. Admin edits cannot falsify financial states.
 
 Server deadline = creation + 15 minutes, copied to Ziina without extension. Refuse insufficient validity; new attempts revalidate prices/stock. Show discreet reservation/expiry/basket-return and distinct checking state.
 
@@ -59,13 +59,13 @@ Late payment uses own protected allocation or free stock excluding other holds; 
 
 Share physical/damaged/reserved/online-protected/sellable calculation across website, basket, holds, settlement, POS catalogue/counting/validation/posting, transfers/corrections. Fix omitted damaged stock in catalogue and holds in corrections. Never sell using admin physical-only availability.
 
-Preserve Shop-only POS, Shop-then-Studio online and location eligibility. Recognise own hold without double counting; lock committing paths consistently. Transfers cannot move protected units; reject unsafe corrections for exception review. No manual hold override.
+Shop-only POS, Shop-then-Studio online; respect eligible locations/own holds without double counting. Consistent locks; no transfers of protected units, unsafe corrections or manual hold override.
 
 POS shows reserved/sellable Shop quantities, useful expiry/checking and Studio availability, never shopper details. Rejection preserves tender/sale ID. External terminal charges cannot be undone: reconciliation guidance, no second-charge prompt/auto-refund. Retrieve authorised existing receipt before stock revalidation; uncertain results stay checking.
 
 ## 5. Independent emails, threshold and Attention Required
 
-Reuse active managed sender `notify.tallentirehouse.com`, branding/helper and unchanged contact-form recipient. Separate customer acknowledgement and fixed internal `info@tallentirehouse.com` notice; paid exceptions use non-fulfilment wording.
+Reuse active managed notify.tallentirehouse.com sender/branding/helper; leave contact recipient unchanged. Independent customer and info@tallentirehouse.com notices; paid exceptions promise no fulfilment.
 
 Independent workflow steps use stable order/event/template/purpose keys; order tracks each channel’s awaiting-request/provider-accepted/failed/suppressed, attempts/errors. Managed delivery/backoff plus bounded exponential failed-handoff retries respecting retry-after. No email queue/dispatcher/suppression infrastructure.
 
@@ -73,9 +73,9 @@ Idempotency/log reconciliation cannot guarantee exactly-once inbox delivery; ret
 
 Unique threshold event per UAE period/rule; detection separate from sending. Preserve paid non-test website totals including shipping, UAE 1 January 00:00 onward, latest saved conversion rates, rounded USD strictly above 102,000. No tax/rate/period changes. Delayed recovery evaluates relevant payment period; document methodology separately.
 
-Compact Orders Attention Required becomes prominent only with exceptions. Show order/time, verified payment, inventory/both email states, reason/action. Include uncertain creation/expiry, paid shortage/incomplete work, missing sender and failed critical tasks.
+Compact Attention Required prominent only with exceptions: order/time/payment/inventory/both email states/reason/action. Include uncertain creation/expiry, paid shortages/incomplete work, missing sender/failed tasks.
 
-Admin-only repeatable Ziina recheck, safe inventory retry, notification retry, location review and reasoned manual resolution. Audit actor/time/before-after. Resolution cannot invent payment/stock success or bypass fulfilment safety. POS-only staff gain no payment administration/personal data.
+Admin-only repeatable payment recheck, safe stock/notification retry, location review and reasoned resolution; audit actor/time/before-after. No invented payment/stock or unsafe fulfilment. No POS-only payment access/personal data.
 
 ## Technical changes, background work and costs
 
@@ -87,10 +87,10 @@ Activity-dependent workflow/provider/email/Cloud costs: no verified per-order es
 
 ## Acceptance, implementation order and rollback
 
-Test all requested cases with order/payment/hold/ledger/task evidence: return/webhook races; repeated/out-of-order events; interrupted payment/stock/line saves; customer/internal send failures/missing config; response-loss retry; online/online and POS/online last-unit races; own holds; before-expiry payment confirmed later; processing at expiry; late payment after another sale/hold; duplicate POS; simultaneous threshold crossings; admin retries. Assert counts, no negative stock/double deductions and correct messages/permissions.
+Tests: return/webhook races; repeated/out-of-order events; interrupted payment/stock/line saves; each email failure/missing config; response-loss retry; online/online and POS/online last unit; own hold; before-expiry payment confirmed later; processing at expiry; late payment after competing sale/hold; duplicate POS; simultaneous thresholds; admin retry. Evidence: order/payment/hold/ledger/task counts, no negatives/double deductions, messages/permissions.
 
-Real concurrent isolated database operations where practical, provider simulations and Ziina test mode. External sends disabled: end-to-end email requires separate explicit recipient/destination approval. No real terminal charge/refund, staff PIN change or historical repair. Browser evidence, automated tests/security review; reconcile all commercial/media fingerprints and clean exact fixtures only.
+Real concurrent isolated operations where practical, provider simulations and Ziina test mode. No external email without separate recipient/destination approval; no real charge/refund/PIN change/historical repair. Browser evidence, tests/security review; reconcile commercial/media fingerprints, clean exact fixtures.
 
-Order: provider/baseline → checkout/payment evidence → settlement/shared stock/expiry → emails/threshold/recovery → dashboard/POS → acceptance. Prioritise recording/recovery, stock safety and email reliability before live payments.
+Order: provider/baseline → checkout/evidence → settlement/stock/expiry → emails/threshold/recovery → dashboard/POS → acceptance. Recording/recovery, stock safety and reliable notices precede live payments.
 
 Rollback staged/additive: stop new checkout if defective; retain evidence/commitments/safe recovery; roll back presentation separately. Never restore unsafe stock logic, erase evidence, replay deductions or drop schema. Reconcile attempts before stopping workflows. Separate approval for publishing/live configuration/live payments; all readiness gates must pass.
