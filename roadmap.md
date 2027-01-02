@@ -94,4 +94,16 @@
 - [x] Phase 6: till order, label pre-selection, CSV identity rules
 - [x] Phase 7: acceptance tests, browser checks, reconciliation, report
 - [ ] Owner review of the seven-variant SKU audit (no corrections made)
-- [ ] Not yet exercised in the running app: CSV round trip on a variant product, live till order, main-image change with inherited variants (covered by automated tests or unchanged logic only)
+- [x] CSV round trip, saved main-image inheritance and real variant dragging checked on isolated fixtures
+- [ ] Till display order verification waits on authorised staff PIN access; no financial test sale allowed
+
+# Roadmap — Variant final refinements and inventory safeguards
+- [x] Compact inherited-weight display, touch explanation, USD heading and larger shared photo preview
+- [x] Intelligent transfer source, reserved/damaged/held availability and simple-product location-specific safeguards
+- [x] Template inherited/missing/zero distinction and publication confirmation (including combined SKU rename)
+- [x] Draft-only zero-stock product duplication, optional shared photographs, cancellation, address collision guard, all entry points
+- [x] Isolated CSV round trip with split stock, image inheritance, actual row dragging, storefront preview order, file-drop handler and stale saves
+- [x] Full test suite (337 passed), build OK, fixture cleanup and all accepted baseline fingerprints reconciled
+- [x] Completion report and exported example CSV
+- [ ] Actual unlocked till order display waits on authorised staff PIN access; no real financial transaction created
+- [ ] Physical desktop file dragging waits on administrator desktop testing (browser File/DataTransfer drop handler and duplicate reuse passed)

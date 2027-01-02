@@ -109,7 +109,7 @@ export function ApplyTemplateDialog({
           const match = inactive.find((v) => variantKey(v) === r.key);
           return match ? [reactivated(match)] : [];
         }
-        return [draftVariant({ size: r.draft.size, colour: r.draft.colour, material: r.draft.material, sku: r.draft.sku, price: r.draft.price, weight_kg: r.draft.weight_kg })];
+        return [draftVariant({ size: r.draft.size, colour: r.draft.colour, material: r.draft.material, sku: r.draft.sku, price: r.draft.price, attributes: { price_source: template?.rows[rows.indexOf(r)]?.price == null ? (productPrice > 0 ? "product" : "missing") : "explicit" }, weight_kg: r.draft.weight_kg })];
       }),
       setWeight && heaviest != null ? heaviest : null,
     );
@@ -133,6 +133,7 @@ export function ApplyTemplateDialog({
           </div>
           <Button type="button" variant="outline" onClick={onManage}>Manage templates</Button>
         </div>
+        <p className="text-xs text-muted-foreground">Blank template prices use the product price when applied. An entered zero means intentionally free. Missing or zero prices require review before publication.</p>
         {template && (
           <>
             <div className="max-h-72 overflow-auto rounded-md border border-border">
@@ -147,7 +148,7 @@ export function ApplyTemplateDialog({
                       <tr key={`${r.key}-${i}`} className="border-t border-border">
                         <td className="p-2">{variantLabel(r.draft)}</td>
                         <td className="p-2 font-mono text-xs">{r.status === "new" ? r.draft.sku || <span className="font-sans text-muted-foreground">Enter after adding</span> : "—"}</td>
-                        <td className="p-2 text-right tabular-nums">{money(r.draft.price)}</td>
+                        <td className="p-2 text-right tabular-nums">{template.rows[i]?.price == null ? `Product price: USD ${money(productPrice)}${productPrice <= 0 ? " — not specified" : ""}` : r.draft.price === 0 ? "USD 0.00 — intentionally free" : `USD ${money(r.draft.price)}`}</td>
                         <td className="p-2 text-right tabular-nums">{r.draft.weight_kg > 0 ? `${r.draft.weight_kg} kg` : "Product weight"}</td>
                         <td className={problem ? "p-2 text-xs text-destructive" : "p-2 text-xs text-muted-foreground"}>
                           {problem ?? (r.status === "exists" ? "Already exists — kept as is" : r.status === "inactive" ? "Inactive variant — will be reactivated" : "Will be added")}
@@ -282,8 +283,8 @@ function TemplateEditor({ initial, onDone }: { initial: Draft; onDone: () => voi
                 <td className="p-1"><Input aria-label={`Colour ${i + 1}`} className="h-8" value={r.colour} maxLength={60} onChange={(e) => setRow(i, { colour: e.target.value })} /></td>
                 <td className="p-1"><Input aria-label={`Material ${i + 1}`} className="h-8" value={r.material} maxLength={60} onChange={(e) => setRow(i, { material: e.target.value })} /></td>
                 <td className="p-1"><Input aria-label={`SKU suffix ${i + 1}`} className="h-8 w-24 font-mono text-xs uppercase" value={r.sku_suffix} maxLength={40} placeholder="Auto" onChange={(e) => setRow(i, { sku_suffix: e.target.value })} /></td>
-                <td className="p-1"><Input aria-label={`Price ${i + 1}`} className="h-8 w-20" type="number" min={0} step={0.5} value={r.price ?? ""} placeholder="Product" onChange={(e) => setRow(i, { price: num(e.target.value) })} /></td>
-                <td className="p-1"><Input aria-label={`Weight ${i + 1}`} className="h-8 w-20" type="number" min={0} step={0.01} value={r.weight_kg ?? ""} placeholder="Product" onChange={(e) => setRow(i, { weight_kg: num(e.target.value) })} /></td>
+                <td className="p-1"><Input aria-label={`Price ${i + 1}`} className="h-8 w-20" type="number" min={0} step={0.5} value={r.price ?? ""} placeholder="Product price" onChange={(e) => setRow(i, { price: num(e.target.value) })} /></td>
+                <td className="p-1"><Input aria-label={`Weight ${i + 1}`} className="h-8 w-20" type="number" min={0} step={0.01} value={r.weight_kg ?? ""} placeholder="Product price" onChange={(e) => setRow(i, { weight_kg: num(e.target.value) })} /></td>
                 <td className="whitespace-nowrap p-1">
                   <Button type="button" variant="ghost" size="icon" className="size-7" aria-label={`Move row ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp /></Button>
                   <Button type="button" variant="ghost" size="icon" className="size-7" aria-label={`Move row ${i + 1} down`} disabled={i === t.rows.length - 1} onClick={() => move(i, 1)}><ArrowDown /></Button>

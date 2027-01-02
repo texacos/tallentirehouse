@@ -46,6 +46,9 @@ import { StatsCards } from "@/components/admin/products/StatsCards";
 import { FiltersBar, type SavedFilter } from "@/components/admin/products/FiltersBar";
 import { ProductTable, type QuickPatch } from "@/components/admin/products/ProductTable";
 import { BulkBar } from "@/components/admin/products/BulkBar";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { adminPrepareProductDuplicates } from "@/lib/admin-products.functions";
+import type { AdminProductValues } from "@/lib/admin-products.types";
 import { ProductEditor } from "@/components/admin/products/ProductEditor";
 import { ImportExportPanel } from "@/components/admin/products/ImportExportPanel";
 import { BulkPhotos } from "@/components/admin/products/BulkPhotos";
@@ -83,6 +86,20 @@ function AdminProductsPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<AdminProduct | null>(null);
   const [creating, setCreating] = useState(false);
+  const [duplicateIds, setDuplicateIds] = useState<string[] | null>(null);
+  const [includeCopyImages, setIncludeCopyImages] = useState(true);
+  const [duplicateDrafts, setDuplicateDrafts] = useState<AdminProductValues[]>([]);
+  const [preparingCopy, setPreparingCopy] = useState(false);
+  const prepareDuplicates = useServerFn(adminPrepareProductDuplicates);
+  const openCopies = async () => {
+    if (!duplicateIds) return;
+    setPreparingCopy(true);
+    try {
+      const drafts = await prepareDuplicates({ data: { ids: duplicateIds, includeImages: includeCopyImages } });
+      setDuplicateDrafts(drafts); setDuplicateIds(null); setSelected(new Set()); setEditing(null); setCreating(true);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not prepare copies"); }
+    finally { setPreparingCopy(false); }
+  };
   const [columns, setColumns] = useState<ColumnKey[]>(DEFAULT_COLUMNS);
   const [favourites, setFavourites] = useState<string[]>([]);
   const [savedFilters, setSavedFilters] = useState<SavedFilter[]>([]);
@@ -196,6 +213,7 @@ function AdminProductsPage() {
   async function runBulk(action: BulkAction) {
     const ids = [...selected];
     if (!ids.length) return;
+    if (action.type === "duplicate") { setDuplicateIds(ids); return; }
     try {
       const res = await bulk.mutateAsync({ ids, action });
       setSelected(new Set());
@@ -250,7 +268,7 @@ function AdminProductsPage() {
       toast.error("Those values are not valid");
       return;
     }
-    const before = { price: p.price, stock: Math.round(p.stock), stock_exact: p.stock };
+    const before = { price: p.price };
     try {
       await saveProduct.mutateAsync(parsed.data);
       toast.success(`${p.name} updated`, {
@@ -449,12 +467,14 @@ function AdminProductsPage() {
       </div>
 
 
+      {duplicateIds && <Dialog open onOpenChange={o => { if (!o) setDuplicateIds(null); }}><DialogContent><DialogHeader><DialogTitle>Prepare product copies</DialogTitle><DialogDescription>Each copy opens as an editable unsaved draft, hidden from the website, with new identities and zero stock. Nothing is created until you save.</DialogDescription></DialogHeader><label className="flex items-center gap-2 text-sm"><Checkbox checked={includeCopyImages} onCheckedChange={v => setIncludeCopyImages(v === true)} />Include existing photographs (reuse Media Library references)</label><div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setDuplicateIds(null)}>Cancel</Button><Button disabled={preparingCopy} onClick={() => void openCopies()}>Review duplication drafts</Button></div></DialogContent></Dialog>}
       <Sheet
         open={creating || editing !== null}
         onOpenChange={(open) => {
           if (!open) {
             setEditing(null);
             setCreating(false);
+            setDuplicateDrafts([]);
             if(linkedProductId)void routeNavigate({to:".",search:{}});
           }
         }}
@@ -465,19 +485,22 @@ function AdminProductsPage() {
           <SheetTitle className="sr-only">{editing?.name??"New product"} editor</SheetTitle>
           <SheetDescription className="sr-only">Edit product details, images and variants.</SheetDescription>
           <ProductEditor
-            key={`${editing?.id ?? "new"}-${linkedTab??"general"}`}
+            key={`${editing?.id ?? duplicateDrafts[0]?.slug ?? "new"}-${linkedTab??"general"}`}
             initialTab={linkedTab}
             focusedVariant={linkedVariant}
             className="h-full border-0 bg-transparent rounded-none"
             initial={editing}
+            draft={duplicateDrafts[0]}
             onClose={() => {
               setEditing(null);
               setCreating(false);
+              setDuplicateDrafts([]);
               if(linkedProductId)void routeNavigate({to:".",search:{}});
             }}
             onSaved={() => {
               if (creating) {
-                setCreating(false);
+                setDuplicateDrafts(d => d.slice(1));
+                setCreating(duplicateDrafts.length > 1);
               }
             }}
           />

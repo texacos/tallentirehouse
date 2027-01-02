@@ -3,6 +3,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { matchStyle } from "./garment-styles";
+import { duplicateProductDraft, variantPriceWarnings, assertDuplicationAddress, publicationPriceReviewNeeded } from "./product-duplication";
 import { roundMetres } from "./stock-quantity";
 import { z } from "zod";
 import {
@@ -106,6 +107,19 @@ async function saveProductCore(db: Db, data: unknown, context: Actor): Promise<A
       .eq("slug", values.slug)
       .maybeSingle();
 
+    assertDuplicationAddress(values.duplication_draft === true, !!existing);
+    if (!existing && values.duplication_draft) {
+      row["stock"] = 0; row["stock_exact"] = values.variants.length ? null : 0;
+      row["status"] = "draft"; row["sell_online"] = false; row["published_at"] = null;
+      values.variants = values.variants.map(v => ({ ...v, stock: 0, original_sku: "", barcode: "" }));
+    }
+    const previous = existing ? mapRow(existing as Record<string, unknown>) : null;
+    const priceChanged = publicationPriceReviewNeeded(values, previous);
+    const priceWarnings = variantPriceWarnings(values);
+    if (priceChanged && priceWarnings.length) {
+      if (values.variants.some(v => v.attributes["price_source"] === "missing")) throw new Error("Enter the missing variant prices before publishing.");
+      if (!values.confirm_zero_prices) throw new Error("Confirm intentionally zero-priced variants before publishing.");
+    }
     let saved: Record<string, unknown>;
     const savedSku = existing ? String((existing as Record<string, unknown>)["sku"] ?? "").trim() : "";
     if (savedSku) {
@@ -269,80 +283,17 @@ export const adminBulkAction = createServerFn({ method: "POST" })
       }
 
       if (data.action.type === "duplicate") {
-        const { data: allSlugs } = await db.from("products").select("slug");
-        const taken = new Set(
-          (allSlugs ?? []).map((r: { slug: string }) => String(r.slug)),
-        );
-        let made = 0;
-        for (const p of products) {
-          const slug = copySlug(p.slug, taken);
-          taken.add(slug);
-          const values = parseProductValues({
-            ...p,
-            id: undefined,
-            slug,
-            name: `${p.name} (copy)`,
-            status: "draft",
-            published_at: null,
-          });
-          const copy = toRow(values);
-          // Each copy needs its own SKU — SKUs are unique across products.
-          copy["sku"] = await generateSku(db, values);
-          // Copies are new products: each variant keeps its suffix under the new product SKU.
-          const { resolveVariants } = await import("./variant-identity.server");
-          const { suffixOf } = await import("./variant-rules");
-          copy["variants"] = await resolveVariants({
-            productId: null,
-            parentSku: String(copy["sku"]),
-            productColour: values.colour ?? "",
-            incoming: values.variants.map((v) => {
-              const suffix = suffixOf(p.sku, v.sku);
-              return { ...v, original_sku: "", sku: suffix ? `${String(copy["sku"])}-${suffix}` : "" };
-            }),
-            confirmSkuChanges: false,
-          });
-          const { error: insErr } = await db.from("products").insert(copy);
-          if (insErr) {
-            console.error("[admin-products] duplicate failed", insErr);
-            throw new Error(
-              isUniqueViolation(insErr)
-                ? "Could not duplicate: the generated SKU already exists. Try again."
-                : "Could not duplicate the selected products",
-            );
-          }
-          made += 1;
-        }
-        const copies = { length: made };
-
-        await writeAudit(db, {
-          actorId: context.userId,
-          actorLabel: label,
-          action: "product.duplicate",
-          summary: describeBulk(data.action, copies.length),
-        });
-        return { affected: copies.length, undo: [], deleted: [] };
+        // Duplication must be reviewed as an unsaved draft, never inserted by a bulk action.
+        throw new Error("Open duplication drafts from Products and review each copy before saving.");
       }
 
-      const inventoryPatches = new Map<string, Record<string, unknown>>();
-      if (data.action.type === "inventory") {
-        const slugs = [...new Set(products.map((p) => p.categories[0]).filter((slug): slug is string => !!slug))];
-        const { data: categoryRows, error: categoryError } = await db
-          .from("categories")
-          .select("slug,unit")
-          .in("slug", slugs);
-        if (categoryError) throw new Error("Could not check the selected products' stock units");
-        const units = new Map((categoryRows ?? []).map((row: { slug: string; unit: string }) => [row.slug, row.unit]));
-        // Validate the whole selection before changing anything, so mixed piece/metre selections cannot partially apply.
-        for (const p of products) {
-          const stockUnit = units.get(p.categories[0] ?? "") === "metre" ? "metre" : "piece";
-          const patch = bulkPatch(p, data.action, stockUnit);
-          if (patch) inventoryPatches.set(p.id, patch);
-        }
+      if ((data.action.type === "status" && ["published", "scheduled"].includes(data.action.status)) || (data.action.type === "sell_online" && data.action.value)) {
+        if (products.some(p => variantPriceWarnings(p).length)) throw new Error("Review missing or zero variant prices in the product editor before publishing.");
       }
-
+      if (data.action.type === "inventory") throw new Error("Stock is managed by location. Open the product Inventory tab to correct or transfer stock.");
       let affected = 0;
       for (const p of products) {
-        const patch = data.action.type === "inventory" ? inventoryPatches.get(p.id) : bulkPatch(p, data.action);
+        const patch = bulkPatch(p, data.action);
         if (!patch) continue;
         // Saved SKUs are permanent: bulk category or design edits never regenerate them.
         const before: Record<string, unknown> = {};
@@ -773,3 +724,29 @@ async function loadLocationStock(db: Db): Promise<Map<string, StockLine[]>> {
   }
   return out;
 }
+
+/** Prepare copies without creating products, inventory or media files. */
+export const adminPrepareProductDuplicates = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ ids: z.array(z.string().uuid()).min(1).max(200), includeImages: z.boolean() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const db = loose(context.supabase);
+    await assertAdmin(db, context.userId);
+    const { data: rows, error } = await db.from("products").select(PRODUCT_COLUMNS).in("id", data.ids);
+    if (error || (rows ?? []).length !== new Set(data.ids).size) throw new Error("Could not load the products to duplicate.");
+    const drafts = [];
+    const taken = new Set<string>();
+    for (const raw of rows ?? []) {
+      const source = mapRow(raw as Record<string, unknown>);
+      let slug = `${source.slug}-copy`;
+      for (let i = 1; ; i++) {
+        const { data: found, error: lookupError } = await db.from("products").select("id").eq("slug", slug).maybeSingle();
+        if (lookupError) throw new Error("Could not check the draft's address.");
+        if (!found && !taken.has(slug)) break;
+        slug = `${source.slug}-copy-${i + 1}`;
+      }
+      taken.add(slug);
+      drafts.push(duplicateProductDraft(source, slug, data.includeImages));
+    }
+    return drafts;
+  });

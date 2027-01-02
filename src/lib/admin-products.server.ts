@@ -176,7 +176,7 @@ export function toRow(values: AdminProductValues): Record<string, unknown> {
     images: values.images,
     image_alts: values.image_alts,
     // Editor-only identity hints never reach the stored list.
-    variants: values.variants.map(({ original_sku: _o, reactivate: _r, key: _k, ...v }) => v),
+    variants: values.variants.map(({ original_sku: _o, reactivate: _r, key: _k, duplicate_suffix: _ds, ...v }) => v),
     status: values.status,
     published_at:
       values.status === "published" || values.status === "scheduled"

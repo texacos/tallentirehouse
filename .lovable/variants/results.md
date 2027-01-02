@@ -70,3 +70,6 @@ No label has been recorded as printed for any of the seven. No website order lin
 - Stock typed for **simple** products (no variants) in the Inventory tab still behaves as before.
 - Product duplication still copies stock figures as before; only variant duplication was changed.
 - Media Library Phase 5B and Step 1 uploads are reused unchanged; Steps 2A/2B, Phase 6, consolidation and automatic deletion remain on hold.
+
+## Final refinements, 2 January 2027
+337 tests passed. Actual browser CSV round trip (including split inventory), inherited-image change/reopen, native row dragging, storefront preview ordering, simple/variable duplication/cancellation/address collision, combined SKU/free-price confirmation, per-location counts/transfers, stale editor saves, reserved/damaged rejection and shared previews checked. File/DataTransfer thumbnail drop and repeated reuse passed; native OS file dragging, unlocked till order and a real financial concurrent sale remain unverified. Four fixtures and two CSV batches removed. All accepted baseline fingerprints reconciled exactly. Final report and real example CSV delivered in Files. Media holds unchanged.

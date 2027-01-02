@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -33,7 +34,7 @@ import { VariantImageCell } from "./VariantImageCell";
 import { VariantStockPanel } from "./VariantStockPanel";
 import { ApplyTemplateDialog, SaveTemplateDialog, TemplateManagerDialog, useVariantTemplates } from "./VariantTemplates";
 
-const COLUMN_LABEL: Record<VariantColumn, string> = { image: "Image", size: "Size / Label", colour: "Colour", material: "Material", sku: "SKU", price: "Price", stock: "Stock", weight: "Weight (kg)" };
+const COLUMN_LABEL: Record<VariantColumn, string> = { image: "Image", size: "Size / Label", colour: "Colour", material: "Material", sku: "SKU", price: "Price (USD)", stock: "Stock", weight: "Weight (kg)" };
 const COLUMN_WIDTH: Record<VariantColumn, string> = { image: "64px", size: "minmax(150px,2fr)", colour: "minmax(90px,1fr)", material: "minmax(90px,1fr)", sku: "minmax(170px,2fr)", price: "92px", stock: "76px", weight: "136px" };
 
 /** Enter confirms the field without saving the product; Escape puts back the value it had on focus. */
@@ -55,15 +56,15 @@ function CellInput({ value, onChange, className, ...rest }: Omit<React.Component
 }
 
 /** Money is shown as 1,234.00 and parsed back when the field is left. */
-function MoneyCell({ value, onChange, ...rest }: Omit<React.ComponentProps<typeof Input>, "onChange" | "value"> & { value: number; onChange: (value: number) => void }) {
+function MoneyCell({ value, onChange, ...rest }: Omit<React.ComponentProps<typeof Input>, "onChange" | "value"> & { value: number | null; onChange: (value: number, missing: boolean) => void }) {
   const [text, setText] = useState<string | null>(null);
   return (
     <CellInput
       {...rest}
       inputMode="decimal"
       className="text-right tabular-nums"
-      value={text ?? formatAmountNumber(value)}
-      onChange={(next) => { setText(sanitizeAmountInput(next)); onChange(parseAmountInput(next)); }}
+      value={text ?? (value == null ? "" : formatAmountNumber(value))}
+      onChange={(next) => { setText(sanitizeAmountInput(next)); onChange(parseAmountInput(next), next.trim() === ""); }}
       onBlur={() => setText(null)}
     />
   );
@@ -142,7 +143,7 @@ export function VariantTable(props: VariantTableProps) {
     setFocusKey(null);
   }, [focusKey]);
 
-  const suggest = (v: AdminVariant) => proposeVariantSku(parentSku, v, { abbreviations, productColour });
+  const suggest = (v: AdminVariant) => proposeVariantSku(parentSku, v, { abbreviations, productColour, ...(v.duplicate_suffix ? { suffix: v.duplicate_suffix } : {}) });
 
   // Unsaved rows follow the product SKU while it is still a suggestion; saved SKUs never move.
   useEffect(() => {
@@ -312,7 +313,7 @@ export function VariantTable(props: VariantTableProps) {
               const id = `v-${c}-${key}${detail ? "-d" : ""}`;
               switch (c) {
                 case "image":
-                  return <VariantImageCell label={label} image={v.image} mainImage={mainImage} suggestedSku={v.sku || parentSku} onChange={(image) => update(key, { image })} size={detail ? 96 : 60} />;
+                  return <VariantImageCell label={label} image={v.image} mainImage={mainImage} suggestedSku={v.sku || parentSku} onChange={(image) => update(key, { image })} size={detail ? 200 : 60} />;
                 case "size":
                   return <CellInput id={id} aria-label={`Size / Label for ${label}`} aria-invalid={!v.size.trim()} value={v.size} maxLength={60} placeholder="e.g. 50 x 50 cm" onChange={(size) => update(key, { size })} />;
                 case "colour":
@@ -328,7 +329,7 @@ export function VariantTable(props: VariantTableProps) {
                     </div>
                   );
                 case "price":
-                  return <MoneyCell id={id} aria-label={`Price (USD) for ${label}`} value={v.price} onChange={(price) => update(key, { price })} />;
+                  return <MoneyCell id={id} aria-label={`Price (USD) for ${label}`} placeholder="Not specified" title={v.attributes["price_source"] === "product" ? "Price copied from the product when applying the template." : undefined} value={v.attributes["price_source"] === "missing" ? null : v.price} onChange={(price, missing) => update(key, { price, attributes: { ...v.attributes, price_source: missing ? "missing" : "explicit" } })} />;
                 case "stock":
                   return v.original_sku ? (
                     <button type="button" className="h-9 w-full rounded-md border border-transparent px-2 text-right text-sm tabular-nums underline decoration-dotted underline-offset-4 hover:border-border" aria-label={`Stock for ${label}: ${fmtStock(stockOf(v))}. View by location`}
@@ -338,10 +339,10 @@ export function VariantTable(props: VariantTableProps) {
                   );
                 case "weight":
                   return (
-                    <div className="min-w-0">
-                      <CellInput id={id} aria-label={`Weight (kg) for ${label}`} type="number" min={0} step={0.01} className="text-right tabular-nums" value={v.weight_kg > 0 ? String(v.weight_kg) : ""} placeholder={productWeight > 0 ? String(productWeight) : "—"}
+                    <div className="relative min-w-0">
+                      <CellInput id={id} aria-label={`Weight (kg) for ${label}`} type="number" min={0} step={0.01} className={cn("text-right tabular-nums", weight === "inherited" && "pr-7 text-muted-foreground")} value={v.weight_kg > 0 ? String(v.weight_kg) : ""} placeholder={productWeight > 0 ? String(productWeight) : "—"}
                         onChange={(w) => update(key, { weight_kg: Math.max(0, Number(w) || 0) })} />
-                      {weight === "inherited" && <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-muted-foreground" title={`No weight is entered for this variant, so shipping uses the product weight of ${productWeight} kg.`}><Link2 className="size-3 shrink-0" />Using product weight</p>}
+                      {weight === "inherited" && <Popover><PopoverTrigger asChild><button type="button" className="absolute right-1 top-1.5 rounded p-1 text-muted-foreground" aria-label={`Inherited weight for ${label}: ${productWeight} kg`} title={`Using product weight (${productWeight} kg). Enter a weight to override.`}><Link2 className="size-3" /></button></PopoverTrigger><PopoverContent className="w-64 text-sm">Shipping uses the product weight of {productWeight} kg. Enter a positive weight for this variant to override it. Clear it or enter zero to inherit again.</PopoverContent></Popover>}
                       {weight === "missing" && <p className="mt-0.5 flex items-center gap-1 text-[11px] text-destructive"><AlertTriangle className="size-3 shrink-0" />No weight</p>}
                     </div>
                   );
@@ -354,7 +355,7 @@ export function VariantTable(props: VariantTableProps) {
                 onDrop={() => { const from = keys.indexOf(dragKey.current ?? ""); dragKey.current = null; if (from >= 0) move(from, i); }}>
                 <div role="row" aria-label={label} className="grid grid-cols-[auto_auto_60px_minmax(0,1fr)_auto] items-center gap-2 px-2 py-1 md:min-h-[68px] md:grid-cols-(--variant-cols)">
                   <Checkbox aria-label={`Select ${label}`} checked={selected.has(key)} onCheckedChange={(on) => { const next = new Set(selected); if (on) next.add(key); else next.delete(key); setSelected(next); }} />
-                  <span draggable onDragStart={() => { dragKey.current = key; }} onDragEnd={() => { dragKey.current = null; }} className="hidden cursor-grab text-muted-foreground md:block" title="Drag to reorder" aria-hidden><GripVertical className="size-4" /></span>
+                  <button type="button" draggable onDragStart={(e) => { dragKey.current = key; e.dataTransfer.setData("text/plain", key); e.dataTransfer.effectAllowed = "move"; }} onDragEnd={() => { dragKey.current = null; }} className="hidden cursor-grab text-muted-foreground md:block" title="Drag to reorder" aria-label={`Drag to reorder ${label}`}><GripVertical className="size-4" /></button>
                   <Button type="button" variant="ghost" size="icon" className="size-7" aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} details for ${label}`} onClick={() => setExpanded(open ? null : key)}>{open ? <ChevronDown /> : <ChevronRight />}</Button>
                   {columns.map((c) => <div key={c} className={cn("min-w-0", c !== "image" && "hidden md:block")}>{field(c)}</div>)}
                   {!columns.includes("image") && <div className="md:hidden">{field("image")}</div>}

@@ -50,7 +50,7 @@ const STOCK_TONE: Record<string, string> = {
   archived: "text-muted-foreground",
 };
 
-export type QuickPatch = { price?: number; sale_price?: number | null; stock?: number };
+export type QuickPatch = { price?: number; sale_price?: number | null };
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, {
@@ -242,27 +242,14 @@ const Row = memo(function Row({
               className="h-8 w-28"
             />
           </label>
-          {p.variants.length === 0 && (
-            <label className="text-xs">
-              <span className="mb-1 block text-muted-foreground">Stock</span>
-              <Input
-                type="number"
-                min={0}
-                step={stockUnit === "metre" ? 0.1 : 1}
-                value={quick.stock}
-                onChange={(e) => setQuick({ ...quick, stock: e.target.value })}
-                className="h-8 w-24"
-              />
-            </label>
-          )}
+          <Button size="sm" variant="outline" onClick={() => { setQuick(null); onEdit(p); }}>Open product for stock by location</Button>
+
           <Button
             size="sm"
             onClick={() => {
               onQuickSave(p, {
                 price: Math.max(0, Number(quick.price) || 0),
-                ...(p.variants.length
-                  ? {}
-                  : { stock: Math.max(0, Number(quick.stock) || 0) }),
+
               });
               setQuick(null);
             }}

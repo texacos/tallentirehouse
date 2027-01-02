@@ -130,8 +130,8 @@ export function BulkBar({
             <DropdownMenuItem onClick={() => setPending({ kind: "price" })}>
               Update price…
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setPending({ kind: "inventory" })}>
-              Adjust inventory…
+            <DropdownMenuItem disabled>
+              Stock: open a product to adjust by location
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setPending({ kind: "category" })}>
               Move to category…
@@ -153,14 +153,7 @@ export function BulkBar({
           variant="outline"
           size="sm"
           disabled={busy}
-          onClick={() =>
-            setPending({
-              kind: "confirm",
-              action: { type: "duplicate" },
-              title: `Duplicate ${count} product${count === 1 ? "" : "s"}?`,
-              body: "Copies are created as drafts with a “-copy” slug.",
-            })
-          }
+          onClick={() => onRun({ type: "duplicate" })}
         >
           <Copy /> Duplicate
         </Button>

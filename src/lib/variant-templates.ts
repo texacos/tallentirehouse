@@ -10,7 +10,7 @@ export const templateRowSchema = z.object({
   colour: z.string().trim().max(60).default(""),
   material: z.string().trim().max(60).default(""),
   sku_suffix: suffix.default(""),
-  price: z.coerce.number().min(0).max(1_000_000).nullable().default(null),
+  price: z.preprocess(v => typeof v === "string" && !v.trim() ? null : v, z.coerce.number().min(0).max(1_000_000).nullable().default(null)),
   weight_kg: z.coerce.number().min(0).max(1000).nullable().default(null),
 });
 

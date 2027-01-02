@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { transferProductStock } from "@/lib/product-inventory.functions";
 import { adminAdjustVariantStock } from "@/lib/variant-admin.functions";
-import { validTransferQuantity } from "@/lib/inventory-transfer";
+import { validTransferQuantity, suggestedTransferSource, transferableStock } from "@/lib/inventory-transfer";
 import { formatStockQuantity } from "@/lib/stock-quantity";
 
 export type StockVariant = {
@@ -17,7 +17,7 @@ export type StockVariant = {
   sku: string;
   size: string;
   unit: string;
-  levels: Array<{ code: string; name: string; onHand: number; reserved: number; damaged: number }>;
+  levels: Array<{ code: string; name: string; onHand: number; reserved: number; damaged: number; held?: number }>;
   onHand: number;
   held: number;
   available: number;
@@ -38,7 +38,9 @@ export function VariantStockPanel({
   const client = useQueryClient();
   const transferFn = useServerFn(transferProductStock);
   const adjustFn = useServerFn(adminAdjustVariantStock);
-  const [from, setFrom] = useState<"STUDIO" | "SHOP">("STUDIO");
+  const transferable = (code: string) => variant.levels.filter(l => l.code === code).reduce((n, l) => n + transferableStock(l), 0);
+  const [chosenFrom, setFrom] = useState<"STUDIO" | "SHOP" | null>(null);
+  const from = chosenFrom ?? suggestedTransferSource(transferable("STUDIO"), transferable("SHOP"));
   const [moveQty, setMoveQty] = useState("");
   const [location, setLocation] = useState(locations[0]?.code ?? "SHOP");
   const [count, setCount] = useState("");
@@ -46,7 +48,7 @@ export function VariantStockPanel({
   const fmt = (n: number) => `${formatStockQuantity(n, variant.unit)}${variant.unit === "metre" ? " m" : ""}`;
   const level = (code: string) => variant.levels.find((l) => l.code === code) ?? { code, name: "", onHand: 0, reserved: 0, damaged: 0 };
   const source = level(from);
-  const movable = Math.max(0, source.onHand - source.reserved - source.damaged);
+  const movable = transferableStock(source);
   const refresh = async () => {
     await client.invalidateQueries({ queryKey: ["product-inventory"] });
     await client.invalidateQueries({ queryKey: ["till-catalog"] });
@@ -54,7 +56,7 @@ export function VariantStockPanel({
   };
   const transfer = useMutation({
     mutationFn: () => transferFn({ data: { variantId: variant.id, from, quantity: Number(moveQty) } }),
-    onSuccess: async () => { setMoveQty(""); await refresh(); toast.success("Stock transferred"); },
+    onSuccess: async () => { setFrom(from); setMoveQty(""); await refresh(); toast.success("Stock transferred"); },
     onError: (e) => toast.error(e.message),
   });
   const adjust = useMutation({

@@ -49,7 +49,8 @@ import { ProductInventory } from "@/components/admin/products/ProductInventory";
 import { VariantTable } from "@/components/admin/products/variants/VariantTable";
 import { ApplyTemplateDialog, useVariantTemplates } from "@/components/admin/products/variants/VariantTemplates";
 import { newKey, variantLabel } from "@/components/admin/products/variants/draft";
-import { adminRegenerateSku, adminSkuRegenerationPreview, adminSuggestSku } from "@/lib/variant-admin.functions";
+import { adminRegenerateSku, adminSkuRegenerationPreview, adminSuggestSku, adminVariantOverview } from "@/lib/variant-admin.functions";
+import { variantPriceWarnings, publicationPriceReviewNeeded } from "@/lib/product-duplication";
 import { templatesForCategories } from "@/lib/variant-rules";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -91,6 +92,7 @@ function Field({
 
 export function ProductEditor({
   initial,
+  draft,
   onClose,
   onSaved,
   className,
@@ -98,6 +100,7 @@ export function ProductEditor({
   focusedVariant,
 }: {
   initial: AdminProduct | null;
+  draft?: AdminProductValues | undefined;
   onClose: () => void;
   onSaved: (values: AdminProductValues) => void;
   className?: string;
@@ -105,17 +108,20 @@ export function ProductEditor({
   focusedVariant?: string;
 }) {
   const [tab,setTab]=useState(["general","inventory","pricing","shipping","images","variants","seo","history"].includes(initialTab??"")?initialTab!:"general");
-  const [values, setValues] = useState<AdminProductValues>(() => toValues(initial));
+  const [values, setValues] = useState<AdminProductValues>(() => draft ?? toValues(initial));
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirty] = useState(!!draft);
   const [autosave, setAutosave] = useState(!!initial);
   const [lastSaved, setLastSaved] = useState<string | null>(null);
-  const [slugTouched, setSlugTouched] = useState(!!initial);
+  const [slugTouched, setSlugTouched] = useState(!!initial || !!draft);
   const save = useSaveProduct();
   const bulk = useBulkAction();
   const revisions = useRevisions(initial?.id ?? null);
   const categoryTree = useCategoryTree();
   const { categories: CATEGORIES } = categoryTree;
+  const readInventory = useServerFn(adminVariantOverview);
+  const simpleInventory = useQuery({ queryKey: ["product-inventory", initial?.id, "variant-overview"], queryFn: () => readInventory({ data: { productId: initial!.id } }), enabled: !!initial && values.variants.length === 0 });
+  const physicalSimpleStock = simpleInventory.data?.variants.filter(v => v.isActive).reduce((n, v) => n + v.onHand, 0);
 
   const patch = useCallback((p: Partial<AdminProductValues>) => {
     setValues((v) => ({ ...v, ...p }));
@@ -134,8 +140,10 @@ export function ProductEditor({
     );
   }, [values.variants, savedSkus]);
 
+  const [zeroPriceConfirm, setZeroPriceConfirm] = useState<{ warnings: string[]; renamesConfirmed: boolean } | null>(null);
+  const [lastPriceValues, setLastPriceValues] = useState<AdminProductValues | null>(() => initial ? toValues(initial) : null);
   const commit = useCallback(
-    async (silent = false, confirmed = false) => {
+    async (silent = false, confirmed = false, zeroConfirmed = false) => {
       const renames = (values.variants ?? [])
         .filter((v) => v.original_sku && v.sku.trim() && v.sku.trim().toUpperCase() !== v.original_sku.toUpperCase())
         .map((v) => ({ label: variantLabel(v), from: v.original_sku!, to: v.sku.trim() }));
@@ -149,9 +157,15 @@ export function ProductEditor({
         if (!silent) setRenameConfirm(renames);
         return false;
       }
+      const priceWarnings = variantPriceWarnings(values);
+      if (publicationPriceReviewNeeded(values, lastPriceValues) && priceWarnings.length && !zeroConfirmed) {
+        if (!silent) setZeroPriceConfirm({ warnings: priceWarnings, renamesConfirmed: confirmed });
+        return false;
+      }
       const parsed = adminProductSchema.safeParse({
         ...values,
         ...(renames.length ? { confirm_sku_changes: true } : {}),
+        ...(zeroConfirmed ? { confirm_zero_prices: true } : {}),
         location: productLocationValue(values.location, defaultProductLocation(values.categories, CATEGORIES)),
       });
       if (!parsed.success) {
@@ -185,6 +199,7 @@ export function ProductEditor({
       try {
         const saved = await save.mutateAsync(parsed.data);
         setDirty(false);
+        setLastPriceValues(saved);
         setLastSaved(new Date().toLocaleTimeString());
         // The server assigns the SKU of a new product and of new variants; saved ones come back unchanged.
         const sent = parsed.data.variants;
@@ -212,7 +227,7 @@ export function ProductEditor({
         return false;
       }
     },
-    [values, save, onSaved, CATEGORIES],
+    [values, save, onSaved, CATEGORIES, lastPriceValues],
   );
 
   // Autosave (existing products only)
@@ -558,6 +573,7 @@ export function ProductEditor({
           </DialogContent>
         </Dialog>
       )}
+      {zeroPriceConfirm && <Dialog open onOpenChange={o => { if (!o) setZeroPriceConfirm(null); }}><DialogContent><DialogHeader><DialogTitle>Review variant prices before publishing</DialogTitle><DialogDescription>Zero-priced variants are intentionally free. Missing prices must be entered before publishing.</DialogDescription></DialogHeader><ul className="space-y-1 text-sm">{zeroPriceConfirm.warnings.map(x => <li key={x}>{x}</li>)}</ul><div className="flex justify-end gap-2"><Button variant="outline" onClick={() => { setZeroPriceConfirm(null); setTab("variants"); }}>Review prices</Button><Button disabled={values.variants.some(v => v.attributes["price_source"] === "missing")} onClick={() => { setZeroPriceConfirm(null); void commit(false, zeroPriceConfirm.renamesConfirmed, true); }}>Confirm intentionally zero-priced variants</Button></div></DialogContent></Dialog>}
       <Tabs value={tab} onValueChange={setTab} className="px-5 py-4">
         <TabsList className="flex flex-wrap">
           <TabsTrigger value="general">General</TabsTrigger>
@@ -863,16 +879,17 @@ export function ProductEditor({
           ) : (
             <Field
               label="Stock"
-              hint={simpleStockUnit === "metre" ? "Metres on hand" : "Whole units on hand"}
+              hint={initial ? "Read-only physical total. Use Stock by location below to correct a count or transfer stock." : simpleStockUnit === "metre" ? "Metres on hand" : "Whole units on hand"}
               htmlFor="p-stock"
               error={errors.stock}
             >
               <Input
                 id="p-stock"
+                readOnly={!!initial || !!draft}
                 type="number"
                 min={0}
                 step={simpleStockUnit === "metre" ? 0.1 : 1}
-                value={values.stock}
+                value={initial ? physicalSimpleStock ?? values.stock : values.stock}
                 onChange={(e) => patch({ stock: Number(e.target.value) })}
               />
             </Field>

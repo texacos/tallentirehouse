@@ -66,15 +66,21 @@ export const adminVariantOverview = createServerFn({ method: "POST" })
         .select("id,sku,size,colour,material,price_usd,weight_kg,image,unit,is_active,is_default,label_reprint_needed,label_printed_at,inventory_levels(on_hand,reserved,damaged,locations(code,name))")
         .eq("product_id", data.productId).order("sort_order").limit(500),
       db.from("locations").select("code,name").eq("is_active", true).order("code"),
-      db.from("stock_holds").select("variant_id,quantity,product_variants!inner(product_id)").eq("product_variants.product_id", data.productId).gt("expires_at", new Date().toISOString()).limit(1000),
+      db.from("stock_holds").select("variant_id,quantity,locations(code),product_variants!inner(product_id)").eq("product_variants.product_id", data.productId).gt("expires_at", new Date().toISOString()).limit(1000),
     ]);
     if (variants.error || locations.error || holds.error) throw new Error("Could not load variant stock.");
     const held = new Map<string, number>();
-    for (const h of (holds.data ?? []) as Array<{ variant_id: string; quantity: number }>) held.set(h.variant_id, (held.get(h.variant_id) ?? 0) + Number(h.quantity));
+    const heldAt = new Map<string, number>();
+    for (const h of (holds.data ?? []) as unknown as Array<{ variant_id: string; quantity: number; locations: { code: string } | Array<{ code: string }> | null }>) {
+      held.set(h.variant_id, (held.get(h.variant_id) ?? 0) + Number(h.quantity));
+      const location = Array.isArray(h.locations) ? h.locations[0] : h.locations;
+      const key = `${h.variant_id}:${location?.code ?? ""}`;
+      heldAt.set(key, (heldAt.get(key) ?? 0) + Number(h.quantity));
+    }
     return {
       locations: (locations.data ?? []) as Array<{ code: string; name: string }>,
       variants: ((variants.data ?? []) as unknown as Array<Record<string, unknown>>).map((v) => {
-        const levels = levelOf((v["inventory_levels"] ?? []) as never);
+        const levels = levelOf((v["inventory_levels"] ?? []) as never).map(l => ({ ...l, held: heldAt.get(`${String(v["id"])}:${l.code}`) ?? 0 }));
         const onHand = levels.reduce((n, l) => n + l.onHand, 0);
         const heldQty = held.get(String(v["id"])) ?? 0;
         return {

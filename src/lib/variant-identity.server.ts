@@ -137,7 +137,7 @@ export async function renameVariantRows(db: Db, productId: string, renames: Arra
   await db.from("variant_barcode_aliases").delete().like("code", `${like(TEMP_SKU_PREFIX)}%`);
 }
 
-const TRANSIENT = ["original_sku", "reactivate", "key"] as const;
+const TRANSIENT = ["original_sku", "reactivate", "key", "duplicate_suffix"] as const;
 
 /**
  * The single path every product save uses for variants. Returns the list to store.

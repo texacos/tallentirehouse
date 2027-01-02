@@ -519,6 +519,20 @@
       "when": 1798876475775,
       "tag": "0073_variant_templates_abbreviations_till_order",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1798878834035,
+      "tag": "0074_simple_product_authoritative_inventory",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798879979660,
+      "tag": "0075_stock_transfers_respect_checkout_holds",
+      "breakpoints": true
     }
   ]
 }

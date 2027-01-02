@@ -36,6 +36,7 @@ export const adminVariantSchema = z.object({
   original_sku: z.string().trim().max(60).optional(),
   reactivate: z.boolean().optional(),
   key: z.string().max(40).optional(),
+  duplicate_suffix: z.string().max(60).optional(),
 });
 export type AdminVariant = z.infer<typeof adminVariantSchema>;
 
@@ -91,6 +92,8 @@ export const adminProductSchema = z.object({
   published_at: z.string().nullable().default(null),
   /** Set only after the administrator confirmed a preview of saved SKU changes. */
   confirm_sku_changes: z.boolean().optional(),
+  confirm_zero_prices: z.boolean().optional(),
+  duplication_draft: z.boolean().optional(),
 });
 export type AdminProductInput = z.input<typeof adminProductSchema>;
 export type AdminProductValues = z.infer<typeof adminProductSchema>;
