@@ -1,8 +1,8 @@
 # Payment finalisation and inventory consistency — revised plan
 
-Architecture accepted in principle only. No implementation, provider creation, publishing, configuration, emails, transactions or historical changes authorised. Preserve pricing/weights/exact variants, CSV/design, Media Library, sequential uploads and all holds. POS payment-stage holds remain separately reviewable.
+Architecture accepted only in principle. No implementation, provider creation, publishing/configuration, emails, transactions or historical changes. Preserve pricing/weights/variants/CSV/design/Media Library, sequential uploads/all holds. POS holds separately reviewable.
 
-Confirmed code defects: D1/T2 skip Paid recovery/unchecked writes; D3/D4 ignore holds/permit negative online stock; payment verification lacks amount/currency/account/signature/IP checks; D2 duplicates/misconfigured sends. P0/High. T1 checkout identity P1/High; D5 alert uniqueness/recovery and T3 POS duplicate messages P1/Medium. Not reproduced incidents; retain one-deduction guard. August explanation accepted: no further investigation/repair.
+P0/High: D1/T2 recovery/unchecked saves, D3/D4 hold-blind posting/negative stock, verification gaps, D2 duplicate/misconfigured sends. P1: T1 identity High; D5 alert/T3 POS messages Medium. Code findings, not reproduced incidents. Preserve deduction guard. August explanation accepted, no further investigation/repair.
 
 ## Reservation lifecycle
 
@@ -16,11 +16,11 @@ Confirmed code defects: D1/T2 skip Paid recovery/unchecked writes; D3/D4 ignore 
 | Completed awaiting settlement | Protect until consumption/paid-exception resolution. |
 | Temporary/extended outage | Protect/retry/escalate; never timeout-only release. |
 
-Recheck on event/return/expiry, then delays 1/2/5/10/15 minutes, then hourly episodes; respect retry-after. Unknown creation/paid exception visible immediately; warn 15 minutes overdue, prominent escalation at 60 minutes, daily unresolved review. Proposed intervals.
+Proposed rechecks: event/return/expiry, then 1/2/5/10/15-minute delays, then hourly; respect retry-after. Immediate unknown/paid-exception attention, 15-minute overdue warning, 60-minute escalation/daily review.
 
 Admin compares Ziina identity/merchant/amount/currency/reference/tender evidence; audits reason/action. Proven unpaid releases, paid allocates/remains exception; uncertainty cannot be falsely resolved. No auto-refund/charge.
 
-One active chargeable attempt per shopper context; tabs/retries reuse, changed baskets cannot multiply unresolved holds. Safe resolution allows intentional new purchase. No IP/email-wide block: shared internet/repeat customers independent. New devices/cookies bypass context deduplication; global abuse protection unproven. Custom limits need separate approval.
+One active chargeable attempt/context: tabs/retries reuse; changed baskets cannot multiply unresolved holds. Safe resolution permits new purchase. No IP/email-wide block; shared internet/repeat customers independent. New cookies/devices bypass deduplication; global abuse protection unproven, custom limits need approval.
 
 ## Paid multi-line shortage
 
@@ -63,13 +63,13 @@ Both fit; alternative 4× idle starts, not necessarily 4× cost. Event/deadline 
 
 SDK limits: step default 2/max10 minutes; 128 MB; result1MiB/input2MiB; recommend <~1,000 operations, not hard cap. Default one attempt; maxAttempts includes first, fixed/exponential retry. Global retry/run-duration cap unknown. Event/approval waits1minute–365days; sleep lifetime SLA unconfirmed. API start/read/cancel/deliver100each/second/project.
 
-Published runs retain original version across deployment; preserve old helpers while open. Preview save cancels runs. Retention SLA unknown. Commit responsibility before start; expired leases/bounded recovery generations reclaim failed/missing runs idempotently. Limits/outages retain evidence/holds, resume after service/budget restoration, never bypass quota.
+Published runs retain version/old helpers across deployments; preview saves cancel. Retention SLA unknown. Commit responsibility before start; expired leases/bounded generations reclaim missing/failed work. Limits/outages retain holds/evidence, resume after service/budget restoration, never bypass quotas.
 
 Evidence: CLI/project allowance; SDK workflows/steps/runs-api/durable-operations docs; email README/types/managed guides. Provider [create](https://docs.ziina.com/api-reference/payment-intent/create), [get](https://docs.ziina.com/api-reference/payment-intent/get), [webhook](https://docs.ziina.com/api-reference/webhook). Unknown capabilities remain Phase 0 gates.
 
-## Compact independent health
+## Independent health
 
-Admin read-only health computes last successful recovery, overdue execution, oldest critical task, unresolved payments/reservations and failed notifications from Cloud, without workflow execution. Proposed overdue: hourly 75 minutes; 15-minute 30 minutes. Include failed/unstarted run, expired lease/start error. Platform-recorded workflow failure health adds independent signal. When app/Cloud/admin unavailable, no autonomous alert guarantee; external monitoring needs separate approval.
+Admin read-only view derives last recovery/overdue heartbeat, oldest critical task, unresolved payments/holds and failed notifications from Cloud, independently of workflow execution. Proposed overdue: hourly75min/15-minute30min; show failed/unstarted run/lease/start error. Platform failure health adds signal. No autonomous alert guarantee when app/Cloud unavailable; external monitoring needs approval.
 
 ## Phases and evidence gates
 
@@ -86,7 +86,7 @@ Each phase needs separate permission, scope diff, tests/state evidence, unchange
 | 6 | Full isolated acceptance, no commercial changes | Prior phases; all cases/fingerprints pass; clean exact fixtures, failures block release. |
 | 7 | Separately approved configuration/activation/checks | All gates; merchant/sender/webhook/IP/workflow monitored rollout; stop checkout, continue recovery. |
 
-Attention Required: order/time/verified payment/inventory/both email states/reason/action, prominent only unresolved. Admin recheck/retry/location review/reasoned resolution audited; no false financial states/POS personal-data access.
+Attention Required shows order/time/payment/inventory/both emails/reason/action only prominently when unresolved. Admin recheck/retry/location review/resolution audited, no false financial states/POS personal-data access.
 
 Settlement: separately committed Ziina evidence; locked full ledger/deduction/hold-consumption/follow-up transaction or paid exception. Check writes; resume incomplete, never regress Paid. Two successful payments both recorded, only one deduction/fulfilment; prominent audited extra-payment exception, no auto-refund/charge.
 
@@ -98,4 +98,4 @@ Retain original races/repeated/out-of-order events, payment/stock/line write fau
 
 Add expiry/extended provider outage, never-start/stopped recovery, checkout/settlement deployments, two tabs/lost intent response, two successes/one order, multi-line shortage, POS card race/refresh, email acceptance/save failure, allowance/execution refusal.
 
-Real concurrent isolated operations where practical, simulations/Ziina test mode; show order/payment/inventory/hold/ledger/task counts/states, messages/permissions and baseline reconciliation. No real charge/refund/PIN change/old-order modification/external email. Separate configuration/publish/activation/post-activation approval. Ziina registration overwrites account URL: never redirect live notifications to development. All gates before real payments.
+Concurrent isolated operations where practical, simulations/Ziina test mode; demonstrate order/payment/stock/hold/ledger/task states/counts, messages/permissions/baseline. No real charge/refund/PIN change/old-order edit/external email. Separate config/publish/activation/post-check approval; Ziina registration overwrites URL, never redirect live to development. All gates before real payments.
