@@ -1,4 +1,4 @@
-# Phase 0A — read-only readiness report
+# Phase 0A — readiness report
 
 2 January2027. Phase0A completed: source/docs/package/workspace/Cloud reads and published configuration GET. No implementation/install/upgrade/payment creation/transaction/webhook/email/publish/repair. Designs/holds retained; preferred15-minute catch-up; August closed.
 
