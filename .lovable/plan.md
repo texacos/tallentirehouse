@@ -1,110 +1,119 @@
-# Automatic product pricing and shipping weight for variants
+# Payment finalisation, inventory consistency and checkout reliability
 
-## Scope and approval
+## Approval boundary
 
-Add independent Automatic/Manual price and weight modes for genuine variants, reusing the existing editor, CSV, inventory and Media Library. No app or database changes have been made.
+Resolve payment recording/recovery and shared stock safety before live customer payments. Planning is read-only; approval permits implementation, not live payment activation, webhook re-registration, external email tests or historical repairs. Product pricing/weights/identities, CSV, website design and Media Library remain unchanged. Sequential uploads and all Media Library holds remain in force.
 
-Simple products and historical transactions stay unchanged. Existing variant products require reviewed mode transitions. Media Steps 2A/2B, Phase 6, consolidation and automatic deletion stay on hold; uploads stay sequential.
+## Confirmed findings and priorities
 
-## Confirmed audit
+Confirmed below means established from current code/live function definitions, not reproduced financial incidents.
 
-- Prices, costs and weights are independent; no mode columns exist. Default inventory records of simple products are not genuine variants.
-- Website prices use variant regular prices; cards always show “From” and the detail heading keeps the minimum after selection. Public data omits sale/backorder/tracking fields.
-- Basket/checkout match by size, so same-size colours can be confused. Checkout substitutes parent price for an absent variant price.
-- Till/labels use genuine variant regular prices; parent sale prices apply only to simple variants. No variant-sale field exists; till discounts are separate.
-- Weight inheritance exists; template/generator parent-price defaults risk circular pricing.
-- Sync substitutes parent price/weight for absent variant values. Administrators can directly update products; sync/direct writes need safeguards.
+| Issue | Evidence and correction | Priority |
+|---|---|---|
+| D1/T2: paid but incomplete | `settleOrder` stops at Paid; stock errors are logged, not propagated. Several line/payment/link saves are unchecked. Persist verified payment separately; check every write and resume unfinished settlement. | P0 / High |
+| D3/D4: stock commitments conflict | POS final posting ignores online holds; online deduction ignores other orders’ holds and deliberately creates negative stock on shortage. Correct both locked posting paths, not only expiry. | P0 / High |
+| Payment verification/authentication | Authoritative Ziina reread exists, but amount/currency/account comparison and webhook signature/IP verification do not. Add verified bindings and authenticated intake. | P0 / High |
+| D2 / confirmation connection | Stale snapshots can duplicate sends. Order sending requires an absent Resend secret; managed sender is active. Use independent managed customer/internal sends. | P0 / High readiness blocker |
+| T1: repeated checkout | No persistent server attempt identity or unique payment-intent index. Use owned attempts, atomic preparation and safe creation recovery. | P1 / High |
+| D5: threshold alert | Read-then-insert has no period uniqueness; failed sending can suppress the year. Separate unique detection from delivery. | P1 / Medium |
+| T3: duplicate POS result | Unique sale ID protects posting, but simultaneous duplicates/response loss can show failure. Retrieve the original result under the existing till authority. | P1 / Medium |
+| T4: historical test | August paid test has `stock_applied=true`, no online movement and no matching current product. Earliest surviving variants/ledger are 2 December; stock-posting migration was committed 3 December. Likely predates this ledger, not proof of its historical cause. | Read-only / Low |
 
-## Existing-product comparison — 2 January 2027
+Three existing website orders are tests; no current negative stock. These limited records do not establish absence of past incidents. Repeat stock deduction is already transactionally guarded; preserve it. T1/T2/T3 failure circumstances need isolated reproduction, not claims of observed damage.
 
-Seven genuine variants are active, with no missing prices. Zero weights inherit.
+## 1. Provider contract and baseline gate
 
-| Product / parent SKU | Parent USD | Variant USD range | Parent kg | Max explicit kg | Missing price / weight | Recommendation |
-| --- | ---: | ---: | ---: | ---: | --- | --- |
-| Esme Dress, Fine Check - Charcoal / WD-FC-C-1 | 120.00 | 115.00–115.00 | 0.50 | None | 0 / 2 | USD115.00; retain 0.50kg and warn |
-| Feather Cushion - Fuchsia Red / CC-F-FR-15 | 0.00 | 38.00–45.00 | 0.25 | 0.25 | 0 / 0 | USD38.00 / 0.25kg |
-| Small Stem Travel Purse – Vetiver / TP-SS-V-1 | 21.50 | 21.50–28.00 | 0.11 | 0.11 | 0 / 0 | USD21.50 / 0.11kg |
+Reuse Ziina’s current API-v2 Payment Intent service, private server key and authoritative GET. Current official specifications confirm `expiry` as a future Unix-millisecond string, `account_id`, amount/currency, and completed/processing states. Webhooks document three retries after a non-OK response, raw-body SHA-256 HMAC in `X-Hmac-Signature`, and source-IP restrictions.
 
-- Esme is visible and already charges USD115.00 per variant. Remove “From”; preview parent-margin effects. Cost remains USD23.00.
-- Feather stays hidden. Live weights: 0.17/0.25/0.17kg; fixture third weight: 0.19kg.
-- Purse stays hidden: Small unavailable, Large three at USD28.00. If enabled, show USD28.00 without “From”; stored minimum USD21.50. Cost USD7.17 unchanged.
-- No parent sale prices; migration requires approval.
+Before implementing provider-dependent logic:
+- Confirm merchant account identity independently with the administrator and bind it to saved attempts/environment. Do not assume the OAuth-only account endpoint works with the existing API key.
+- Resolve documentation inconsistency: response describes client-generated `operation_id` reuse, but the create request schema omits it. Prove supported creation retries in test mode before relying on it; no blind repeated POST after an uncertain outcome.
+- Verify expiry precision/enforcement and pending-at-expiry semantics in test mode. Do not infer terminal failure solely from a clock or redirect.
+- Establish a trusted original-IP source on the hosted platform; spoofable forwarded headers are insufficient. Official IP compliance is a live-release gate, not an invented header rule.
+- Record fingerprints/counts of existing commercial, inventory, media and test-order records. Do not migrate or process old pending/paid test orders automatically.
 
-## 1. Shared calculation rules
+Sources: [create](https://docs.ziina.com/api-reference/payment-intent/create), [get](https://docs.ziina.com/api-reference/payment-intent/get), [webhooks](https://docs.ziina.com/api-reference/webhook). No provider call or registration change occurred during planning.
 
-One shared contract provides editor/server values, ranges, sources and warnings.
+## 2. Persistent checkout and payment evidence
 
-**Regular price:** minimum valid active genuine-variant regular price, independent of stock/promotions. Missing/null/blank is excluded and flagged, never filled from the parent or converted to free. Zero is eligible only after explicit confirmation, persisted per variant and invalidated when pricing state changes. Existing positive prices remain explicit.
+Create a persistent checkout attempt bound to an unguessable shopper token, environment and canonical basket/customer/shipping/payment fingerprint. The browser retains the retry token; Lovable Cloud owns the attempt and its state. Concurrent retries lock the same attempt and return its saved result. Changed contents require revalidation and a new intentional attempt; completed purchases cannot be accidentally reused.
 
-With no valid price, show “No valid variant price”. Allow unfinished non-selling drafts; block publication/sale. Missing active prices trigger the established review and are rejected again in basket/checkout/till, never replaced by the parent minimum.
+One database transaction saves the order, exact variant-ID lines, immutable server-calculated prices/weights/totals, attempt binding and 15-minute location holds. Validate line count/quantity totals and reservation completeness. Failures roll back everything and never initiate payment.
 
-**Weight:** maximum finite positive explicit active variant weight. Inherited weights never participate or get stored into variant fields. Zero/missing dynamically inherits effective parent weight. With no explicit sources, retain a valid prior fallback, identify it as retained, warn and allow Manual mode. Never reset a valid weight to zero or represent an unverified new-product default as a calculated source. Warn if no valid source/fallback exists.
+Persist creation state and any supported provider retry identity before calling Ziina. Save and check the returned intent/link binding before redirecting. A timeout or failed binding becomes “payment creation uncertain”; recover by supported identity lookup/retry or authorised investigation, never a second independently chargeable session. Do not change an already-created session’s amount or deadline.
 
-Preserve existing precision, conversion and rounding.
+Authoritative verification compares saved intent/operation identity where supported, expected independently verified merchant, presentment amount in minor units, currency and environment. Wallet FX settlement amounts are not compared with USD checkout totals. Mismatches retain evidence as an exception, not a successful shop settlement.
 
-## 2. Editor, modes and reviewed migration
+## 3. Durable, resumable settlement
 
-- Pricing: Automatic — Lowest variant price / Manual — Set product price. Automatic is read-only with range, source, indicator and explanation. Manual preserves chosen parent values through variant edits, warns about range differences and never changes selected-variant charges.
-- Shipping: Automatic — Heaviest variant weight / Manual — Set product weight. Show source, inherited count and retained/missing-source warnings; reuse existing inheritance explanations.
-- Recalculate immediately for add/edit/remove/deactivate/reactivate, generation, templates, bulk variant edits and duplication.
-- Independent modes: Manual retains current value; Automatic recalculates. Neither edits variant fields.
-- Existing-mode transitions require confirmed before/after previews of sources, missing values, inheritance and margins; no silent autosave.
+```text
+Return / authenticated webhook / recovery / administrator recheck
+  → authoritative Ziina read
+  → durable verified payment evidence + reconciliation responsibility
+  → locked local settlement
+      → fully allocated: ledger + inventory + consume holds + follow-up responsibility
+      → shortage: paid exception, no stock deduction or fulfilment promise
+  → independent customer acknowledgement / internal notice / threshold evaluation
+```
 
-## 3. Templates, generator and copies
+Separate external payment truth from inventory, fulfilment and notification states. Commit verified success before stock work so allocation failure cannot erase it. A database outage cannot be made atomic with Ziina: return a retryable error, preserve provider recovery identity, and recover from Ziina later; never acknowledge success without durable responsibility.
 
-- Automatic mode leaves unspecified prices missing. Offer explicit Apply common price or individual completion; never copy the calculated minimum automatically.
-- Manual/legacy template use of parent price becomes an explicit reviewed choice.
-- Explicit template values calculate parent values; remove competing heaviest-weight instructions.
-- New variant products default automatic. Copies retain source modes, recalculate automatic values, stay hidden/unsaved with zero stock, new identities and optional shared photos.
+One unique successful evidence record per provider payment identity. Lock order/attempt and relevant stock in a consistent order; claim settlement once. Fully validate every line before any deduction. Inventory ledger, stock-applied flag, hold consumption and durable follow-up responsibility commit together. On shortage, commit a paid/attention exception without partial depletion, negative stock or borrowing another hold. On infrastructure failure, retain paid evidence and retry responsibility. No automatic refunds or extra charges.
 
-## 4. Storefront and selected-variant safety
+Repeated calls read current state and finish only outstanding operations. Completed payment never regresses on stale events. Unexpected additional payments for one order remain separately visible and do not repeat fulfilment or deduction. Financial fields cannot be manually falsified through ordinary administrator edits.
 
-Share price/availability summaries across listings, search, related items, cards, details and previews.
+## 4. Reservation lifecycle and shared availability
 
-- Different currently purchasable selling prices: “From $38.00”. Identical prices or one purchasable price: ordinary price.
-- Exclude inactive, missing-price and unavailable variants; respect publication, locations, holds, stock tracking and backorders. Never advertise backorders checkout cannot actually accept.
-- None purchasable: retain valid price information and out-of-stock status, never artificial zero.
-- Before selection show starting price; afterward show selected price. Remove implicit first selection. Never advertise manual parent price instead of variant price.
-- Load availability flags; preserve Shop-only till eligibility.
+Use one server deadline: reservation creation time + 15 minutes, copied to Ziina expiry without extension. Refuse initiation when too little validity remains; obtain fresh prices/stock for a genuinely new attempt. Show discreet reservation/expiry messages and basket return, distinguishing “expired” from “payment still being checked”.
 
-**Required identity correction:** carry saved variant identity through selection/basket/checkout, not size alone. Resolve old size-only baskets only when unambiguous, otherwise require re-selection. Preserve historical orders and aliases; no historical order migration.
+A deadline ends the customer initiation window, not permission to release an unresolved commitment. Holds remain stock-protecting after that deadline until reconciliation establishes a safe outcome. At expiry, the durable per-attempt run rereads Ziina: completed settles; definitively unpaid/closed releases once; pending/uncertain retains protection and raises attention with controlled retries. Never cancel solely from local expiry. Start reconciliation around the deadline and cover processing-in-progress and delayed completion explicitly.
 
-## 5. Discounts, margins, till and shipping
+If a late verified payment has lost its original allocation, lock and check free stock excluding every other protected hold. Allocate fully only if safe; otherwise retain paid exception and acknowledge receipt without promising fulfilment. Never steal the next customer’s unit.
 
-**Preserve current promotion scope:** variants keep regular prices plus existing line/bill discounts. Parent sale prices do not discount all variants; add no variant-sale feature. Explain this in the editor. Website/till simple-product sale-price differences stay unchanged; new promotion policies need separate approval.
+Share physical, damaged, existing reserved, online-protected and sellable quantities across website, basket, holds, settlement, POS catalogue/counting, POS validation/posting, transfers and corrections. Current public catalogue omits damaged stock; correction guards omit online holds; both need alignment. Maintain Shop-only POS, Shop-then-Studio online, location eligibility and own-order hold exclusion. Availability for selling must not use an administrator’s physical-only view.
 
-- Exclude promotions from stored minimum; crossed-out comparisons must use the same variant.
-- Leave costs/sale prices untouched; keep current margin maths labelled parent-level rather than per-variant profitability.
-- Check till catalogue, barcode lookup, basket validation, posting, no-receipt refund price lookups and labels: missing-price variants must not use parent fallback. Preserve confirmed zero prices, historical receipt/refund snapshots, VAT, discounts, conversion, payment/rounding logic.
-- Shipping: selected explicit weight first, parent fallback second; rates/messages unchanged.
+Lock products, variants and location balances deterministically on every committing path. Reconcile hold state under these locks; never count one commitment twice. Transfers cannot move protected units. Stock corrections cannot silently invalidate commitments: reject unsafe reductions and require exception review, without a manual hold override.
 
-## 6. CSV compatibility
+POS shows reserved quantity, sellable Shop quantity, useful expiry/checking state and Studio availability without shopper details. Final rejection preserves tender entries and sale ID. External bank-terminal charges cannot be rolled back by the app: show authorised reconciliation guidance, never invite a second charge or auto-refund. Recover completed receipts before revalidation can reject a duplicate because stock is now gone.
 
-Add optional price_mode and weight_mode columns, accepting exactly automatic or manual.
+## 5. Reliable app emails and threshold evaluation
 
-- New variant products default automatic; blank parent values derive from valid sources. No weight source means a warning.
-- Existing omitted/blank modes preserve current modes; simple products retain existing rules.
-- Export values/modes. Automatic re-import recomputes merged variants, ignores stale parent values and previews discrepancies.
-- Manual imports use supplied values; omitted values preserve existing ones. Invalid modes are row-level errors.
-- Export missing/confirmed-zero states. Omitted variant prices preserve saved values; explicit null means unfinished.
-- Preserve filename-only matching, originals/aliases, [inherit], blank-image preservation, alt text, order, permanent SKUs/barcodes, no stock import and new-product hidden defaults.
+Reuse the active managed sender `notify.tallentirehouse.com`, existing branding/template helper and approved contact-form recipient unchanged. Add separate customer acknowledgement and fixed internal `info@tallentirehouse.com` templates. Paid exceptions use different wording from fulfilment-ready confirmation.
 
-## Technical changes
+Independent durable workflow steps use stable order/event/template/recipient-purpose keys. Track each channel separately on the order: awaiting request, provider-accepted, failed/suppressed, attempts, last error and retry outcome. One failure cannot block the other. Managed sending handles delivery/backoff; workflow retries cover failure before successful handoff with bounded exponential backoff and provider retry-after handling. No custom email queue, dispatcher or suppression infrastructure.
 
-- Add only price_mode and weight_mode product columns, constrained to automatic/manual. Existing rows receive manual metadata without numerical changes; creation paths explicitly select automatic for new genuine variants. No new pricing tables or sale fields.
-- Reuse attributes for missing/explicit prices and zero confirmation. Any non-null numeric placeholder stays marked missing, never sellable.
-- Shared TypeScript calculations cover all editor/server/import/copy paths; a database guard covers direct writes, with parity tests. Respect stock-sync bypasses and legacy values.
-- Sync preserves missing prices and unset weight. No breaking columns, stock changes, widened grants, schedules or media migrations.
-- Update all mappings/previews. Automatic parent-price edits require variant editing or Manual mode.
+Use managed idempotency and logs for reconciliation, not a promise of exactly-once inbox delivery. Retention duration is not documented; ambiguous acceptance beyond safe reconciliation must stay visible rather than blindly resending. Managed delivered/opened tracking is unavailable: never display “confirmed delivered”. Signed bounce/complaint events and logs can update order warnings; never circumvent suppression. Manual resend is authorised, audited and a new intentional logical send.
 
-## Implementation and acceptance order
+Use a unique threshold event keyed by configured UAE period and rule, with delivery separate from detection. Preserve calculation: paid non-test website order totals, including shipping, from 1 January 00:00 UAE time to evaluation; USD conversion uses saved latest rates, rounded total must exceed USD102,000. No tax/rate/period changes. Evaluate the relevant payment period on delayed recovery. Report this methodology separately for future review.
 
-1. Shared min/max, missing/zero, inactive, fallback and manual-mode tests.
-2. Compatible columns/write enforcement and sync tests without stock/identity changes.
-3. Editor, templates/generator, copies and reviewed existing-product transitions.
-4. CSV modes, stale-value warnings and filename-only round trips.
-5. Storefront summaries, selected-identity compatibility and till/label rejection checks.
-6. Isolated cushion: USD39/45/38 and 0.17/0.25/0.19kg → USD38/0.25kg; USD38→42 → USD39; 0.25→0.28 → 0.28kg. Exercise all 14 requested acceptance cases plus same-size colours, zero confirmation and no-source cases.
-7. Actual administrator browser tests, storefront previews, automated tests/build checks and security review. Till verification needs an authorised staff PIN. No real financial transactions. Reconcile products, variants, inventory, media and completed records; remove fixtures and deliver evidence plus refreshed migration comparison.
+## 6. Attention Required and secure administration
 
-Approval permits implementation, not automatic migration of existing products.
+Extend Orders compactly; emphasise only unresolved exceptions. Show order/time, verified payment, inventory and both notification states, reason and recommended action. Include uncertain creation, unresolved expiry, missing sending configuration, paid shortage/incomplete processing and failed critical tasks.
+
+Admin-only repeatable actions: Ziina recheck, safe inventory retry, notification retry, location inventory review and reasoned manual resolution. Audit actor/time/reason/before-after. Resolution cannot invent payment/stock success or bypass fulfilment safety. Preserve existing permissions; POS-only staff receive only inventory/tender-reconciliation information.
+
+## Technical changes and background operation
+
+Additive migrations: checkout attempts; immutable verified payment evidence; minimal generic settlement/recovery responsibility records; order settlement/deadline/exception and per-channel progress fields; hold lifecycle/consumption metadata; threshold period/rule uniqueness. Add appropriate unique identities, foreign keys and retry indexes. No historical backfill that changes commercial outcomes; new workflow eligibility excludes old tests.
+
+Protect new records with RLS, restricted grants and server-only financial functions. Keep authorised read access and safe ordinary order edits. Do not create separate email infrastructure. Reuse exact variant identities, append-only inventory ledger, stock posting guard, POS PIN/session checks and report maths.
+
+Use event-driven App Workflows for creation, expiry (`sleepUntil`) and recovery with idempotent run keys. Commit recovery responsibility before starting a run, so start failure is not lost. One hourly catch-up checks missed provider events and unstarted/incomplete responsibility; bounded indexed batches, no full-catalogue scans. This is 24 scheduled runs/day, 720/30-day month, within the current 20,000 allowance; event starts do not consume scheduled allowance. Published schedules start within five minutes after the hour and only after publishing. No new cron jobs.
+
+Costs: additional workflow steps, provider reads, managed sends and Cloud activity depend on actual orders/retries; no verified per-order monetary estimate is available. Hourly catch-up avoids five-minute polling that keeps Cloud active. Confirm sender readiness/key presence in both preview and published runtime before release; active domain alone does not prove an end-to-end send.
+
+## Implementation order, tests and rollback
+
+1. Baseline and provider contract gates; no live registration changes.
+2. Atomic checkout/attempt identity and durable payment evidence/recovery.
+3. Shared locked inventory, protected expiry lifecycle and paid exceptions.
+4. Managed independent emails, unique threshold evaluation and recovery workflows.
+5. Attention Required, authorised retries, customer/POS messages and receipt recovery.
+6. Automated fault/concurrency tests, browser checks, security review and baseline reconciliation.
+7. Separate release approval for publishing, live webhook signature configuration and eventual live payments. Ziina registration overwrites the account URL: never redirect it to a development endpoint.
+
+Cover every requested acceptance case with state evidence: return/webhook races; repeated/out-of-order events; interrupted payment/stock/line saves; customer/internal send failures and missing config; retry after response loss; two online and POS/online last-unit races; own hold; before-expiry payment confirmed later; processing at expiry; late payment after another sale/hold; duplicate POS; simultaneous threshold crossings; administrator retries. Assert order/payment/hold/ledger/task counts, no negative stock, no duplicated deduction, correct messages and permissions.
+
+Use genuinely concurrent isolated database operations where practical, provider simulations and Ziina test mode only. External sends remain disabled; approving this plan does not approve test emails. Any end-to-end email test requires separate explicit recipient/destination approval. No real terminal charge, refund, staff PIN change or existing-order repair. Capture fresh browser evidence and reconcile all existing commercial/media records; clean only exact fixtures.
+
+Rollback is additive and staged: disable new checkout initiation if a defect appears, retain payment evidence/holds and safe recovery, roll back presentation independently. Do not restore unsafe stock logic, delete evidence, replay financial deductions or drop schema. Investigate outstanding attempts before stopping workflows; no automatic historic stock repairs. All live-readiness gates must pass before accepting real customer payments.
