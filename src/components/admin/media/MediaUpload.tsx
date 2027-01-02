@@ -22,9 +22,9 @@ export function MediaUpload({folders,folder,initialFiles=[]}:{folders:MediaFolde
  for(const row of current.current){if(pause.current||!alive.current)break;if(row.status==='uploaded'||row.status==='reused')continue;update(row,{status:'working',message:'Checking original content before image preparation…'});
  try{
  const file=row.file;let r:{id:string;url:string;reused:boolean};
- const old=saved.get(row.path);if(old){const hash=await hashUpload(await file.arrayBuffer());if(shouldRestoreCheckpoint(old,hash)){update(row,{status:old.status,id:old.id,url:old.url,hash,message:'Completed item restored; no encoding or transfer.'});continue;}}
+ const old=saved.get(row.path);if(old){const hashStarted=performance.now();const hash=await hashUpload(await file.arrayBuffer());if(shouldRestoreCheckpoint(old,hash)){update(row,{status:old.status,id:old.id,url:old.url,hash,metrics:{checkMs:performance.now()-hashStarted,prepareMs:0,uploadMs:0,originalBytes:0,derivativeBytes:0,payloadBytes:0},message:'Completed item restored; no encoding or transfer.'});continue;}}
  let prepared;const started=performance.now();
- if(file.type.startsWith('image/')){prepared=await prepare(file,undefined,allowConflict,{resume:old,onReserved:async flight=>{await journal.save(batchKey,row.path,flight.hash,{filename:file.name,relativePath:row.path,destination:folder??'',status:'pending',lease:flight.lease,versionId:flight.versionId});}});row.hash=prepared.reuseHash;}else{row.hash=await hashUpload(await file.arrayBuffer());}
+ if(file.type.startsWith('image/')){prepared=await prepare(file,undefined,allowConflict,{resume:old,onReserved:async flight=>{saved.set(row.path,{hash:flight.hash,lease:flight.lease,versionId:flight.versionId});await journal.save(batchKey,row.path,flight.hash,{filename:file.name,relativePath:row.path,destination:folder??'',status:'pending',lease:flight.lease,versionId:flight.versionId});}});row.hash=prepared.reuseHash;}else{row.hash=await hashUpload(await file.arrayBuffer());}
  await journal.save(batchKey,row.path,row.hash!,{filename:file.name,relativePath:row.path,destination:folder??'',status:'pending',lease:prepared?.uploadLease,versionId:prepared?.uploadVersion});
  const request=prepared?{filename:file.name,relativePath:row.path,mime:prepared.master.mime,allowConflict,prepared}:{filename:file.name,relativePath:row.path,mime:file.type,allowConflict,source:encodeUploadBytes(await file.arrayBuffer())};
  const uploadStart=performance.now();r=await upload.mutateAsync({data:request});
@@ -33,7 +33,7 @@ export function MediaUpload({folders,folder,initialFiles=[]}:{folders:MediaFolde
  if(destination)await edit.mutateAsync({data:{ids:[r.id],folder:destination}});
  const status=r.reused?'reused':'uploaded';await journal.save(batchKey,row.path,row.hash!,{filename:file.name,relativePath:row.path,destination:destination??'',status,id:r.id,url:r.url,metrics,totalMs:performance.now()-started});
  update(row,{status,message:r.reused?'Complete content reused; no image transfer.':'Original saved unchanged; all required sizes verified.',id:r.id,url:r.url,metrics});
- }catch(e){const message=e instanceof Error?e.message:'Upload failed; retry safely.';update(row,{status:'failed',message});await journal.save(batchKey,row.path,row.hash??'',{filename:row.file.name,relativePath:row.path,destination:folder??'',status:'failed',message});}
+ }catch(e){const message=e instanceof Error?e.message:'Upload failed; retry safely.';update(row,{status:'failed',message});await journal.save(batchKey,row.path,row.hash??'',{...saved.get(row.path),filename:row.file.name,relativePath:row.path,destination:folder??'',status:'failed',message});}
  setElapsed(performance.now()-begin);
  }}finally{if(alive.current){setBusy(false);setPaused(pause.current);setElapsed(performance.now()-begin);void qc.invalidateQueries({queryKey:['media']});}}
  }

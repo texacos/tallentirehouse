@@ -134,16 +134,17 @@ function BulkPhotosDialog({ onClose }: { onClose: () => void }) {
   }
 
   const update = (key: number, patch: Partial<Row>) => setRows((old) => old.map((r) => r.key === key ? { ...r, ...patch } : r));
+  async function saveCheckpoint(key:string,hash:string,details:Record<string,unknown>){const value={...savedRef.current.get(key),...details};await journal.save(batchRef.current,key,hash,value);savedRef.current.set(key,{...value,hash});}
   async function upload(onlyKey?: number) {
     if (!validated || (replace && !confirmed)) return;
     const eligible = rows.filter((r) => r.included && r.status === "ready" && r.phase !== "uploaded");
     const groups = new Map<string, Row[]>();
-    for (const row of eligible) {
+    for (const row of rows.filter(r=>r.included&&(r.status==="ready"||r.phase==="uploaded"))) {
       if (!row.target) continue;
       const key = `${row.target.kind}:${row.target.id}`;
       groups.set(key, [...(groups.get(key) ?? []), { ...row }]);
     }
-    const batches = [...groups.values()].filter((group) => onlyKey === undefined || group.some((r) => r.key === onlyKey));
+    const batches = [...groups.values()].filter(group=>group.some(r=>r.phase!=="uploaded")&&(onlyKey===undefined||group.some(r=>r.key===onlyKey)));
     if (!batches.length) return;
     pauseRequested.current = false; setPaused(false);
     setBusy(true); setNotice("Uploading. Keep this window open; stored photographs can be resumed if interrupted.");
@@ -157,14 +158,15 @@ function BulkPhotosDialog({ onClose }: { onClose: () => void }) {
           try {
             if (!row.stagedId) {
               update(row.key, { phase: "storing", message: "Saving photograph…" });
-              const prepared = await prepare(row.file,"product",false,{resume:savedRef.current.get(row.file.webkitRelativePath||row.filename),onReserved:async flight=>{await journal.save(batchRef.current,row.file.webkitRelativePath||row.filename,row.hash,{filename:row.filename,relativePath:row.file.webkitRelativePath||row.filename,sequence:row.sequence,target,replace,confirmed,included:row.included,phase:"storing",lease:flight.lease,versionId:flight.versionId});}});
+              const prepared = await prepare(row.file,"product",false,{resume:savedRef.current.get(row.file.webkitRelativePath||row.filename),onReserved:async flight=>{await saveCheckpoint(row.file.webkitRelativePath||row.filename,row.hash,{filename:row.filename,relativePath:row.file.webkitRelativePath||row.filename,sequence:row.sequence,target,replace,confirmed,included:row.included,phase:"storing",lease:flight.lease,versionId:flight.versionId});}});
               const result = await stage.mutateAsync({ data: { target, hash: row.hash, prepared } });
               row.stagedId = result.id; row.url = result.url;
             }
-            await journal.save(batchRef.current,row.file.webkitRelativePath||row.filename,row.hash,{filename:row.filename,relativePath:row.file.webkitRelativePath||row.filename,sequence:row.sequence,target,replace,confirmed,included:row.included,phase:"staged",stagedId:row.stagedId,url:row.url});
+            await saveCheckpoint(row.file.webkitRelativePath||row.filename,row.hash,{filename:row.filename,relativePath:row.file.webkitRelativePath||row.filename,sequence:row.sequence,target,replace,confirmed,included:row.included,phase:"staged",stagedId:row.stagedId,url:row.url});
             update(row.key, { phase: "staged", stagedId: row.stagedId, url: row.url, message: "Stored; waiting to attach this product’s photographs in order." });
           } catch (error) {
             failed = true;
+            await saveCheckpoint(row.file.webkitRelativePath||row.filename,row.hash,{phase:"failed",message:error instanceof Error?error.message:"Upload failed"});
             update(row.key, { phase: "failed", message: error instanceof Error ? error.message : "Upload failed. Retry this photograph." });
           }
         }
@@ -174,13 +176,13 @@ function BulkPhotosDialog({ onClose }: { onClose: () => void }) {
         }
         try {
           await attach.mutateAsync({ data: { ids: group.map((r) => r.stagedId!), replace, confirmed, expected: target.expected,operationKey:batchRef.current+":"+target.kind+":"+target.id } });
-          for (const row of group){await journal.save(batchRef.current,row.file.webkitRelativePath||row.filename,row.hash,{filename:row.filename,relativePath:row.file.webkitRelativePath||row.filename,sequence:row.sequence,target,replace,confirmed,included:row.included,phase:"uploaded",status:"uploaded",stagedId:row.stagedId,url:row.url});update(row.key, { phase: "uploaded", url: row.url, message: "Successfully attached." });}
+          for (const row of group){await saveCheckpoint(row.file.webkitRelativePath||row.filename,row.hash,{filename:row.filename,relativePath:row.file.webkitRelativePath||row.filename,sequence:row.sequence,target,replace,confirmed,included:row.included,phase:"uploaded",status:"uploaded",stagedId:row.stagedId,url:row.url});update(row.key, { phase: "uploaded", url: row.url, message: "Successfully attached." });}
           await queryClient.invalidateQueries({ queryKey: ["admin-products"] });
           await queryClient.invalidateQueries({ queryKey: ["products"] });
           await queryClient.invalidateQueries({ queryKey: ["product-inventory"] });
           await queryClient.invalidateQueries({ queryKey: ["till-catalog"] });
         } catch (error) {
-          for (const row of group) update(row.key, { phase: "failed", message: error instanceof Error ? error.message : "Could not attach this group. Retry safely." });
+          for (const row of group){await saveCheckpoint(row.file.webkitRelativePath||row.filename,row.hash,{phase:"failed",message:error instanceof Error?error.message:"Attachment failed"});update(row.key, { phase: "failed", message: error instanceof Error ? error.message : "Could not attach this group. Retry safely." });}
         }
       }
     }
