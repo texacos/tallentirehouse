@@ -1,4 +1,4 @@
-# Payment finalisation and inventory consistency — revised plan
+# Payment and inventory consistency — revised plan
 
 Architecture only approved in principle: no implementation/provider creation/publish/configuration/email/transaction/history changes. Preserve pricing/weights/variants/CSV/design/Media Library, sequential uploads/all holds; POS holds separate.
 
@@ -26,7 +26,7 @@ One active chargeable attempt/context: tabs/retries reuse; changed baskets canno
 
 No partial deduction. Lock stock; keep own allocations/protect remaining free units, never another order’s. One order/variant/location hold, no double counting; whole ledger unchanged. Protection/attention until authorised resolution or full atomic retry; no false financial states/auto-refund.
 
-## POS payment-stage proposal — separate approval
+## POS holds — separate approval
 
 Propose five minutes within3–5: payment entry checks/holds Shop units before tender, bound to sale/register/staff; no browsing holds/extra routine step, discreet countdown.
 
