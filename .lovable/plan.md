@@ -24,7 +24,7 @@ Admin compares Ziina identity/account/amount/currency/reference/tender; audits r
 
 One active chargeable attempt/context: tabs/retries reuse; changed baskets cannot multiply unresolved holds. Safe resolution permits new purchase. No IP/email-wide block; shared internet/repeat customers independent. New cookies/devices bypass deduplication; global abuse protection unproven, custom limits need approval.
 
-## Paid multi-line shortage
+## Paid stock shortage
 
 No partial deduction. Lock stock; keep own allocations/protect remaining free units, never another order’s. One order/variant/location hold, no double counting; whole ledger unchanged. Protection/attention until authorised resolution or full atomic retry; no false financial states/auto-refund.
 
@@ -34,7 +34,7 @@ Propose five minutes within3–5: payment entry checks/holds Shop units before t
 
 Persist tender-start; refresh resumes server state. Posting consumes own hold; confirmed no-tender cancellation releases. Possible/processing tender protects past expiry/interruption until authorised reconciliation; never repeat charge. Revalidate changed basket; preserve receipts/duplicates/VAT/discounts/rounding. Without it, checks cannot eliminate paid-before-posting conflict; Phase3 conditional.
 
-## Checkout/provider identity
+## Checkout identity
 
 Enable checkout only after shared-cookie bootstrap/cross-tab coordination; Cloud context/fingerprint locks converge submissions. Retry survives refresh; safe resolution allows new purchase.
 
@@ -42,7 +42,7 @@ Persist request-start/reference before POST. Test one provider creation, lost re
 
 Persist trusted configuration/documented test request flag, never infer mode from domain/assumed GET test field. Phase 0 verifies response evidence/account/environment binding; forbid crossover.
 
-## Notification responsibility
+## Notification tracking
 
 Each customer/internal task: identity/status/count/last-next attempt/failure/send-message ID/uncertainty/resend history on order-linked metadata, not email queue.
 
@@ -50,7 +50,7 @@ Before request: resume unsent. During request: reconcile uncertainty. Accepted/l
 
 Active managed sender/branding/helper; independent customer/info@tallentirehouse.com notices/contact unchanged. Logs/idempotency/signed bounce/complaint/suppression supported, delivered/opened unavailable. Bounded retries respect suppression/retry-after; audited intentional resend, no exactly-once guarantee/external tests.
 
-## Workflow evidence, recovery and costs
+## Workflows, recovery and costs
 
 App Workflows SDK1.5 step/sleepUntil/startRun/getRun; Cloud owns responsibility. SDK absent: Phase0 gate, no unrelated Zod upgrade.
 
@@ -73,7 +73,7 @@ Evidence: project CLI/guides; SDK1.5 workflows.md/steps.md/runs-api.md; email RE
 
 Read-only admin view: last recovery/overdue heartbeat, oldest critical task, unresolved payments/holds/failed notices, derived from Cloud without workflow execution. Overdue hourly75min/15-minute30min; show failed/unstarted run/lease/error. Platform health adds signal. No autonomous alert guarantee during app/Cloud outage; external monitoring needs approval.
 
-## Phases and approval evidence
+## Phase approval gates
 
 Each phase: separate permission, diff/tests/states, commercial/media baseline/rollback evidence. Additive schema/RLS/server-only grants. Rollback: stop initiation, retain evidence/holds/recovery; never restore unsafe logic/erase evidence/repeat deductions.
 
