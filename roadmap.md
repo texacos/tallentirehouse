@@ -66,3 +66,9 @@
 - [x] Automated/browser acceptance, baseline reconciliation, screenshots and consolidated report (administrator-review delivery; documented limits remain)
 - [ ] Phase 6 / destructive cleanup (held for administrator review)
 - [ ] Later refinement: ranked suggestions/uncertain-family proposals, full selector badges and clickable folder breadcrumbs (requires administrator review of Phase 5B)
+
+# Roadmap — Image storage audit and final refinements
+- [x] Audit Feather square families and website-wide image generation/delivery
+- [x] Verify isolated shared-image reuse and report compatibility limits
+- [x] Refine size options, fixture visibility, two-line names, category breadcrumbs and recent uploads
+- [x] Verify interface/tests, reconcile preserved data, and present safe optimisation/consolidation proposal
