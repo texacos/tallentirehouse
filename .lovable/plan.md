@@ -1,6 +1,6 @@
 # Payment and inventory consistency — revised plan
 
-Architecture only approved in principle: no implementation/provider creation/publish/configuration/email/transaction/history changes. Preserve pricing/weights/variants/CSV/design/Media Library, sequential uploads/all holds; POS holds separate.
+Architecture only approved in principle. No implementation/payments/publish/configuration/email/history changes. Preserve pricing/weights/variants/CSV/design/media/sequential uploads/all holds; POS separate.
 
 P0/High: D1/T2/D3/D4/verification/D2; P1: T1 High,D5/T3 Medium. Code findings, not incidents; preserve deduction guard. August accepted: no further investigation/repair.
 
@@ -52,7 +52,7 @@ Active managed sender/branding/helper; independent customer/info@tallentirehouse
 
 ## Workflow evidence, recovery and costs
 
-App Workflows SDK1.5 step/sleepUntil/startRun/getRun; Cloud owns responsibility. SDK absent: Phase0 integration gate, no unrelated Zod upgrade.
+App Workflows SDK1.5 step/sleepUntil/startRun/getRun; Cloud owns responsibility. SDK absent: Phase0 gate, no unrelated Zod upgrade.
 
 CLI: workspace0/20,000 scheduled starts/month, app0, allowance shared across apps. Person/event/app starts excluded; waits/retries/resumptions are operations, not scheduled starts/free execution. Separate event quota unknown; handle SDK RunLimitReachedError.
 
@@ -63,7 +63,7 @@ CLI: workspace0/20,000 scheduled starts/month, app0, allowance shared across app
 
 Both fit; alternative4× idle starts, not4× guaranteed cost. Event/deadline runs primary, no unnecessary polling/cron. Minimum5min/hourly offset≤5min; schedules only after publish. Usage-dependent Cloud/provider/email/execution costs, no verified per-run price.
 
-SDK: step default2/max10min,128MB,result1MiB/input2MiB; recommend <~1,000 operations, not hard cap. Default one attempt, configurable fixed/exponential retries counting first. Total retry/run cap unknown. Event/approval waits1min–365days; sleep SLA unknown. Start/read/cancel/deliver100each/sec/project.
+SDK: steps2min default/10max,128MB,result1MiB/input2MiB; recommend <~1,000 operations, not cap. Default one attempt; fixed/exponential retries count first. Total retry/run cap unknown. Event waits1min–365days/sleep SLA unknown. APIs100each/sec/project.
 
 Published runs retain version/helpers; preview saves cancel. Retention SLA unknown. Commit responsibility before start; expired leases/bounded generations reclaim missing/failed work. Limits/outages retain holds/evidence, resume after service/budget restoration, never bypass quotas.
 
@@ -71,7 +71,7 @@ Evidence: project CLI/guides; SDK1.5 workflows.md/steps.md/runs-api.md; email RE
 
 ## Independent health
 
-Read-only admin view: last recovery/overdue heartbeat, oldest critical task, unresolved payments/holds/failed notices, derived from Cloud without workflow execution. Overdue hourly75min/15-minute30min; show failed/unstarted run/lease/error. Platform failure health adds signal. No autonomous alert guarantee during app/Cloud outage; external monitoring needs approval.
+Read-only admin view: last recovery/overdue heartbeat, oldest critical task, unresolved payments/holds/failed notices, derived from Cloud without workflow execution. Overdue hourly75min/15-minute30min; show failed/unstarted run/lease/error. Platform health adds signal. No autonomous alert guarantee during app/Cloud outage; external monitoring needs approval.
 
 ## Phases and approval evidence
 
