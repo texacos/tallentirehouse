@@ -34,7 +34,7 @@ Persist tender-start; refresh resumes server state. Posting consumes own hold; c
 
 ## Checkout/provider identity
 
-Server shopper cookie + Cloud context/generation + basket/customer/shipping/payment fingerprint converge simultaneous first tabs under unique locks. Retry identity survives refresh; later intentional purchase follows safe previous resolution.
+Server shopper cookie/Cloud context-generation/payload fingerprint converge first tabs under unique locks. Retry survives refresh; later purchase follows safe resolution.
 
 Persist request-start/reference before POST. Test one provider creation, lost response/binding and two retrying tabs: no second independent creation. operation_id unproven. Without safe retry/lookup, protect uncertainty; recover documented PAYMENT_INTENT_ID return/authenticated webhook only after authoritative reference/merchant/amount/currency match. Otherwise authorised Ziina-record investigation; unrecoverable capability blocks release.
 
@@ -63,7 +63,7 @@ Both fit; alternative4× idle starts, not4× guaranteed cost. Event/deadline run
 
 SDK: step default2/max10min,128MB,result1MiB/input2MiB; recommend <~1,000 operations, not hard cap. Default one attempt, configurable fixed/exponential retries counting first. Global retry/run-duration cap unknown. Event/approval waits1min–365days; sleep SLA unknown. Start/read/cancel/deliver100each/sec/project.
 
-Published runs retain version/old helpers across deployments; preview saves cancel. Retention SLA unknown. Commit responsibility before start; expired leases/bounded generations reclaim missing/failed work. Limits/outages retain holds/evidence, resume after service/budget restoration, never bypass quotas.
+Published runs retain version/helpers; preview saves cancel. Retention SLA unknown. Commit responsibility before start; expired leases/bounded generations reclaim missing/failed work. Limits/outages retain holds/evidence, resume after service/budget restoration, never bypass quotas.
 
 Evidence: project CLI/allowance, SDK docs and email README/types/managed guides. Ziina [create](https://docs.ziina.com/api-reference/payment-intent/create), [get](https://docs.ziina.com/api-reference/payment-intent/get), [webhook](https://docs.ziina.com/api-reference/webhook). Unknown capabilities remain Phase 0 gates.
 
@@ -73,7 +73,7 @@ Read-only admin view: last recovery/overdue heartbeat, oldest critical task, unr
 
 ## Phases and approval evidence
 
-Each phase: separate permission, scope diff, tests/state evidence, unchanged commercial/media baseline, rollback check. Additive schema/RLS/server-only financial grants. Common rollback: stop new initiation, retain evidence/holds/recovery; never restore unsafe logic/erase evidence/replay deductions.
+Each phase: separate permission, diff/tests/states, commercial/media baseline/rollback evidence. Additive schema/RLS/server-only grants. Rollback: stop initiation, retain evidence/holds/recovery; never restore unsafe logic/erase evidence/repeat deductions.
 
 | Phase | Scope/data/affected function | Dependency; tests/acceptance; rollback |
 |---|---|---|
@@ -86,11 +86,11 @@ Each phase: separate permission, scope diff, tests/state evidence, unchanged com
 | 6 | Full isolated acceptance | Prior phases; all cases/fingerprints pass; clean exact fixtures, block release on failure. |
 | 7 | Separately approved configuration/activation/checks | All gates; merchant/sender/webhook/IP/workflow monitored rollout; stop checkout, keep recovery. |
 
-Attention Required: order/time/payment/inventory/both emails/reason/action, prominent only unresolved. Admin audited recheck/retry/location review/resolution; no false states/POS personal-data access.
+Attention Required: order/time/payment/stock/both notices/reason/action; prominent only unresolved. Audited admin recheck/retry/location/resolution, no false states/POS personal data.
 
 Settlement: Ziina evidence committed separately; locked full ledger/deduction/hold-consumption/follow-up transaction or paid exception. Check writes/resume incomplete, never regress Paid. Two successes both recorded, one deduction/fulfilment, prominent audited extra-payment exception; no auto-refund/charge.
 
-Threshold unchanged: paid non-test website totals incl shipping, UAE year1January00:00UTC+4, latest saved conversion, rounded USD>102,000. Report methodology separately, no tax/rate/period changes.
+Threshold unchanged: paid non-test web totals incl shipping, UAE1Jan00:00UTC+4, latest saved conversions, rounded USD>102,000. Separate methodology report; no tax/rate/period changes.
 
 ## Acceptance and release
 
