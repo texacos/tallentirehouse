@@ -1,8 +1,8 @@
 # Payment finalisation and inventory consistency — revised plan
 
-Architecture accepted only in principle. No implementation, provider creation, publishing/configuration, emails, transactions or historical changes. Preserve pricing/weights/variants/CSV/design/Media Library, sequential uploads/all holds. POS holds separately reviewable.
+Architecture accepted in principle only: no implementation/provider creation/publish/configuration/email/transaction/history changes. Preserve pricing/weights/variants/CSV/design/Media Library, sequential uploads/all holds; POS holds separate.
 
-P0/High: D1/T2 recovery/unchecked saves, D3/D4 hold-blind posting/negative stock, verification gaps, D2 duplicate/misconfigured sends. P1: T1 identity High; D5 alert/T3 POS messages Medium. Code findings, not reproduced incidents. Preserve deduction guard. August explanation accepted, no further investigation/repair.
+P0/High: D1/T2 recovery/writes, D3/D4 holds/negative stock, verification, D2 sends. P1: T1 High; D5/T3 Medium. Code findings, not incidents; preserve deduction guard. August accepted, no further investigation/repair.
 
 ## Reservation lifecycle
 
@@ -24,13 +24,13 @@ One active chargeable attempt/context: tabs/retries reuse; changed baskets canno
 
 ## Paid multi-line shortage
 
-No partial automatic deduction. Lock all relevant stock; keep own allocations and protect remaining free units as paid-exception holds, excluding other orders. Adjust one order/variant/location allocation, never double count. Entire order ledger unchanged. Available items stay protected/visible until explicit authorised resolution or full atomic retry. Audited resolution cannot invent payment/stock/fulfilment; no automatic refund.
+No partial deduction. Lock stock; keep own allocations/protect remaining free units, never another order’s. One order/variant/location hold, no double counting; whole ledger unchanged. Protection/attention until authorised resolution or full atomic retry; no false financial states/auto-refund.
 
 ## POS payment-stage proposal — separate approval
 
-Propose five minutes within 3–5. Proceed to payment checks/holds Shop units before tender, bound to sale/register/staff; no browsing holds/extra routine step, discreet countdown.
+Propose five minutes within3–5: payment entry checks/holds Shop units before tender, bound to sale/register/staff; no browsing holds/extra routine step, discreet countdown.
 
-Persist tender-start before acceptance; refresh resumes server state. Posting consumes own hold; confirmed no-tender cancellation releases. Possible/processing tender at expiry/interruption stays protected for authorised reconciliation; never repeat external charge. Changed basket revalidates; preserve receipts/duplicates/VAT/discounts/rounding. Without this addition, final checks cannot eliminate paid-before-posting conflict. Phase 3 conditional.
+Persist tender-start; refresh resumes server state. Posting consumes own hold; confirmed no-tender cancellation releases. Possible/processing tender stays protective past expiry/interruption until authorised reconciliation; never repeat charge. Revalidate changed basket; preserve receipts/duplicates/VAT/discounts/rounding. Without this addition final checks cannot eliminate paid-before-posting conflict; Phase3 conditional.
 
 ## Checkout/provider identity
 
@@ -42,17 +42,17 @@ Persist trusted configuration/documented test request flag, never infer mode fro
 
 ## Notification responsibility
 
-Each customer/internal task retains identity/status/attempt count/last and next attempt/failure/send-message ID/uncertain acceptance/resend history on order-linked metadata, not an email queue.
+Each customer/internal task: identity/status/count/last-next attempt/failure/send-message ID/uncertainty/resend history on order-linked metadata, not email queue.
 
 Before request: resume unsent. During request: reconcile uncertainty. Accepted/local-save failure: recover same-key accepted send/IDs. SDK 0.20 documents slot lookup; helper must retain IDs. Retention/absence guarantees unproven: no log ≠ unsent; never blindly resend.
 
-Reuse active managed sender/branding/helper, customer + info@tallentirehouse.com independently; contact unchanged. Logs/idempotency/signed bounce/complaint/suppression supported, delivered/opened unavailable. Bounded retries respect retry-after/suppression; authorised audited resend intentional. No exactly-once inbox guarantee/external tests.
+Active managed sender/branding/helper; independent customer/info@tallentirehouse.com notices/contact unchanged. Logs/idempotency/signed bounce/complaint/suppression supported, delivered/opened unavailable. Bounded retries respect suppression/retry-after; audited intentional resend, no exactly-once guarantee/external tests.
 
 ## Workflow evidence, recovery and costs
 
 App Workflows SDK1.5 step/sleepUntil/startRun/getRun; Cloud responsibility independent. SDK absent: Phase0 integration gate, no unrelated Zod upgrade.
 
-Project CLI: workspace 0/20,000 scheduled starts/month, app 0; allowance spans apps. Person/event/app starts excluded; waits/retries/resumptions are operations, not scheduled starts, not free execution. Separate event quota unconfirmed; SDK RunLimitReachedError handled explicitly.
+CLI: workspace0/20,000 scheduled starts/month, app0, allowance shared across apps. Person/event/app starts excluded; waits/retries/resumptions are operations, not scheduled starts/free execution. Separate event quota unknown; handle SDK RunLimitReachedError.
 
 | Catch-up | Starts/30 days | Missed-start/event latency |
 |---|---:|---|
@@ -69,7 +69,7 @@ Evidence: project CLI/allowance, SDK docs and email README/types/managed guides.
 
 ## Independent health
 
-Admin read-only view derives last recovery/overdue heartbeat, oldest critical task, unresolved payments/holds and failed notifications from Cloud, independently of workflow execution. Proposed overdue: hourly75min/15-minute30min; show failed/unstarted run/lease/start error. Platform failure health adds signal. No autonomous alert guarantee when app/Cloud unavailable; external monitoring needs approval.
+Read-only admin view: last recovery/overdue heartbeat, oldest critical task, unresolved payments/holds/failed notices, derived from Cloud without workflow execution. Overdue hourly75min/15-minute30min; show failed/unstarted run/lease/error. Platform failure health adds signal. No autonomous alert guarantee during app/Cloud outage; external monitoring needs approval.
 
 ## Phases and approval evidence
 
