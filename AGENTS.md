@@ -33,3 +33,4 @@
 - Website orders (UAE company) stay out of Shop sales/VAT/P&L in `buildReport`; UAE threshold alert runs after payment, per UAE financial year (calendar year, UTC+4). Why: separate entities.
 - Clothing: styles in `garment_styles` (products.garment_style_id), page rules in `src/lib/clothing.ts`; first category alone sets the SKU, extras appended. Why: no-code styles, stable SKUs.
 - Product text bold/italic/bullets: `rich-text.ts`, React nodes only.
+- Photo display names are stored once, never recomputed.

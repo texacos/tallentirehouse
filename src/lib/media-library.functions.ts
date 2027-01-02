@@ -22,6 +22,10 @@ export const adminMediaEdit=createServerFn({method:'POST'}).middleware([requireS
  const groups=await db.from('media_visual_members').select('id').in('visual_id',requestedIds);if(groups.error)throw new Error('Could not resolve photograph groups.');const ids=[...new Set([...requestedIds,...groups.data.map((x:{id:string})=>x.id)])];
  if(patch.name)(patch as Record<string,unknown>)['name_source']='manual';
  if(undoName)(patch as Record<string,unknown>)['name_source']='original';
+ if(undoName){ // A product-based name returns to the retained upload filename and is not regenerated.
+  const named=await db.from('media_assets').select('id').in('id',ids).eq('name_source','association');if(named.error)throw new Error('Could not read photograph names.');
+  for(const row of (named.data??[]) as Array<{id:string}>){const v=await db.from('media_versions').select('original_filename').eq('asset_id',row.id).order('version').limit(1).maybeSingle();if(v.error||!v.data?.original_filename)throw new Error('Could not restore the original name.');const r=await db.from('media_assets').update({name:v.data.original_filename,name_source:'original'}).eq('id',row.id).eq('name_source','association');if(r.error)throw new Error('Could not restore the original name.');}
+ }
  if(patch.protected&&!patch.protection_reason?.trim())throw new Error('Please provide a protection reason.');
  if(patch.tags){const r=await db.rpc('media_set_visual_tags',{p_ids:requestedIds,p_tags:patch.tags});if(r.error)throw new Error('Could not update photograph tags.');delete patch.tags;}
  if(Object.keys(patch).length){const r=await db.from('media_assets').update(patch).in('id',ids);if(r.error)throw new Error('Could not update media details.');}

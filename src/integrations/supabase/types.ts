@@ -3745,6 +3745,7 @@ export type Database = {
         Args: { p_minutes?: number; p_order: string }
         Returns: string
       }
+      media_apply_association_names: { Args: { p_items: Json }; Returns: Json }
       media_attach_upload_once: {
         Args: {
           p_actor: string

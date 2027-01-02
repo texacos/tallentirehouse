@@ -75,5 +75,35 @@ export async function attachBulkPhotos(db: Db, data: z.infer<typeof bulkPhotoAtt
   if (data.replace && !data.confirmed) throw new Error("Confirm replacement before uploading.");
   const result = data.operationKey&&actorId ? await db.rpc("media_attach_upload_once",{p_actor:actorId,p_key:data.operationKey,p_ids:data.ids,p_replace:data.replace,p_expected:data.expected}) : await db.rpc("attach_product_photos", { p_ids: data.ids, p_replace: data.replace, p_expected: data.expected });
   if (result.error) throw new Error(result.error.message ?? "Could not attach photographs. Retry to resume safely.");
+  // Naming is repeatable and never blocks an attachment that has already succeeded.
+  try { await nameAttachedPhotos(db, data.ids); } catch (e) { console.error("Photograph naming skipped", e); }
   return result.data as { status: "linked"; count: number };
+}
+
+/** Gives attached SKU-named photographs a descriptive name once; the database refuses manual, existing or undone names. */
+export async function nameAttachedPhotos(db: Db, ids: string[]) {
+  const imports = await db.from("product_photo_imports").select("product_id,target_id,kind,image_id,image_url,sequence").in("id", ids).eq("state", "linked").order("sequence");
+  if (imports.error) throw new Error("Could not read attached photographs.");
+  const rows = (imports.data ?? []) as Array<{ product_id: string; target_id: string; kind: string; image_id: string; image_url: string; sequence: number }>;
+  const first = rows[0];
+  if (!first) return [];
+  const product = await db.from("products").select("name,images").eq("id", first.product_id).maybeSingle();
+  if (product.error || !product.data) throw new Error("Could not read the product for naming.");
+  const { associationBaseName } = await import("./media-association-name");
+  const gallery = (product.data.images ?? []) as string[];
+  const items: Array<{ asset: string; base: string; start: number }> = [];
+  for (const row of rows) {
+    if (row.kind === "product") {
+      const place = gallery.indexOf(row.image_url);
+      if (place >= 0) items.push({ asset: row.image_id, base: associationBaseName(product.data.name), start: place + 1 });
+    } else {
+      const variant = await db.from("product_variants").select("size,colour,image").eq("id", row.target_id).maybeSingle();
+      if (variant.error) throw new Error("Could not read the variant for naming.");
+      if (variant.data?.image === row.image_url) items.push({ asset: row.image_id, base: associationBaseName(product.data.name, variant.data), start: 1 });
+    }
+  }
+  if (!items.length) return [];
+  const named = await db.rpc("media_apply_association_names", { p_items: items });
+  if (named.error) throw new Error("Could not name attached photographs.");
+  return named.data as Array<{ asset: string; name: string }>;
 }
