@@ -21,11 +21,11 @@ When Bulk Photos has successfully attached a SKU-named photograph, its display n
 
 Rules:
 
-- The product name is used as saved.
+- The complete saved product name is always kept, including the word `Various` where it already appears in that name.
 - Variant colour, then size, are added only when they are not already contained in the product name (compared without regard to capitals or punctuation).
-- A colour of `Various` is never added to a name.
+- `Various` is only never appended as an additional colour attribute.
 - Sizes with metric and inch parts use the metric part, tidied: `60 x 40cm / 24" x 16"` becomes `60 × 40 cm`. Other sizes are used as written.
-- The number for a product photograph is its place in the product's gallery at the moment of attachment (so ADD to a product with three photographs continues at 04 and names never collide). A variant photograph is 01.
+- The number for a product photograph starts from its place in the product's gallery at the moment of attachment. If that would produce a display name another photograph already has (for example after gallery deletions or reordering), it advances to the next unused number. Existing photographs are never renamed to make room. A variant photograph starts at 01 under the same rule.
 - A photograph that is uploaded but not attached keeps its filename-based name.
 
 ### 2. Names are set once and then left alone
@@ -58,6 +58,8 @@ Carried out only on isolated test products and test photographs (hidden from nor
 | Product colour `Various` | Not added to the name; found by searching `Various` |
 | Design and colour search | Found by Design value and by Colour value not present in the name |
 | Repeat upload, retry and REPLACE with same files | Names unchanged |
+| Attachment after gallery deletion and reordering | New name takes the next unused number; no existing name changes |
+| Product name containing `Various` | Name kept in full |
 | Undo automatic name | Filename-based name restored and not regenerated |
 
 Also: existing automated tests plus new tests for the naming rules; a short report of results.
@@ -68,7 +70,7 @@ Also: existing automated tests plus new tests for the naming rules; a short repo
 - `attachBulkPhotos` (`src/lib/bulk-photos.server.ts`): after a successful attach result, including an already-linked result on retry, read the import rows, product, variant and gallery position, build names and apply them through one guarded database function.
 - One migration:
   - allow `media_assets.name_source = 'association'` alongside `legacy`, `manual`, `original`;
-  - `media_apply_association_name(asset, name)`: updates only where `name_source = 'legacy'` and the stored name is the SKU-style upload filename; service role only;
+  - `media_apply_association_name(asset, name)`: updates only where `name_source = 'legacy'` and the stored name is the SKU-style upload filename; service role only; the collision check against existing display names and the update run under one lock so simultaneous attachments cannot take the same number;
   - `media_visual_documents`: show the stored name for `association`, and count it as automatically named; the existing generic-filename rule (`master.jpg`, `source.jpg`, `01.jpg`) is unchanged;
   - `media_browse`: one extra search condition matching `products.brand` / `products.colour` through the photograph's product associations (including inherited variant associations), rather than adding JSON keys that would match unrelated words.
 - `adminMediaEdit` undo: for an `association` name, restore the original filename when marking it `original`.
