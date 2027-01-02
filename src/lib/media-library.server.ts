@@ -17,29 +17,9 @@ export function retrySafeStorage(db: Db): Db {
   return {data:{path},error:null};
  }}) } } as unknown as Db;
 }
-export async function storeSharedImage(db: Db, actorId: string, input: {filename:string; relativePath?:string; master:IncomingAsset; derivatives:IncomingAsset[]}, profile: 'product'|'hero') {
- const bytes=decodeBase64(input.master.base64); const info=inspectImage(bytes);
- if(!info||info.mime!==input.master.mime||bytes.length>8*1024*1024)throw new Error('Invalid image or image exceeds 8 MB.');
- if(profile==='product'&&(info.width!==info.height||info.width<1200))throw new Error('Product photographs must be square and at least 1200 pixels.');
- if(profile==='hero'&&(info.width!==1920||info.height!==1080))throw new Error('Hero images must be 1920 × 1080 pixels.');
- const hash=await digestMedia(bytes);
- const legacy=await db.from('media_versions').select('*').eq('sha256',hash).eq('upload_state','ready').eq('bucket_id',profile==='hero'?'hero-slides':'product-images').order('id').limit(100);
- if(legacy.error)throw new Error('Could not check existing originals.');
- for(const v of legacy.data??[]){const ds=await db.from('media_derivatives').select('*').eq('version_id',v.id).eq('role','rendition');if(ds.error)throw new Error('Could not check reusable representations.');const required=profile==='hero'?1920:1200;
- if(ds.data?.some((d:any)=>d.width===required&&d.mime_type==='image/jpeg')){const aliases=[{asset_id:v.asset_id,kind:'filename',value:input.filename},...(input.relativePath?[{asset_id:v.asset_id,kind:'relative_path',value:input.relativePath}]:[])];const a=await db.from('media_aliases').upsert(aliases,{onConflict:'asset_id,kind,value'});if(a.error)throw new Error('Could not register reused filename.');await recordMediaAssociation(db,v.asset_id,input.filename);return {id:v.asset_id,url:profile==='product'?ds.data.find((d:any)=>d.width===1200&&d.mime_type==='image/jpeg')!.url:v.original_url,reused:true,masterPath:v.object_path??'',variants:ds.data.map((d:any)=>({w:d.width,h:d.height,path:d.object_path,mime:d.mime_type,bytes:d.bytes})) as HeroVariant[]};}}
- const reservation=await db.rpc('media_reserve_upload',{p_hash:hash,p_profile:profile,p_filename:input.filename,p_relative:input.relativePath??'',p_actor:actorId,p_kind:'image'});
- if(reservation.error)throw new Error('Could not reserve media upload.');
- const {asset,version,reused}=reservation.data as {asset:MediaAsset;version:{id:string;original_url:string};reused:boolean};
- const id=asset.id;
- await recordMediaAssociation(db,id,input.filename);
- if(reused){const v=await db.from('media_derivatives').select('url,width,height,mime_type,bytes,object_path').eq('version_id',version.id);if(v.error)throw new Error('Could not read reusable image representations.');return {id,url:profile==='product'?primaryImageUrl(id):version.original_url,reused:true,masterPath:version.original_url.split('/hero-images/')[1]??'',variants:(v.data??[]).filter((d:any)=>d.object_path).map((d:any)=>({w:d.width,h:d.height,path:d.object_path,mime:d.mime_type,bytes:d.bytes}))};}
- const safe=retrySafeStorage(db);
- const stored=profile==='product'?await storeProductImage(safe,id,input.master,input.derivatives):await storeSlideAssets(safe,id,input.master,input.derivatives);
- const bucket=profile==='hero'?'hero-slides':'product-images';const prefix=profile==='hero'?'/api/public/hero-images/':'/api/public/product-images/';const ext=info.mime==='image/jpeg'?'jpg':info.mime==='image/png'?'png':'webp';const path=`${id}/original/master.${ext}`;
- const update=await db.from('media_versions').update({original_url:prefix+path,object_path:path,bytes:bytes.length,mime_type:info.mime,width:info.width,height:info.height}).eq('id',version.id);if(update.error)throw new Error('Image stored; registration needs retry.');
- for(const d of input.derivatives){const e=d.mime==='image/jpeg'?'jpg':d.mime==='image/png'?'png':'webp';const p=`${id}/optimized/w${d.w}.${e}`;const r=await db.from('media_derivatives').upsert({version_id:version.id,role:'rendition',url:prefix+p,bucket_id:bucket,object_path:p,bytes:decodeBase64(d.base64).length,width:d.w,height:d.h,mime_type:d.mime,sha256:await digestMedia(decodeBase64(d.base64))},{onConflict:'version_id,url'});if(r.error)throw new Error('Image stored; rendition registration needs retry.');}
- const ready=await db.from('media_versions').update({upload_state:'ready'}).eq('id',version.id);if(ready.error)throw new Error('Image stored; completion needs retry.');
- return {id,url:profile==='product'?primaryImageUrl(id):prefix+path,reused:false,masterPath:path,variants:'variants' in stored?stored.variants as HeroVariant[]:[]};
+export async function storeSharedImage(db: Db, actorId: string, input: {filename:string; relativePath?:string; master:IncomingAsset; derivatives:IncomingAsset[];reuseHash?:string;uploadLease?:string;uploadVersion?:string}, profile: 'product'|'hero'|'raw') {
+ const {completeSharedUpload}=await import('./media-upload.server');
+ try{return await completeSharedUpload(db,actorId,input,profile);}catch(e){if(input.uploadLease&&input.uploadVersion)await db.from("media_upload_leases").delete().eq("version_id",input.uploadVersion).eq("token",input.uploadLease).eq("actor_id",actorId);throw e;}
 }
 export async function resolveMedia(db: Db, ref:string):Promise<MediaMatch> {
  const r=await db.rpc('media_resolve_reference',{p_reference:ref.trim()});

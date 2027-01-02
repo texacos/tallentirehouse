@@ -15,9 +15,14 @@ export const ACCEPTED_IMAGE_MIME = ["image/jpeg", "image/png", "image/webp"] as 
 const MANAGED_RE =
   /^\/api\/public\/product-images\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/optimized\/w1200\.jpg$/i;
 
+/** Only same-site production or current-origin absolute URLs are eligible. */
+export function imageDeliveryPath(url:string):string {
+ if(url.startsWith('/')&&!url.startsWith('//'))return url.split(/[?#]/)[0]!;
+ try{const u=new URL(url);const hosts=['tallentirehouse.com','www.tallentirehouse.com','tallentire-house.lovable.app'];const same=typeof window!=='undefined'&&u.origin===window.location.origin;if(u.protocol==='https:'&&(hosts.includes(u.hostname)||same)||u.protocol==='http:'&&same)return u.pathname;}catch{/* Plain legacy URL. */}return url;
+}
 /** Returns the asset id when a URL is a pipeline-managed product image. */
 export function managedImageId(url: string): string | null {
-  const m = MANAGED_RE.exec(url ?? "");
+  const m = MANAGED_RE.exec(imageDeliveryPath(url ?? ""));
   return m ? m[1]!.toLowerCase() : null;
 }
 
@@ -47,7 +52,7 @@ export function responsiveSources(url: string): ResponsiveSources {
       PRODUCT_IMAGE_WIDTHS.map((w) => `${managedImageUrl(id, w, ext)} ${w}w`).join(", ");
     return { webp: set("webp"), jpeg: set("jpg"), src: primaryImageUrl(id) };
   }
-  const s = STATIC_RE.exec(url ?? "");
+  const s = STATIC_RE.exec(imageDeliveryPath(url ?? ""));
   if (s) {
     const base = s[1]!;
     const jpeg = `${base}-w160.jpg 160w, ${base}-w400.jpg 400w, ${base}-w700.jpg 700w, ${base}.jpg 1200w`;

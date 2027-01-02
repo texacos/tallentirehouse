@@ -158,6 +158,7 @@ function AdminHeroPage() {
         fileSize: prepared.fileSize,
         master: prepared.master,
         derivatives: prepared.derivatives,
+        reuseHash:prepared.reuseHash,uploadLease:prepared.uploadLease,uploadVersion:prepared.uploadVersion,
       });
       toast.success(replaceSlideId ? "Image replaced" : "Hero slide added");
     } catch (err) {

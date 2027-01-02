@@ -14,6 +14,7 @@ export type PreparedAsset = {
 };
 
 export type PreparedHeroImage = {
+  reuseHash?:string; uploadLease?:string; uploadVersion?:string;
   width: number;
   height: number;
   mime: string;
@@ -81,7 +82,7 @@ async function encode(
  * Validates a candidate hero file and produces WebP + JPEG derivatives at
  * 640/960/1280/1920. Throws `HeroImageError` with an admin-friendly message.
  */
-export async function prepareHeroImage(file: File): Promise<PreparedHeroImage> {
+export async function prepareHeroImage(file: File, missing?: Array<{w:number;mime:string}>): Promise<PreparedHeroImage> {
   if (file.size > MAX_UPLOAD_BYTES) {
     throw new HeroImageError(
       `File is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Maximum is 8 MB.`,
@@ -112,9 +113,9 @@ export async function prepareHeroImage(file: File): Promise<PreparedHeroImage> {
 
   const derivatives: PreparedAsset[] = [];
   for (const w of HERO_WIDTHS) {
-    const webp = await encode(bitmap, w, "image/webp", 0.82);
+    const webp = missing && !missing.some(d=>d.w===w&&d.mime==="image/webp") ? null : await encode(bitmap, w, "image/webp", 0.82);
     if (webp) derivatives.push(webp);
-    const jpeg = w === HERO_WIDTH && sniffed === "image/jpeg"
+    const jpeg = missing && !missing.some(d=>d.w===w&&d.mime==="image/jpeg") ? null : w === HERO_WIDTH && sniffed === "image/jpeg"
       ? { w: bitmap.width, h: bitmap.height, mime: sniffed, base64: toBase64(buf), bytes: buf.byteLength }
       : await encode(bitmap, w, "image/jpeg", 0.82);
     if (jpeg) derivatives.push(jpeg);
@@ -123,7 +124,7 @@ export async function prepareHeroImage(file: File): Promise<PreparedHeroImage> {
   const master = { w: bitmap.width, h: bitmap.height, mime: sniffed, base64: toBase64(buf), bytes: buf.byteLength };
   bitmap.close();
 
-  if (!master || derivatives.length === 0) {
+  if (!master || derivatives.length === 0 && !missing) {
     throw new HeroImageError("Image processing failed in this browser. Please try again.");
   }
 

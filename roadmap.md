@@ -72,3 +72,11 @@
 - [x] Verify isolated shared-image reuse and report compatibility limits
 - [x] Refine size options, fixture visibility, two-line names, category breadcrumbs and recent uploads
 - [x] Verify interface/tests, reconcile preserved data, and present safe optimisation/consolidation proposal
+
+# Roadmap — Pre-migration upload reliability (approved Step 1 only)
+- [ ] Fresh baseline and historical consistency checks
+- [ ] Shared authenticated preflight, complete manifests and safe concurrent/interrupted recovery
+- [ ] Durable folder/Bulk Photos resume, predictable sequential performance and transfer metrics
+- [ ] Responsive main basket and trusted absolute URL sources
+- [ ] Isolated automated/browser acceptance, storage/transfer measurements and reconciliation report
+- [ ] Step 2A colour/privacy and Step 2B shared archival storage (separate approvals required)

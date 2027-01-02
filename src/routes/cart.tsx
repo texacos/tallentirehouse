@@ -1,3 +1,4 @@
+import {ProductImage} from "@/components/site/ProductImage";
 import { inheritedImage } from "@/lib/media-library";
 import { sanitizeShippingHtml } from "@/lib/safe-html";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -217,12 +218,12 @@ function CartPage() {
             {detailed.map(({ product, qty, lineTotal, unitPrice, size, variant }) => (
               <li key={product.slug + "::" + (size ?? "")} className="flex gap-5 py-6">
                 <Link to="/product/$slug" params={{ slug: product.slug }} className="shrink-0">
-                  <img
+                  <ProductImage
                     src={inheritedImage(product.images, variant?.image)}
                     alt={product.name}
                     width={140}
                     height={140}
-                    loading="lazy"
+                    sizes="(min-width: 640px) 144px, 128px"
                     className="h-32 w-32 sm:h-36 sm:w-36 object-cover bg-muted"
                   />
                 </Link>

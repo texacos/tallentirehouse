@@ -1422,6 +1422,89 @@ export type Database = {
         }
         Relationships: []
       }
+      media_upload_checkpoints: {
+        Row: {
+          actor_id: string
+          batch_key: string
+          content_hash: string
+          details: NonNullable<Json>
+          item_key: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          batch_key: string
+          content_hash?: string
+          details: NonNullable<Json>
+          item_key: string
+          updated_at?: string
+        }
+        Update: {
+          actor_id?: string
+          batch_key?: string
+          content_hash?: string
+          details?: NonNullable<Json>
+          item_key?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      media_upload_leases: {
+        Row: {
+          actor_id: string
+          expires_at: string
+          token: string
+          version_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          expires_at: string
+          token: string
+          version_id: string
+        }
+        Update: {
+          actor_id?: string
+          expires_at?: string
+          token?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_upload_leases_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: true
+            referencedRelation: "media_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      media_upload_operations: {
+        Row: {
+          actor_id: string
+          created_at: string
+          input: NonNullable<Json>
+          operation_key: string
+          result: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          created_at?: string
+          input: NonNullable<Json>
+          operation_key: string
+          result: NonNullable<Json>
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          input?: NonNullable<Json>
+          operation_key?: string
+          result?: NonNullable<Json>
+        }
+        Relationships: []
+      }
       media_usages: {
         Row: {
           alt_override: string | null
@@ -1498,6 +1581,7 @@ export type Database = {
           bytes: number | null
           created_at: string
           created_by: string | null
+          delivery_manifest_version: string | null
           duration_seconds: number | null
           height: number | null
           id: string
@@ -1519,6 +1603,7 @@ export type Database = {
           bytes?: number | null
           created_at?: string
           created_by?: string | null
+          delivery_manifest_version?: string | null
           duration_seconds?: number | null
           height?: number | null
           id?: string
@@ -1539,6 +1624,7 @@ export type Database = {
           bytes?: number | null
           created_at?: string
           created_by?: string | null
+          delivery_manifest_version?: string | null
           duration_seconds?: number | null
           height?: number | null
           id?: string
@@ -3552,7 +3638,21 @@ export type Database = {
         Args: { p_minutes?: number; p_order: string }
         Returns: string
       }
+      media_attach_upload_once: {
+        Args: {
+          p_actor: string
+          p_expected: Json
+          p_ids: string[]
+          p_key: string
+          p_replace: boolean
+        }
+        Returns: Json
+      }
       media_browse: { Args: { p?: Json }; Returns: Json }
+      media_claim_upload: {
+        Args: { p_actor: string; p_token?: string; p_version: string }
+        Returns: string
+      }
       media_describe_urls: { Args: { p_urls: string[] }; Returns: Json }
       media_edit_visual_members: {
         Args: {
@@ -3563,6 +3663,10 @@ export type Database = {
           p_tag?: string
         }
         Returns: undefined
+      }
+      media_finish_upload: {
+        Args: { p_actor: string; p_token: string; p_version: string }
+        Returns: boolean
       }
       media_library_list: {
         Args: {

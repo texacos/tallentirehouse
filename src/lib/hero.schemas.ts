@@ -7,7 +7,7 @@ export const assetSchema = z.object({
   w: z.number().int().min(1).max(4000),
   h: z.number().int().min(1).max(4000),
   mime: z.enum(["image/jpeg", "image/png", "image/webp"]),
-  base64: z.string().min(16).max(20_000_000),
+  base64: z.string().max(20_000_000),
 });
 
 export const createSchema = z.object({
@@ -17,7 +17,10 @@ export const createSchema = z.object({
   filename: z.string().max(255).default(""),
   fileSize: z.number().int().min(1),
   master: assetSchema,
-  derivatives: z.array(assetSchema).min(1).max(12),
+  derivatives: z.array(assetSchema).max(12),
+  reuseHash: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  uploadLease: z.string().uuid().optional(),
+  uploadVersion: z.string().uuid().optional(),
 });
 
 export const updateSchema = z.object({

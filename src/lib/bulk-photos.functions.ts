@@ -23,5 +23,5 @@ export const adminAttachBulkPhotos = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase as never, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    return attachBulkPhotos(supabaseAdmin, data);
+    return attachBulkPhotos(supabaseAdmin, data,context.userId);
   });

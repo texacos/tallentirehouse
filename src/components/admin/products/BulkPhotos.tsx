@@ -7,7 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { adminCheckBulkPhotos, adminStageBulkPhoto, adminAttachBulkPhotos } from "@/lib/bulk-photos.functions";
 import { MAX_BULK_PHOTOS, parsePhotoFilename, photoReportCsv, type PhotoCandidate, type PhotoValidation } from "@/lib/bulk-photos";
-import { prepareProductImage } from "@/lib/product-image-prepare";
+import {useMediaPreparation,useUploadJournal,uploadBatchKey} from "@/lib/media-upload-browser";
 import { MAX_PRODUCT_IMAGE_BYTES } from "@/lib/product-images";
 
 type Row = PhotoCandidate & PhotoValidation & {
@@ -48,6 +48,7 @@ export function BulkPhotos() {
 }
 
 function BulkPhotosDialog({ onClose }: { onClose: () => void }) {
+  const prepare=useMediaPreparation(),journal=useUploadJournal(),batchRef=useRef(""),savedRef=useRef(new Map<string,any>());
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
   const [validated, setValidated] = useState(false);
@@ -92,6 +93,8 @@ function BulkPhotosDialog({ onClose }: { onClose: () => void }) {
   async function validate() {
     setBusy(true); setNotice("Checking exact SKUs and previous uploads — no photographs are being uploaded.");
     try {
+      batchRef.current=await uploadBatchKey(rows.map(r=>r.file),replace?"bulk-replace":"bulk-add");
+      savedRef.current=await journal.load(batchRef.current);
       const included = rows.filter((r) => r.included);
       const result: PhotoValidation[] = [];
       // Keep each SKU's entire set together so numeric ordering, duplicate
@@ -120,8 +123,11 @@ function BulkPhotosDialog({ onClose }: { onClose: () => void }) {
       const byKey = new Map(included.map((r, index) => [r.key, result[index]]));
       setRows((old) => old.map((r) => {
         const v = byKey.get(r.key);
+        const old=savedRef.current.get(r.file.webkitRelativePath||r.filename);
+        if(v?.target&&old?.hash===r.hash&&old.target&&v.target.id===old.target.id)return {...r,...v,target:{...v.target,expected:old.target.expected},phase:old.phase,stagedId:old.stagedId??v.resume?.id,url:old.url??v.resume?.image_url,included:old.included??r.included};
         return v ? { ...r, ...v, phase: undefined, stagedId: v.resume?.id, url: v.resume?.image_url } : r;
       }));
+      await journal.saveMany(batchRef.current,rows.map(r=>{const v=byKey.get(r.key),prior=savedRef.current.get(r.file.webkitRelativePath||r.filename);return {key:r.file.webkitRelativePath||r.filename,hash:r.hash,details:prior?.hash===r.hash?prior:{filename:r.filename,relativePath:r.file.webkitRelativePath||r.filename,sequence:r.sequence,target:v?.target??null,included:r.included,replace,status:v?.status??r.status}};}));
       setValidated(true); setNotice("Validation complete. Review matches and exclusions, then confirm the upload.");
     } catch (error) { setValidated(false); setNotice(error instanceof Error ? error.message : "Validation failed. Please try again."); }
     finally { setBusy(false); }
@@ -151,10 +157,11 @@ function BulkPhotosDialog({ onClose }: { onClose: () => void }) {
           try {
             if (!row.stagedId) {
               update(row.key, { phase: "storing", message: "Saving photograph…" });
-              const prepared = await prepareProductImage(row.file, true);
-              const result = await stage.mutateAsync({ data: { target, hash: row.hash, source: base64(await row.file.arrayBuffer()), prepared } });
+              const prepared = await prepare(row.file,"product",false,{resume:savedRef.current.get(row.file.webkitRelativePath||row.filename),onReserved:async flight=>{await journal.save(batchRef.current,row.file.webkitRelativePath||row.filename,row.hash,{filename:row.filename,relativePath:row.file.webkitRelativePath||row.filename,sequence:row.sequence,target,replace,confirmed,included:row.included,phase:"storing",lease:flight.lease,versionId:flight.versionId});}});
+              const result = await stage.mutateAsync({ data: { target, hash: row.hash, prepared } });
               row.stagedId = result.id; row.url = result.url;
             }
+            await journal.save(batchRef.current,row.file.webkitRelativePath||row.filename,row.hash,{filename:row.filename,relativePath:row.file.webkitRelativePath||row.filename,sequence:row.sequence,target,replace,confirmed,included:row.included,phase:"staged",stagedId:row.stagedId,url:row.url});
             update(row.key, { phase: "staged", stagedId: row.stagedId, url: row.url, message: "Stored; waiting to attach this product’s photographs in order." });
           } catch (error) {
             failed = true;
@@ -166,8 +173,8 @@ function BulkPhotosDialog({ onClose }: { onClose: () => void }) {
           continue;
         }
         try {
-          await attach.mutateAsync({ data: { ids: group.map((r) => r.stagedId!), replace, confirmed, expected: target.expected } });
-          for (const row of group) update(row.key, { phase: "uploaded", url: row.url, message: "Successfully attached." });
+          await attach.mutateAsync({ data: { ids: group.map((r) => r.stagedId!), replace, confirmed, expected: target.expected,operationKey:batchRef.current+":"+target.kind+":"+target.id } });
+          for (const row of group){await journal.save(batchRef.current,row.file.webkitRelativePath||row.filename,row.hash,{filename:row.filename,relativePath:row.file.webkitRelativePath||row.filename,sequence:row.sequence,target,replace,confirmed,included:row.included,phase:"uploaded",status:"uploaded",stagedId:row.stagedId,url:row.url});update(row.key, { phase: "uploaded", url: row.url, message: "Successfully attached." });}
           await queryClient.invalidateQueries({ queryKey: ["admin-products"] });
           await queryClient.invalidateQueries({ queryKey: ["products"] });
           await queryClient.invalidateQueries({ queryKey: ["product-inventory"] });

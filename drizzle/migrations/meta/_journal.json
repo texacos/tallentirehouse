@@ -470,6 +470,20 @@
       "when": 1798862728508,
       "tag": "0066_media_selector_fixture_exclusion",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798864658738,
+      "tag": "0067_media_upload_preflight_and_resume",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798864865035,
+      "tag": "0068_media_upload_atomic_completion",
+      "breakpoints": true
     }
   ]
 }

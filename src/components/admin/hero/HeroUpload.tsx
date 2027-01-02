@@ -2,7 +2,9 @@ import { useRef, useState } from "react";
 import { Loader2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HERO_HEIGHT, HERO_WIDTH } from "@/lib/hero";
-import { HeroImageError, prepareHeroImage, type PreparedHeroImage } from "@/lib/hero-image";
+import { HeroImageError, type PreparedHeroImage } from "@/lib/hero-image";
+
+import {useMediaPreparation} from "@/lib/media-upload-browser";
 
 export function HeroUpload({
   busy,
@@ -15,6 +17,7 @@ export function HeroUpload({
   compact?: boolean;
   onPrepared: (prepared: PreparedHeroImage) => void | Promise<void>;
 }) {
+  const prepare=useMediaPreparation();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -27,7 +30,8 @@ export function HeroUpload({
     setInfo(null);
     setChecking(true);
     try {
-      const prepared = await prepareHeroImage(file);
+      const checked = await prepare(file,"hero");
+      const prepared={...checked,width:1920,height:1080,mime:checked.master.mime};
       setInfo(`Image dimensions: ${prepared.width} × ${prepared.height} ✓ — optimising…`);
       await onPrepared(prepared);
       setInfo(null);

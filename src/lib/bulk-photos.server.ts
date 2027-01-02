@@ -38,12 +38,12 @@ export async function checkBulkPhotos(db: Db, data: z.infer<typeof bulkPhotoChec
 export async function stageBulkPhoto(db: Db, data: z.infer<typeof bulkPhotoStageSchema>, actorId: string) {
   const parsed = parsePhotoFilename(data.prepared.filename);
   if (!parsed || parsed.sku !== data.target.sku) throw new Error("Filename must match the exact SKU.");
-  const bytes = decodeBase64(data.source);
-  const info = inspectImage(bytes);
-  if (bytes.byteLength > MAX_PRODUCT_IMAGE_BYTES || !info || info.mime !== "image/jpeg" || info.width !== info.height || info.width < 1200) throw new Error("Photographs must be square JPEGs, at least 1200 × 1200 pixels, and at most 8 MB.");
-  const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>))].map((b) => b.toString(16).padStart(2, "0")).join("");
-  if (hash !== data.hash) throw new Error("Photo content changed since validation. Validate again.");
-  if (info.width === 1200 && (data.prepared.master.base64 !== data.source || !data.prepared.derivatives.some((d) => d.w === 1200 && d.mime === "image/jpeg" && d.base64 === data.source))) throw new Error("The original 1200px JPEG must be preserved exactly.");
+  const source=data.prepared.master.base64 || data.source;
+  const bytes=source?decodeBase64(source):null;
+  const info=bytes?inspectImage(bytes):{mime:data.prepared.master.mime,width:data.prepared.master.w,height:data.prepared.master.h};
+  if ((bytes&&bytes.byteLength>MAX_PRODUCT_IMAGE_BYTES)||!info||info.mime!=="image/jpeg"||info.width!==info.height||info.width<1200)throw new Error("Photographs must be square JPEGs, at least 1200 pixels.");
+  const {digestMedia}=await import('./media-library.server');const hash=bytes?await digestMedia(bytes):data.prepared.reuseHash;
+  if(hash!==data.hash)throw new Error("Photo content changed since validation. Validate again.");
   // Recheck the target using current rows, not client display information.
   const target = data.target.kind === "product"
     ? await db.from("products").select("id").eq("id", data.target.id).eq("sku", parsed.sku).maybeSingle()
@@ -54,7 +54,7 @@ export async function stageBulkPhoto(db: Db, data: z.infer<typeof bulkPhotoStage
   if (previous.data?.some((r: any) => r.filename === data.prepared.filename && r.source_hash !== hash)) throw new Error("Filename previously uploaded with different content.");
   const existing = previous.data?.find((r: any) => r.source_hash === hash);
   if (existing) return { status: existing.state as "staged" | "linked", id: existing.id as string, url: existing.image_url as string, imageId: existing.image_id as string };
-  if (data.prepared.master.base64 !== data.source) throw new Error("Original photograph bytes must be preserved.");
+  if(data.source&&data.prepared.master.base64!==data.source)throw new Error("Original photograph bytes must be preserved.");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { storeSharedImage } = await import("./media-library.server");
   const stored = await storeSharedImage(supabaseAdmin, actorId, data.prepared, "product");
@@ -71,9 +71,9 @@ export async function stageBulkPhoto(db: Db, data: z.infer<typeof bulkPhotoStage
   return value;
 }
 
-export async function attachBulkPhotos(db: Db, data: z.infer<typeof bulkPhotoAttachSchema>) {
+export async function attachBulkPhotos(db: Db, data: z.infer<typeof bulkPhotoAttachSchema>, actorId?:string) {
   if (data.replace && !data.confirmed) throw new Error("Confirm replacement before uploading.");
-  const result = await db.rpc("attach_product_photos", { p_ids: data.ids, p_replace: data.replace, p_expected: data.expected });
+  const result = data.operationKey&&actorId ? await db.rpc("media_attach_upload_once",{p_actor:actorId,p_key:data.operationKey,p_ids:data.ids,p_replace:data.replace,p_expected:data.expected}) : await db.rpc("attach_product_photos", { p_ids: data.ids, p_replace: data.replace, p_expected: data.expected });
   if (result.error) throw new Error(result.error.message ?? "Could not attach photographs. Retry to resume safely.");
   return result.data as { status: "linked"; count: number };
 }

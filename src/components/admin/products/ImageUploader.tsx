@@ -11,10 +11,13 @@ import {
   PRODUCT_IMAGE_SIZE,
   altFromFilename,
 } from "@/lib/product-images";
-import { prepareProductImage, ProductImageError } from "@/lib/product-image-prepare";
+import { ProductImageError } from "@/lib/product-image-prepare";
 import {
   adminProductImageUpload,
 } from "@/lib/product-images.functions";
+
+import {useMediaPreparation} from "@/lib/media-upload-browser";
+import {useServerFn} from "@tanstack/react-start";
 
 type QueueItem = {
   key: string;
@@ -24,7 +27,7 @@ type QueueItem = {
   error?: string;
 };
 
-const CONCURRENCY = 3;
+const CONCURRENCY = 1;
 
 export function ImageUploader({
   images,
@@ -45,6 +48,7 @@ export function ImageUploader({
   label?: string;
   suggestedSku?: string;
 }) {
+  const prepare=useMediaPreparation(),upload=useServerFn(adminProductImageUpload);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [dragOver, setDragOver] = useState(false);
@@ -58,14 +62,15 @@ export function ImageUploader({
   const uploadOne = useCallback(async (item: QueueItem) => {
     patchQueue(item.key, { status: "working", progress: 10, error: undefined });
     try {
-      const prepared = await prepareProductImage(item.file);
+      const prepared = await prepare(item.file,"product");
       patchQueue(item.key, { progress: 55 });
-      const { url } = await adminProductImageUpload({
+      const { url } = await upload({
         data: {
           filename: prepared.filename,
           fileSize: prepared.fileSize,
           master: prepared.master,
           derivatives: prepared.derivatives,
+          reuseHash:prepared.reuseHash,uploadLease:prepared.uploadLease,uploadVersion:prepared.uploadVersion,
         },
       });
       const current = stateRef.current;

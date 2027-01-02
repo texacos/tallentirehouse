@@ -20,6 +20,7 @@ import type { HeroConfig, HeroSettings, HeroTransition } from "./hero";
 type HeroAsset = { w: number; h: number; mime: string; base64: string };
 
 export type HeroCreateInput = {
+  reuseHash?:string; uploadLease?:string; uploadVersion?:string;
   replaceSlideId?: string;
   altText: string;
   title: string;
