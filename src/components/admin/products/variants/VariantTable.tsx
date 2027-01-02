@@ -34,7 +34,7 @@ import { VariantStockPanel } from "./VariantStockPanel";
 import { ApplyTemplateDialog, SaveTemplateDialog, TemplateManagerDialog, useVariantTemplates } from "./VariantTemplates";
 
 const COLUMN_LABEL: Record<VariantColumn, string> = { image: "Image", size: "Size / Label", colour: "Colour", material: "Material", sku: "SKU", price: "Price", stock: "Stock", weight: "Weight (kg)" };
-const COLUMN_WIDTH: Record<VariantColumn, string> = { image: "64px", size: "minmax(150px,2fr)", colour: "minmax(90px,1fr)", material: "minmax(90px,1fr)", sku: "minmax(170px,2fr)", price: "92px", stock: "76px", weight: "104px" };
+const COLUMN_WIDTH: Record<VariantColumn, string> = { image: "64px", size: "minmax(150px,2fr)", colour: "minmax(90px,1fr)", material: "minmax(90px,1fr)", sku: "minmax(170px,2fr)", price: "92px", stock: "76px", weight: "136px" };
 
 /** Enter confirms the field without saving the product; Escape puts back the value it had on focus. */
 function CellInput({ value, onChange, className, ...rest }: Omit<React.ComponentProps<typeof Input>, "onChange" | "value"> & { value: string; onChange: (value: string) => void }) {
@@ -180,6 +180,7 @@ export function VariantTable(props: VariantTableProps) {
     if (!source) return;
     // A copy is a new variant: no identity, no stock, no barcode. The photograph reference is shared, not copied.
     const copy = draftVariant({ size: source.size, colour: source.colour, material: source.material, price: source.price, weight_kg: source.weight_kg, image: source.image, attributes: { ...source.attributes } });
+    copy.sku = suggest(copy);
     onChange([...variants.slice(0, index + 1), copy, ...variants.slice(index + 1)]);
     setFocusKey(copy.key ?? null);
     setHighlight(copy.key ?? null);

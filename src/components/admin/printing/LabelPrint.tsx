@@ -16,7 +16,7 @@ import { loadBarcodeRenderer, printLabels } from "./barcode";
 
 type ListItem = LabelRow & { qty: number };
 
-export function LabelPrint() {
+export function LabelPrint({ initialSkus }: { initialSkus?: string[] } = {}) {
   const searchFn = useServerFn(labelSearch);
   const markFn = useServerFn(markLabelsPrinted);
   const tree = useCategoryTree();
@@ -106,6 +106,25 @@ export function LabelPrint() {
     } catch { setScanMsg("Scan could not be checked. Try again."); }
     scanRef.current?.focus();
   }
+
+  // Opened from a product's Variants tab: the chosen saved variants are listed ready to print.
+  const preselected = useRef(false);
+  useEffect(() => {
+    if (preselected.current || !initialSkus?.length) return;
+    preselected.current = true;
+    void (async () => {
+      const found: LabelRow[] = [];
+      for (const code of initialSkus) {
+        try {
+          const r = await searchFn({ data: { code } });
+          setRates(r.rates);
+          if (r.rows[0]) found.push(r.rows[0]);
+        } catch { /* reported below */ }
+      }
+      add(found);
+      setScanMsg(found.length === initialSkus.length ? `${found.length} selected variant${found.length === 1 ? "" : "s"} added.` : `${found.length} of ${initialSkus.length} selected variants could be added.`);
+    })();
+  }, [initialSkus]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const totalLabels = list.reduce((n, x) => n + x.qty, 0);
   const mark = useMutation({ mutationFn: (d: { templateId: string | null; items: { variantId: string; quantity: number }[] }) => markFn({ data: d }) });

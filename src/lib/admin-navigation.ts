@@ -4,6 +4,7 @@ export const ADMIN_LINKS = [
   { to: "/admin/orders", label: "Orders", roles: ["admin"] },
   { to: "/admin/categories", label: "Categories", roles: ["admin"] },
   { to: "/admin/styles", label: "Garment styles", roles: ["admin"] },
+  { to: "/admin/variant-templates", label: "Variant templates", roles: ["admin"] },
   { to: "/admin/staff", label: "Staff", roles: ["admin"] },
   { to: "/admin/closings", label: "Daily closings", roles: ["admin"] },
   { to: "/admin/reports", label: "Reports", roles: ["admin"] },

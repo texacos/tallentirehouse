@@ -17,9 +17,10 @@ const TABS = [
 type Tab = (typeof TABS)[number]["id"];
 
 export const Route = createFileRoute("/admin/printing")({
-  validateSearch: (s: Record<string, unknown>): { tab?: Tab } => {
+  validateSearch: (s: Record<string, unknown>): { tab?: Tab; skus?: string } => {
     const t = s["tab"];
-    return t === "label" || t === "print" || t === "receipt" ? { tab: t } : {};
+    const skus = typeof s["skus"] === "string" ? s["skus"].slice(0, 4000) : "";
+    return { ...(t === "label" || t === "print" || t === "receipt" ? { tab: t } : {}), ...(skus ? { skus } : {}) };
   },
   head: () => ({ meta: [
     { title: "Printing — Admin — Tallentire House" },
@@ -36,7 +37,7 @@ export const Route = createFileRoute("/admin/printing")({
 function PrintingAdmin() {
   const { user, isAdmin, loading } = useAuth();
   const navigate = useNavigate();
-  const { tab } = Route.useSearch();
+  const { tab, skus } = Route.useSearch();
   useEffect(() => { if (!loading && !user) navigate({ to: "/login" }); }, [loading, user, navigate]);
   const manager = useQuery({
     queryKey: ["print", "is-manager", user?.id],
@@ -68,7 +69,7 @@ function PrintingAdmin() {
       <div className={active === "print" ? "mt-5 min-h-0 flex-1" : "mt-8"}>
         {active === "receipt" && <ReceiptDesigner />}
         {active === "label" && <LabelDesigner />}
-        {active === "print" && <LabelPrint />}
+        {active === "print" && <LabelPrint {...(skus ? { initialSkus: skus.split(",").filter(Boolean).slice(0, 200) } : {})} />}
       </div>
     </div>
   );

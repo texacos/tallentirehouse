@@ -33,6 +33,7 @@ import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminShippingRouteImport } from './routes/admin.shipping'
 import { Route as AdminStaffRouteImport } from './routes/admin.staff'
 import { Route as AdminStylesRouteImport } from './routes/admin.styles'
+import { Route as AdminVariantTemplatesRouteImport } from './routes/admin.variant-templates'
 import { Route as CheckoutReturnRouteImport } from './routes/checkout.return'
 import { Route as ClothingIndexRouteImport } from './routes/clothing.index'
 import { Route as ClothingCategoryRouteImport } from './routes/clothing.$category'
@@ -165,6 +166,11 @@ const AdminStylesRoute = AdminStylesRouteImport.update({
   path: '/admin/styles',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminVariantTemplatesRoute = AdminVariantTemplatesRouteImport.update({
+  id: '/admin/variant-templates',
+  path: '/admin/variant-templates',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CheckoutReturnRoute = CheckoutReturnRouteImport.update({
   id: '/checkout/return',
   path: '/checkout/return',
@@ -251,6 +257,7 @@ export interface FileRoutesByFullPath {
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/staff': typeof AdminStaffRoute
   '/admin/styles': typeof AdminStylesRoute
+  '/admin/variant-templates': typeof AdminVariantTemplatesRoute
   '/checkout/return': typeof CheckoutReturnRoute
   '/clothing/$category': typeof ClothingCategoryRoute
   '/product/$slug': typeof ProductSlugRoute
@@ -288,6 +295,7 @@ export interface FileRoutesByTo {
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/staff': typeof AdminStaffRoute
   '/admin/styles': typeof AdminStylesRoute
+  '/admin/variant-templates': typeof AdminVariantTemplatesRoute
   '/checkout/return': typeof CheckoutReturnRoute
   '/clothing/$category': typeof ClothingCategoryRoute
   '/product/$slug': typeof ProductSlugRoute
@@ -326,6 +334,7 @@ export interface FileRoutesById {
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/staff': typeof AdminStaffRoute
   '/admin/styles': typeof AdminStylesRoute
+  '/admin/variant-templates': typeof AdminVariantTemplatesRoute
   '/checkout/return': typeof CheckoutReturnRoute
   '/clothing/$category': typeof ClothingCategoryRoute
   '/product/$slug': typeof ProductSlugRoute
@@ -365,6 +374,7 @@ export interface FileRouteTypes {
     | '/admin/shipping'
     | '/admin/staff'
     | '/admin/styles'
+    | '/admin/variant-templates'
     | '/checkout/return'
     | '/clothing/$category'
     | '/product/$slug'
@@ -402,6 +412,7 @@ export interface FileRouteTypes {
     | '/admin/shipping'
     | '/admin/staff'
     | '/admin/styles'
+    | '/admin/variant-templates'
     | '/checkout/return'
     | '/clothing/$category'
     | '/product/$slug'
@@ -439,6 +450,7 @@ export interface FileRouteTypes {
     | '/admin/shipping'
     | '/admin/staff'
     | '/admin/styles'
+    | '/admin/variant-templates'
     | '/checkout/return'
     | '/clothing/$category'
     | '/product/$slug'
@@ -477,6 +489,7 @@ export interface RootRouteChildren {
   AdminShippingRoute: typeof AdminShippingRoute
   AdminStaffRoute: typeof AdminStaffRoute
   AdminStylesRoute: typeof AdminStylesRoute
+  AdminVariantTemplatesRoute: typeof AdminVariantTemplatesRoute
   CheckoutReturnRoute: typeof CheckoutReturnRoute
   ClothingCategoryRoute: typeof ClothingCategoryRoute
   ProductSlugRoute: typeof ProductSlugRoute
@@ -660,6 +673,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStylesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/variant-templates': {
+      id: '/admin/variant-templates'
+      path: '/admin/variant-templates'
+      fullPath: '/admin/variant-templates'
+      preLoaderRoute: typeof AdminVariantTemplatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/checkout/return': {
       id: '/checkout/return'
       path: '/checkout/return'
@@ -765,6 +785,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminShippingRoute: AdminShippingRoute,
   AdminStaffRoute: AdminStaffRoute,
   AdminStylesRoute: AdminStylesRoute,
+  AdminVariantTemplatesRoute: AdminVariantTemplatesRoute,
   CheckoutReturnRoute: CheckoutReturnRoute,
   ClothingCategoryRoute: ClothingCategoryRoute,
   ProductSlugRoute: ProductSlugRoute,

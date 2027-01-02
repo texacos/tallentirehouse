@@ -46,11 +46,20 @@ import {
 import { useBulkAction, useRevisions, useSaveProduct } from "@/lib/admin-products-client";
 import { ImageUploader } from "@/components/admin/products/ImageUploader";
 import { ProductInventory } from "@/components/admin/products/ProductInventory";
+import { VariantTable } from "@/components/admin/products/variants/VariantTable";
+import { ApplyTemplateDialog, useVariantTemplates } from "@/components/admin/products/variants/VariantTemplates";
+import { newKey, variantLabel } from "@/components/admin/products/variants/draft";
+import { adminRegenerateSku, adminSkuRegenerationPreview, adminSuggestSku } from "@/lib/variant-admin.functions";
+import { templatesForCategories } from "@/lib/variant-rules";
+import { useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 
 function toValues(p: AdminProduct | null): AdminProductValues {
   if (!p) return emptyProduct();
   const { id: _id, total_stock: _ts, created_at: _c, updated_at: _u, ...rest } = p;
-  return adminProductSchema.parse(rest);
+  const values = adminProductSchema.parse(rest);
+  // Every saved variant carries its saved SKU as identity, so edits never depend on row position.
+  return { ...values, variants: values.variants.map((v) => ({ ...v, original_sku: v.sku, key: newKey() })) };
 }
 
 function Field({
@@ -96,7 +105,6 @@ export function ProductEditor({
   focusedVariant?: string;
 }) {
   const [tab,setTab]=useState(["general","inventory","pricing","shipping","images","variants","seo","history"].includes(initialTab??"")?initialTab!:"general");
-  useEffect(()=>{if(tab==="variants"&&focusedVariant)document.getElementById(`variant-${focusedVariant}`)?.scrollIntoView({block:"center"});},[tab,focusedVariant]);
   const [values, setValues] = useState<AdminProductValues>(() => toValues(initial));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [dirty, setDirty] = useState(false);
@@ -114,10 +122,36 @@ export function ProductEditor({
     setDirty(true);
   }, []);
 
+  const [renameConfirm, setRenameConfirm] = useState<Array<{ label: string; from: string; to: string }> | null>(null);
+  const [savedSkus, setSavedSkus] = useState<string[]>(() => (initial?.variants ?? []).map((v) => v.sku));
+  // Adding, removing, reactivating or renaming variants waits for an explicit Save.
+  const variantStructureChanged = useMemo(() => {
+    const list = values.variants ?? [];
+    const originals = list.map((v) => v.original_sku ?? "").filter(Boolean);
+    return (
+      list.some((v) => !v.original_sku || v.reactivate || v.sku.trim().toUpperCase() !== (v.original_sku ?? "").toUpperCase()) ||
+      savedSkus.some((sku) => !originals.includes(sku))
+    );
+  }, [values.variants, savedSkus]);
+
   const commit = useCallback(
-    async (silent = false) => {
+    async (silent = false, confirmed = false) => {
+      const renames = (values.variants ?? [])
+        .filter((v) => v.original_sku && v.sku.trim() && v.sku.trim().toUpperCase() !== v.original_sku.toUpperCase())
+        .map((v) => ({ label: variantLabel(v), from: v.original_sku!, to: v.sku.trim() }));
+      if ((values.variants ?? []).some((v) => !v.size.trim())) {
+        setErrors({ variants: "Every variant needs a size or label." });
+        if (!silent) { setTab("variants"); toast.error("Every variant needs a size or label"); }
+        return false;
+      }
+      if (renames.length && !confirmed) {
+        // A saved SKU only changes after the administrator has seen exactly what changes.
+        if (!silent) setRenameConfirm(renames);
+        return false;
+      }
       const parsed = adminProductSchema.safeParse({
         ...values,
+        ...(renames.length ? { confirm_sku_changes: true } : {}),
         location: productLocationValue(values.location, defaultProductLocation(values.categories, CATEGORIES)),
       });
       if (!parsed.success) {
@@ -152,12 +186,23 @@ export function ProductEditor({
         const saved = await save.mutateAsync(parsed.data);
         setDirty(false);
         setLastSaved(new Date().toLocaleTimeString());
-        // The server may regenerate the SKU (category/design/colour changes).
-        const nextValues =
-          saved && saved.sku && saved.sku !== parsed.data.sku
-            ? { ...parsed.data, sku: saved.sku }
-            : parsed.data;
-        if (nextValues !== parsed.data) setValues((v) => ({ ...v, sku: saved.sku }));
+        // The server assigns the SKU of a new product and of new variants; saved ones come back unchanged.
+        const sent = parsed.data.variants;
+        const { confirm_sku_changes: _confirmed, ...clean } = parsed.data;
+        const nextValues = { ...clean, sku: saved.sku || clean.sku };
+        setValues((v) => ({
+          ...v,
+          sku: saved.sku || v.sku,
+          variants: (v.variants ?? []).map((row) => {
+            const index = sent.findIndex((x) => x.key === row.key);
+            const stored = index >= 0 ? saved.variants[index] : undefined;
+            if (!stored) return row;
+            const { reactivate: _r, ...rest } = row;
+            const untouched = row.sku.trim().toUpperCase() === (sent[index]?.sku ?? "").trim().toUpperCase();
+            return { ...rest, sku: untouched ? stored.sku : row.sku, original_sku: stored.sku, stock: stored.stock };
+          }),
+        }));
+        setSavedSkus(saved.variants.map((x) => x.sku));
         onSaved(nextValues);
 
         if (!silent) toast.success("Product saved");
@@ -172,10 +217,10 @@ export function ProductEditor({
 
   // Autosave (existing products only)
   useEffect(() => {
-    if (!autosave || !dirty || !initial) return;
+    if (!autosave || !dirty || !initial || variantStructureChanged) return;
     const t = setTimeout(() => void commit(true), 1500);
     return () => clearTimeout(t);
-  }, [autosave, dirty, initial, commit]);
+  }, [autosave, dirty, initial, commit, variantStructureChanged]);
 
   // Dirty-state guard
   useEffect(() => {
@@ -263,6 +308,74 @@ export function ProductEditor({
     });
   };
 
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  // New products: the suggested SKU follows category, design and colour until it is typed over or saved.
+  const suggestSku = useServerFn(adminSuggestSku);
+  const [skuTouched, setSkuTouched] = useState(false);
+  const skuBasis = `${values.categories[0] ?? ""}|${values.brand ?? ""}|${values.colour ?? ""}`;
+  useEffect(() => {
+    if (initial || skuTouched) return;
+    let stale = false;
+    const t = setTimeout(() => {
+      void suggestSku({ data: { categories: values.categories, colour: values.colour ?? "", brand: values.brand ?? "" } })
+        .then((r) => { if (!stale && r.sku) setValues((v) => (v.sku === r.sku ? v : { ...v, sku: r.sku })); })
+        .catch(() => undefined);
+    }, 350);
+    return () => { stale = true; clearTimeout(t); };
+  }, [skuBasis, initial, skuTouched]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Saved products: the SKU only changes through this previewed, confirmed action.
+  const regenPreviewFn = useServerFn(adminSkuRegenerationPreview);
+  const regenApplyFn = useServerFn(adminRegenerateSku);
+  const [regen, setRegen] = useState<Awaited<ReturnType<typeof adminSkuRegenerationPreview>> | null>(null);
+  const [regenPrefixes, setRegenPrefixes] = useState(false);
+  const [regenBusy, setRegenBusy] = useState(false);
+  const openRegen = async () => {
+    if (dirty) { toast.error("Save your changes first, then regenerate the SKU."); return; }
+    try {
+      const preview = await regenPreviewFn({ data: { slug: values.slug } });
+      if (!preview.changed) { toast.message("The SKU already matches this product's category, design and colour."); return; }
+      setRegenPrefixes(false);
+      setRegen(preview);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not prepare the SKU preview");
+    }
+  };
+  const applyRegen = async () => {
+    if (!regen) return;
+    setRegenBusy(true);
+    try {
+      const saved = await regenApplyFn({ data: { slug: values.slug, expected: regen.proposed, updateVariantPrefixes: regenPrefixes } });
+      setValues((v) => ({ ...v, sku: saved.sku, variants: saved.variants.map((x, i) => ({ ...x, original_sku: x.sku, key: v.variants[i]?.key ?? newKey() })) }));
+      setSavedSkus(saved.variants.map((x) => x.sku));
+      void queryClient.invalidateQueries({ queryKey: ["admin-products"] });
+      void queryClient.invalidateQueries({ queryKey: ["product-inventory"] });
+      void queryClient.invalidateQueries({ queryKey: ["till-catalog"] });
+      void queryClient.invalidateQueries({ queryKey: ["barcode-aliases"] });
+      setRegen(null);
+      toast.success(`SKU changed to ${saved.sku}. Old barcodes keep scanning; print new labels.`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not regenerate the SKU");
+    } finally {
+      setRegenBusy(false);
+    }
+  };
+
+  // New products: offer (never apply) templates linked to the chosen category.
+  const templateQuery = useVariantTemplates(!initial);
+  const [templateOffer, setTemplateOffer] = useState<string | null>(null);
+  const [dismissedTemplates, setDismissedTemplates] = useState(false);
+  const offered = !initial && !dismissedTemplates && (values.variants ?? []).length === 0
+    ? templatesForCategories(templateQuery.data?.templates ?? [], values.categories, categoryTree.ancestry)
+    : [];
+
+  const printLabels = (skus: string[]) => {
+    if (dirty) { toast.error("Save your changes first. Labels are printed from saved data."); return; }
+    if (!skus.length) return;
+    void navigate({ to: "/admin/printing", search: { tab: "print", skus: skus.join(",") } });
+  };
+
   const variants = (values.variants ?? []) as AdminVariant[];
   const simpleStockUnit = categoryTree.unitOf(values.categories[0] ?? "") === "metre" ? "metre" : "piece";
   const setVariants = (next: AdminVariant[]) => patch({ variants: next });
@@ -347,6 +460,104 @@ export function ProductEditor({
         </div>
       </header>
 
+      {offered.length > 0 && (
+        <div className="mx-5 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/40 px-4 py-3" role="region" aria-label="Variant template suggestion">
+          <div className="min-w-0 text-sm">
+            <p className="font-medium">{offered.length === 1 ? `Apply ${offered[0]!.name} template?` : "Apply a variant template?"}</p>
+            <p className="text-muted-foreground">
+              {offered.length === 1
+                ? `${offered[0]!.rows.length} predefined variant${offered[0]!.rows.length === 1 ? "" : "s"}: ${offered[0]!.rows.map((r) => r.label).join(", ")}. You review them before anything is added.`
+                : `${offered.length} templates match this category. Choose one and review it before anything is added.`}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {offered.slice(0, 4).map((t) => (
+              <Button key={t.id} type="button" size="sm" onClick={() => setTemplateOffer(t.id)}>{offered.length === 1 ? "Apply Template" : t.name}</Button>
+            ))}
+            <Button type="button" size="sm" variant="outline" onClick={() => setDismissedTemplates(true)}>No Thanks</Button>
+          </div>
+        </div>
+      )}
+      {templateOffer && (
+        <ApplyTemplateDialog
+          productId={null}
+          parentSku={values.sku ?? ""}
+          productColour={values.colour ?? ""}
+          productPrice={Number(values.price) || 0}
+          productWeight={Number(values.weight_kg) || 0}
+          existing={variants}
+          inactive={[]}
+          initialTemplateId={templateOffer}
+          onApply={(rows, weight) => { patch({ variants: [...variants, ...rows], ...(weight != null ? { weight_kg: weight } : {}) }); setTab("variants"); }}
+          onManage={() => undefined}
+          onClose={() => setTemplateOffer(null)}
+        />
+      )}
+      {renameConfirm && (
+        <Dialog open onOpenChange={(open) => { if (!open) setRenameConfirm(null); }}>
+          <DialogContent className="w-[calc(100%-2rem)] max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Confirm SKU change</DialogTitle>
+              <DialogDescription>Saved SKUs are permanent. These change only because you edited them.</DialogDescription>
+            </DialogHeader>
+            <table className="w-full text-sm" aria-label="SKU changes">
+              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1 font-normal">Variant</th><th className="py-1 font-normal">Current SKU and barcode</th><th className="py-1 font-normal">New</th></tr></thead>
+              <tbody>{renameConfirm.map((r) => <tr key={r.from} className="border-t border-border"><td className="py-1.5 pr-2">{r.label}</td><td className="py-1.5 pr-2 font-mono text-xs">{r.from}</td><td className="py-1.5 font-mono text-xs">{r.to}</td></tr>)}</tbody>
+            </table>
+            <p className="text-xs text-muted-foreground">Each variant keeps its stock and history. The old barcode keeps scanning at the till, and a new label is flagged for printing.</p>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setRenameConfirm(null)}>Cancel</Button>
+              <Button onClick={() => { setRenameConfirm(null); void commit(false, true); }}>Change {renameConfirm.length} SKU{renameConfirm.length === 1 ? "" : "s"} and save</Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+      {regen && (
+        <Dialog open onOpenChange={(open) => { if (!open) setRegen(null); }}>
+          <DialogContent className="max-h-[92dvh] w-[calc(100%-2rem)] max-w-xl overflow-auto">
+            <DialogHeader>
+              <DialogTitle>Regenerate SKU</DialogTitle>
+              <DialogDescription>Rebuilds the SKU from this product's current category, design and colour. Nothing changes until you confirm.</DialogDescription>
+            </DialogHeader>
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+              <dt className="text-muted-foreground">Existing SKU</dt><dd className="font-mono">{regen.current}</dd>
+              <dt className="text-muted-foreground">Proposed SKU</dt><dd className="font-mono font-medium">{regen.proposed}</dd>
+            </dl>
+            {regen.variants.length > 0 ? (
+              <>
+                <label className="flex items-center gap-2 text-sm">
+                  <Switch checked={regenPrefixes} onCheckedChange={setRegenPrefixes} />
+                  Also update variant SKUs that start with the product SKU
+                </label>
+                <table className="w-full text-sm" aria-label="Affected variant SKUs">
+                  <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1 font-normal">Variant</th><th className="py-1 font-normal">SKU and barcode now</th><th className="py-1 font-normal">After</th></tr></thead>
+                  <tbody>
+                    {regen.variants.map((v) => (
+                      <tr key={v.sku} className="border-t border-border">
+                        <td className="py-1.5 pr-2">{v.label}</td>
+                        <td className="py-1.5 pr-2 font-mono text-xs">{v.sku}</td>
+                        <td className="py-1.5 font-mono text-xs">{regenPrefixes && v.proposed ? v.proposed : <span className="font-sans text-muted-foreground">{v.proposed ? "Kept" : "Kept (independent SKU)"}</span>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            ) : (
+              <p className="text-sm">Barcode: <span className="font-mono">{regen.current}</span> → <span className="font-mono">{regen.proposed}</span></p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              {regen.variants.length === 0 || regenPrefixes
+                ? "Every changed SKU gets a new barcode. Old barcodes keep scanning, and each changed item is flagged for a new label."
+                : "Variant barcodes and labels stay as they are."}
+              {" "}Stock, history and product identity are kept.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setRegen(null)}>Cancel</Button>
+              <Button disabled={regenBusy} onClick={() => void applyRegen()}>{regenBusy ? <Loader2 className="animate-spin" /> : null} Change SKU to {regen.proposed}</Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
       <Tabs value={tab} onValueChange={setTab} className="px-5 py-4">
         <TabsList className="flex flex-wrap">
           <TabsTrigger value="general">General</TabsTrigger>
@@ -621,41 +832,33 @@ export function ProductEditor({
           <Field
             label="SKU"
             htmlFor="p-sku"
-              hint="Generated automatically from the primary category, design, colour and running number when you save."
+            hint={initial
+              ? "Permanent once saved. It does not change when the category, design or colour changes; use Regenerate SKU to change it on purpose."
+              : "Suggested from the primary category, design and colour. You can type your own; it becomes permanent when you save."}
           >
-            <Input
-              id="p-sku"
-              value={values.sku ?? ""}
-              maxLength={60}
-                readOnly
-              placeholder={initial ? "" : "Generated on save"}
-                className="bg-muted/50 text-muted-foreground"
-            />
+            <div className="flex flex-wrap gap-2">
+              <Input
+                id="p-sku"
+                value={values.sku ?? ""}
+                maxLength={60}
+                readOnly={!!initial}
+                placeholder="Generated on save"
+                className={cn("min-w-40 flex-1 font-mono", initial && "bg-muted/50 text-muted-foreground")}
+                onChange={(e) => { setSkuTouched(true); patch({ sku: e.target.value.toUpperCase().replace(/\s+/g, "") }); }}
+              />
+              {initial && <Button type="button" variant="outline" onClick={() => void openRegen()}><RotateCcw /> Regenerate SKU</Button>}
+              {!initial && skuTouched && <Button type="button" variant="ghost" onClick={() => setSkuTouched(false)}>Use suggestion</Button>}
+            </div>
             {variants.length === 0 && <BarcodePreview code={values.sku ?? ""} />}
           </Field>
 
           {variants.length > 0 ? (
-            <div className="space-y-3">
-              {variants.map((variant, i) => (
-                <Field
-                  key={i}
-                  label={`Stock — ${[variant.size, variant.colour].filter(Boolean).join(" · ")}`}
-                  htmlFor={`p-variant-stock-${i}`}
-                  error={errors.variants}
-                >
-                  <Input
-                    id={`p-variant-stock-${i}`}
-                    type="number"
-                    min={0}
-                    step={simpleStockUnit === "metre" ? 0.1 : 1}
-                    value={variant.stock}
-                    onChange={(e) => updateVariant(i, { stock: Number(e.target.value) })}
-                  />
-                </Field>
-              ))}
-              <p className="text-sm text-muted-foreground">
-                Total stock: {formatStockQuantity(variants.reduce((total, variant) => total + variant.stock, 0), simpleStockUnit)}{simpleStockUnit === "metre" ? " m" : ""}
+            <div className="space-y-2 text-sm">
+              <p className="font-medium">Variant stock</p>
+              <p className="text-muted-foreground">
+                Stock is kept per variant and location. View, transfer or correct it from the Stock column in the Variants tab, or in “Stock by location” below.
               </p>
+              <Button type="button" variant="outline" size="sm" onClick={() => setTab("variants")}>Open Variants</Button>
             </div>
           ) : (
             <Field
@@ -805,142 +1008,24 @@ export function ProductEditor({
 
         {/* VARIANTS */}
         <TabsContent value="variants" className="space-y-4 pt-4">
-          <div className="flex items-center gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() =>
-                setVariants([
-                  ...variants,
-                  adminVariantSchema.parse({
-                    size: `Variant ${variants.length + 1}`,
-                    price: Number(values.price) || 0,
-                    stock: 0,
-                  }),
-                ])
-              }
-            >
-              <Plus /> Add variant
-            </Button>
-            {variants.length > 0 && (
-              <span className="text-xs text-muted-foreground">
-                {variants.length} variants · {formatStockQuantity(variants.reduce((n, v) => n + v.stock, 0), simpleStockUnit)}{simpleStockUnit === "metre" ? " m" : " units"}
-              </span>
-            )}
-          </div>
-
-          {variants.map((v, i) => (
-            <div key={i} id={`variant-${v.sku}`} className={`space-y-3 rounded-md border border-border p-4 ${focusedVariant===v.sku?"ring-2 ring-primary":""}`}>
-              <div className="grid gap-3 md:grid-cols-4">
-              <Field label="Size / label" htmlFor={`v-size-${i}`}>
-                <Input
-                  id={`v-size-${i}`}
-                  value={v.size}
-                  onChange={(e) => updateVariant(i, { size: e.target.value })}
-                />
-              </Field>
-              <Field label="Colour" htmlFor={`v-colour-${i}`}>
-                <Input
-                  id={`v-colour-${i}`}
-                  value={v.colour}
-                  onChange={(e) => updateVariant(i, { colour: e.target.value })}
-                />
-              </Field>
-              <Field label="Material" htmlFor={`v-material-${i}`}>
-                <Input
-                  id={`v-material-${i}`}
-                  value={v.material}
-                  onChange={(e) => updateVariant(i, { material: e.target.value })}
-                />
-              </Field>
-              <Field label="SKU" htmlFor={`v-sku-${i}`}>
-                <Input
-                  id={`v-sku-${i}`}
-                  value={v.sku}
-                  onChange={(e) => updateVariant(i, { sku: e.target.value })}
-                />
-              </Field>
-              <Field label="Price (USD)" htmlFor={`v-price-${i}`}>
-                <Input
-                  id={`v-price-${i}`}
-                  type="number"
-                  min={0}
-                  step={0.5}
-                  value={v.price}
-                  onChange={(e) => updateVariant(i, { price: Number(e.target.value) })}
-                />
-              </Field>
-              <Field label="Stock" htmlFor={`v-stock-${i}`}>
-                <Input
-                  id={`v-stock-${i}`}
-                  type="number"
-                  min={0}
-                  step={simpleStockUnit === "metre" ? 0.1 : 1}
-                  value={v.stock}
-                  onChange={(e) => updateVariant(i, { stock: Number(e.target.value) })}
-                />
-              </Field>
-              <Field label="Weight (kg)" htmlFor={`v-weight-${i}`}>
-                <Input
-                  id={`v-weight-${i}`}
-                  type="number"
-                  min={0}
-                  step={0.01}
-                  value={v.weight_kg}
-                  onChange={(e) => updateVariant(i, { weight_kg: Number(e.target.value) })}
-                />
-              </Field>
-              </div>
-              <div className="grid gap-4 border-t border-border pt-3 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)_auto] md:items-start">
-              <div className="min-w-0">
-                <Label>Variant image</Label>
-                <Button type="button" variant="outline" size="sm" className="ml-2" onClick={()=>updateVariant(i,{image:""})}>Use main product image</Button>
-                {!v.image&&values.images?.[0]&&<img src={values.images[0]} alt="Currently inherited main product photograph" width={120} height={120} className="mt-2 size-24 object-contain bg-muted/20"/>}
-                {!v.image && <p className="text-xs text-muted-foreground">Inherits the main product photograph dynamically. Choose a shared image to make this variant explicit.</p>}
-                <div className="mt-1.5">
-                  <ImageUploader
-                    suggestedSku={v.sku || values.sku || ""}
-                    images={v.image ? [v.image] : []}
-                    onChange={(imgs) => updateVariant(i, { image: imgs[0] ?? "" })}
-                    max={1}
-                    withAlts={false}
-                    compact
-                    label="Drop a variant image here, or"
-                  />
-                </div>
-              </div>
-              <div className="min-w-0">
-                <Label>Barcode</Label>
-                <BarcodePreview code={v.sku} />
-              </div>
-              <div className="flex gap-2 md:flex-col md:items-stretch">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    setVariants([
-                      ...variants.slice(0, i + 1),
-                      { ...v, size: `${v.size} copy`, sku: "", barcode: "" },
-                      ...variants.slice(i + 1),
-                    ])
-                  }
-                >
-                  <Copy /> Clone
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="text-destructive"
-                  onClick={() => setVariants(variants.filter((_, idx) => idx !== i))}
-                >
-                  <Trash2 /> Remove
-                </Button>
-              </div>
-              </div>
-            </div>
-          ))}
+          <VariantTable
+            productId={initial?.id ?? null}
+            parentSku={values.sku ?? ""}
+            productColour={values.colour ?? ""}
+            productPrice={Number(values.price) || 0}
+            productWeight={Number(values.weight_kg) || 0}
+            mainImage={values.images?.[0] ?? ""}
+            unit={simpleStockUnit}
+            categories={values.categories}
+            variants={variants}
+            onChange={setVariants}
+            onProductWeight={(weight_kg) => patch({ weight_kg })}
+            onPrintLabels={printLabels}
+            onOpenInventory={() => setTab("inventory")}
+            focusedVariant={focusedVariant}
+            unsaved={dirty}
+            error={errors.variants}
+          />
         </TabsContent>
 
         {/* SEO */}

@@ -459,7 +459,9 @@ function AdminProductsPage() {
           }
         }}
       >
-        <SheetContent side="right" hideClose className="w-full sm:max-w-4xl lg:max-w-5xl overflow-y-auto p-0">
+        <SheetContent side="right" hideClose className="w-full sm:max-w-4xl lg:max-w-5xl overflow-y-auto p-0"
+          // Escape inside a variant field cancels that field's edit; it must not close the editor.
+          onEscapeKeyDown={(e) => { if (document.activeElement?.closest("[data-variant-row]")) e.preventDefault(); }}>
           <SheetTitle className="sr-only">{editing?.name??"New product"} editor</SheetTitle>
           <SheetDescription className="sr-only">Edit product details, images and variants.</SheetDescription>
           <ProductEditor

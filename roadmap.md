@@ -84,12 +84,14 @@
 - [ ] Full several-thousand-photo upload timing and peak memory (requires the actual migration collection; small representative checks and 2,000-file selection verified)
 
 # Roadmap — Product Variant Editor Redesign (approved with amendments, 2 Jan 2027)
-- [ ] Phase 1: baseline + permanent SKU identity, stock-overwrite protection, guarded deactivation
-- [ ] Product SKU frozen after first save; "Regenerate SKU" with preview and confirmation (editor, bulk edits, CSV)
-- [ ] Seven-variant SKU audit report (no corrections)
-- [ ] Phase 2: compact variant table (columns, inline edit, image menu, weights, stock panel, ordering, inactive variants, narrow screens, deep link)
-- [ ] Phase 3: new SKU generator + clash display
-- [ ] Phase 4: Generate Variants + bulk editing
-- [ ] Phase 5: templates, abbreviations, category suggestions
-- [ ] Phase 6: till order, label pre-selection, CSV identity rules
-- [ ] Phase 7: acceptance tests, browser checks, reconciliation, report
+- [x] Phase 1: baseline + permanent SKU identity, stock-overwrite protection, guarded deactivation
+- [x] Product SKU frozen after first save; "Regenerate SKU" with preview and confirmation (editor, bulk edits, CSV)
+- [x] Seven-variant SKU audit report (no corrections)
+- [x] Phase 2: compact variant table (columns, inline edit, image menu, weights, stock panel, ordering, inactive variants, narrow screens, deep link)
+- [x] Phase 3: new SKU generator + clash display
+- [x] Phase 4: Generate Variants + bulk editing
+- [x] Phase 5: templates, abbreviations, category suggestions
+- [x] Phase 6: till order, label pre-selection, CSV identity rules
+- [x] Phase 7: acceptance tests, browser checks, reconciliation, report
+- [ ] Owner review of the seven-variant SKU audit (no corrections made)
+- [ ] Not yet exercised in the running app: CSV round trip on a variant product, live till order, main-image change with inherited variants (covered by automated tests or unchanged logic only)
