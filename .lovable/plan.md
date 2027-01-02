@@ -34,13 +34,13 @@ Webhook/return ID may recover binding. Without ID/event/return/reference lookup 
 
 ## 3. Workflow compatibility/entitlement
 
-React19.2/Start1.168.60/Router1.170.41/Vite7.3.1+/TS5.8.3+/Zod3.24.2. SDK1.5 peers Vite>=7.3.1<9/TS>=5.4 match. Add only SDK@1.5.0 + Vite plugin later; transitive gateway/standard-schema/workflow-core/jose. SDK absent/no workflows. No Zod upgrade: optional SDK schemas + existing boundary validation; Zod3 direct JSON-schema unsupported. Manifest integration untested.
+React19.2/Start1.168.60/Router1.170.41/Vite7.3.1+/TS5.8.3+/Zod3.24.2. SDK1.5 peers Vite>=7.3.1<9/TS>=5.4 match. Add only SDK@1.5.0 + Vite plugin later; transitive gateway/standard-schema/workflow-core/jose. SDK absent/no workflows. Keep Zod: optional SDK schemas + existing boundary validation; Zod3 direct JSON-schema unsupported. Manifest integration untested.
 
 Pro active; workspace20,000starts/month/app+others0. Event/person starts excluded. Hourly720/preferred15-minute2,880 leaves17,120. Minimum5min/hourly offset≤5min/production-only. Events primary, catch-up missed work.
 
 SDK: durable step/sleepUntil/startRun/getRun; step default2/max10min,128MB,1MiB result/2MiB input; recommend <~1,000 operations, not cap. Retry default one/configurable counting first; APIs100each/sec/project. Published runs preserve original versions/helpers; preview saves cancel. Total run/retry/retention SLA and sleep/resume unit counts unknown. Persist responsibility before start; leases/guarded recovery reclaim interrupted work after deployment/limits, never release stock on engine/budget failure.
 
-Evidence: source/SDK docs/billing/CLI, not runtime proof.
+Evidence: source/SDK docs/billing/CLI.
 
 ## 4. Indicative monthly costs
 
@@ -59,7 +59,7 @@ Workflow-only before allowances; excludes compute/network/storage/email/provider
 
 ## 5. Email readiness
 
-Managed sender active/project+preview key present; published email key currently unverified. Production send1January proves prior acceptance. Published Ziina key present; no secrets exposed.
+notify.tallentirehouse.com active/project+preview key present; published email key currently unverified. Production send1January proves prior acceptance. Published Ziina key present; no secrets exposed.
 
 Reuse branding/helper/contact recipient. Orders need absent Resend key. SDK0.20 keys/send_id/message_id/slot recovery supported; helper drops IDs. Pro logs14days, older absence≠unsent; key duration unknown. Logs/signed bounce/complaint/suppression supported, delivered/opened unavailable. Backoff/retry-after supported, quota/price unknown. Retain responsibility/uncertainty; no blind resend/suppression bypass/send tests.
 
