@@ -1,12 +1,12 @@
 # Phase 0A — read-only readiness report
 
-2 January 2027. Phase 0A completed: source/docs/package metadata, workspace/Cloud reads and a read-only published checkout configuration request. No implementation, package install/upgrade, payment creation, financial transaction, webhook change, email, publishing or record repair. Agreed designs/holds retained; preferred catch-up is 15 minutes. August investigation remains closed.
+2 January2027. Phase0A completed: source/docs/package/workspace/Cloud reads and published configuration GET. No implementation/install/upgrade/payment creation/transaction/webhook/email/publish/repair. Designs/holds retained; preferred15-minute catch-up; August closed.
 
 ## 1. Ziina evidence
 
-A official docs; B app; C existing evidence; D controlled test; E provider clarification; F unavailable in reviewed contract, not proof no undocumented capability.
+A docs; B app; C existing evidence; D controlled test; E Ziina clarification; F absent reviewed contract, not proof no undocumented feature.
 
-App: api-v2.ziina.com/api POST payment_intent, GET payment_intent/{id}. OpenAPI1.0.0 is spec metadata, not endpoint generation.
+App: api-v2.ziina.com/api POST payment_intent/GET payment_intent/{id}; OpenAPI1.0.0 is spec metadata.
 
 | Capability | Classification/result |
 |---|---|
@@ -40,7 +40,7 @@ Pro active; workspace20,000 scheduled starts/month, app/others0. Event/person/ap
 
 SDK: durable step/sleepUntil/startRun/getRun; step default2/max10min,128MB,1MiB result/2MiB input; recommend <~1,000 operations, not cap. Retry default one/configurable counting first; APIs100each/sec/project. Published runs preserve original versions/helpers; preview saves cancel. Total run/retry/retention SLA and sleep/resume unit counts unknown. Persist responsibility before start; leases/guarded recovery reclaim interrupted work after deployment/limits, never release stock on engine/budget failure.
 
-Evidence: source/package/Vite, SDK1.5 docs, billing, workflows CLI/guidance. No integration execution proved.
+Evidence: source/SDK1.5 docs/billing/CLI/guides, not integration execution.
 
 ## 4. Indicative monthly costs
 
@@ -67,13 +67,13 @@ Reuse managed branding/helper/contact recipient. Orders currently use missing Re
 
 No checkout-specific limiter/CAPTCHA/idempotency found. Recommend shared context/one active attempt, deduplicated tabs, safely reconciled abandonment and suspicious hold count/age visibility. No IP/email-wide block/normal CAPTCHA; shared internet/repeat customers independent. New cookies/devices bypass dedupe: global immobilisation risk remains. No standard backend limiter; custom limits/services need approval. Non-blocking, not guarantee.
 
-## 7. Current commercial baseline
+## 7. Commercial baseline
 
-Three website test orders:1paid/2pending;3distinct bindings;4lines;0holds/negative levels. Stock: Shop12 metre balances220.4m +10 piece balances9pieces; Studio24 metre balances5,896m +1piece balance1piece. All reserved/damaged0. Ledger124: opening2,return3,sale27,sync52,transfer_in20,transfer_out20. POS21sales/2refunds/4voucher sales. Order emails2pending/1queued(no connection),0attempts. Threshold alerts0; contact messages10. No customer data/payment values disclosed.
+3 test orders:1paid/2pending;3distinct bindings/4lines/0holds/negatives. Shop:220.4m/9pieces (22balances); Studio5,896m/1piece (25). Reserved/damaged0. Ledger124:opening2/return3/sale27/sync52/transfer_in20/out20. POS21sales/2refunds/4voucher sales. Emails2pending/1queued(no connection),0attempts; alerts0/contact10.
 
-Opaque MD5 baselines: sorted full-row JSON joined by newline; use same query/serialization in later comparisons, not earlier differently defined hashes.
+MD5 sorted full-row JSON joined by newline; same query/serialization required later. No personal/payment values disclosed.
 
-| Entity/count | Fingerprint |
+|Entity/count|Hash|
 |---|---|
 |Products77|1714fc28fafb0d76b183ce2b3bd362b3|
 |Variants113|1c1b9b32ae0a548cc05d9e596bbdbd6e|
@@ -81,13 +81,13 @@ Opaque MD5 baselines: sorted full-row JSON joined by newline; use same query/ser
 |Ledger124|f73bced0511449a27745118eabed729b|
 |Orders3|e6ce41eadc9aee2336a8d0f44f22c5cd|
 |Lines4|1252ffcac48a3ff0a9f92c01cb3fc0fd|
-|Till sales21|0c908b89f0d2299f4e664ba92b82aed4|
+|Till21|0c908b89f0d2299f4e664ba92b82aed4|
 |Refunds2|06bf7b8c64dfda147b4224be770cc489|
-|Voucher sales4|158a8d6d05c36cbaf7e446a932b4c96f|
-|Media assets150|c2bbcb8c284233ef44246fe6289304b6|
-|Media usages197|50a1e23482e157ca2c34715e74a97888|
+|Vouchers4|158a8d6d05c36cbaf7e446a932b4c96f|
+|Media150|c2bbcb8c284233ef44246fe6289304b6|
+|Usages197|50a1e23482e157ca2c34715e74a97888|
 
-Holds/alerts empty hash d41d8cd98f00b204e9800998ecf8427e. Relevant function definitions hash b7593cc4ed9365cd8e76a181a778d124. RLS enabled for orders/holds/levels/ledger/till/alerts; posting/hold functions service-only; transfer/correction authenticated role checks; ledger append-only trigger. Existing holds/posting lock stock and deduction guard remain, with identified hold-consistency defects. Baseline read only; no historical investigation reopened.
+Empty holds/alerts:d41d8cd98f00b204e9800998ecf8427e; function rules:b7593cc4ed9365cd8e76a181a778d124. RLS enabled, posting/holds service-only, transfers/corrections role-checked, ledger append-only; locking/deduction guard preserved. Identified hold defects remain. No records changed/history reopened.
 
 ## 8. Blockers/decisions/Phase1
 
@@ -99,23 +99,23 @@ NON-BLOCKING: suspicious-attempt refinement/measured cost precision. Capacity/pe
 
 Admin input: independently verified merchant, safe test account/callback, manual-fallback acceptance and separate0B approval. POS5min only in principle/Phase3; no external monitor. UAE unchanged.
 
-## 9. Proposed Phase0B — separate approval, not executed
+## 9. Phase0B proposal — separate approval
 
-Not Phase1/production permission. Test:true charge-free documented, merchant webhook isolation unverified. Never replace live hook; webhook tests need separate safe test account/registration.
+No implementation/production permission. Provider tests need new controlled sessions; read-only cannot demonstrate timing/faults. Test:true charge-free documented, merchant webhook isolation unverified; never replace live hook. All initial tests use /tmp evidence, no Cloud rows/email.
 
-|Test/why read-only insufficient|External/local records; expected evidence|
+|Test/interaction|Records; expected proof|
 |---|---|
-|SDK manifest/integration|Install/build harness in /tmp only; no provider/Cloud rows. Prove validation/plugin compatibility.|
-|Reference/mode/identical totals|Two POST test intents+GET IDs; provider test records,/tmp evidence. Distinct exact reference/ID/mode matching.|
-|Expiry/unpaid/pending|POST test intents/GET before-after expiry; provider records, no Cloud rows. Prove terminal/in-flight semantics; pending simulation support required.|
-|Lost response/retry|Fault-injected POST response loss in /tmp; repeat only after supported retry contract. Provider record(s), no Cloud rows. Same ID or safe uncertainty/manual state.|
-|Return substitution|Test page/redirect capture; provider intent,/tmp evidence. GET-verified returned ID/reference, no live-order binding.|
-|HMAC/IP/retries|Separately approved isolated hook/account; test events/registration+temporary endpoint. Verify signature/source/retries; blocked without isolation.|
-|Recovery/deployment/limits|Local engine/DB doubles only. Evidence responsibility/leases/version/limit recovery; real hosted integration later approval.|
-|Email acceptance/save failure|Doubles/read-existing logs only, no send/upload. Evidence local uncertainty recovery; duration needs clarification, mocks not proof.|
+|SDK manifest/Vite fixture|/tmp install/build only; prove validation/plugin, no external records.|
+|Reference/mode/identical totals|Two POST test intents/GET; provider records, prove distinct exact identities.|
+|Expiry/unpaid/pending|POST test intents/GET around expiry; provider records, prove terminal/in-flight rules; supported pending simulation required.|
+|Lost response|POST with response loss; retry only after supported contract; provider record(s), prove same ID or safe uncertainty/manual recovery.|
+|Return placeholder|Test page/redirect capture+GET; provider intent, prove ID/reference, no live binding.|
+|HMAC/IP/retries|Separate approved test account/hook/events/temporary endpoint; prove signature/source/retries. Blocked without isolation.|
+|Recovery/deployment/limits|Local engine/DB doubles, no external records; prove responsibility/lease/version recovery. Hosted tests require later scope.|
+|Email accepted/save failure|Doubles/existing logs only; prove responsibility/uncertainty, not provider retention. No send/upload.|
 
-Provider tests documented uncharged; execution/network costs possible/unknown. Initial0B no Cloud rows. Cleanup exact temp harness/endpoint after redacted evidence; intents expire, no undocumented delete/refund, provider history may remain. Separate test-hook cleanup only if approved. No live hook/email/real charge/existing record changes. Hosted guarantees not proved by mocks.
+Costs: test payments documented uncharged, execution/network unknown. Cleanup exact harness/endpoint after redacted evidence; intents expire, no undocumented deletion/refund, provider history may remain. Test-hook cleanup separately approved. No live registration/real charge/existing record changes. Mocks cannot prove hosted guarantees.
 
 ## 10. Conclusion
 
-Phase0A complete. Platform/package capacity and managed infrastructure support proceeding toward controlled verification; automatic lost-intent discovery and provider expiry/terminal/isolation guarantees remain unverified. Await separate0B/design approval; no Phase1 implementation or live activation authorised.
+Phase0A complete. Capacity/package peers/managed infrastructure support controlled verification; lost-intent discovery/expiry/terminal/isolation unverified. Await0B/design approval, no Phase1/live activation.
