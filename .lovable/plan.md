@@ -30,13 +30,13 @@ Sources: [create](https://docs.ziina.com/api-reference/payment-intent/create), [
 
 Unique provider ID must bind to local attempt; identical amount/products/time never suffice. Proposed recovery: saved attempt UUID in message/unique return URL, authoritative GET reference/account/amount/currency matching; echo requires D.
 
-Known ID from webhook/return may recover binding. No ID/event/return/reference lookup means unattended discovery unproven. Keep uncertainty/holds, no second create. Admin obtains candidate ID from Ziina records, GET-checks exact reference/merchant/amount/currency, audits binding; ambiguous match needs clarification, not guessing/refund.
+Webhook/return ID may recover binding. Without ID/event/return/reference lookup discovery unproven. Keep holds/uncertainty, no second create. Admin obtains candidate ID from Ziina records, GET-checks exact reference/account/amount/currency and audits; ambiguity needs clarification, not guesses/refunds.
 
 ## 3. Workflow compatibility/entitlement
 
-React19.2/Start1.168.60/Router1.170.41/Vite7.3.1+/TS5.8.3+/Zod3.24.2. SDK1.5 peer ranges Vite>=7.3.1<9/TS>=5.4 match; not installed/no workflows. New direct package SDK@1.5.0, later Vite plugin. Transitives gateway/standard-schema/workflow-core/jose. No shared Zod upgrade: optional SDK schemas, retain Zod validation in server/steps; Zod3 direct JSON-schema conversion unsupported. Manifest integration untested.
+React19.2/Start1.168.60/Router1.170.41/Vite7.3.1+/TS5.8.3+/Zod3.24.2. SDK1.5 peers Vite>=7.3.1<9/TS>=5.4 match. Add only SDK@1.5.0 + Vite plugin later; transitive gateway/standard-schema/workflow-core/jose. SDK absent/no workflows. No Zod upgrade: optional SDK schemas + existing boundary validation; Zod3 direct JSON-schema unsupported. Manifest integration untested.
 
-Pro active; workspace20,000 scheduled starts/month, app/others0. Event/person/app starts excluded. Hourly720 vs preferred15-minute2,880, leaves17,120. Minimum5min/hourly offset≤5min; schedules production-only. Events/deadlines primary, catch-up only missed work.
+Pro active; workspace20,000starts/month/app+others0. Event/person starts excluded. Hourly720/preferred15-minute2,880 leaves17,120. Minimum5min/hourly offset≤5min/production-only. Events primary, catch-up missed work.
 
 SDK: durable step/sleepUntil/startRun/getRun; step default2/max10min,128MB,1MiB result/2MiB input; recommend <~1,000 operations, not cap. Retry default one/configurable counting first; APIs100each/sec/project. Published runs preserve original versions/helpers; preview saves cancel. Total run/retry/retention SLA and sleep/resume unit counts unknown. Persist responsibility before start; leases/guarded recovery reclaim interrupted work after deployment/limits, never release stock on engine/budget failure.
 
@@ -46,7 +46,7 @@ Evidence: source/SDK1.5 docs/billing/CLI/guides, not integration execution.
 
 Verified quotes: workflow unit0.0002 credits; Worker request0.0000015/day0.01. Exact sleep/resume/overhead counts undocumented.
 
-Hypothetical model:20 billed units/paid order incl notices,8/abandoned,25% extra abandoned,10% retry units; catch-up2units.0.0002×(2S+24.2N), S720/2,880; measure assumptions later.
+Assumptions:20units/paid incl notices,8/abandoned,25%extra abandoned,10%retry units,2/catch-up.0.0002×(2S+24.2N),S720/2,880; hypothetical, measure later.
 
 |Paid|Abandoned expected|Logical notices|Hourly workflow credits|15-minute|
 |---:|---:|---:|---:|---:|
@@ -55,13 +55,13 @@ Hypothetical model:20 billed units/paid order incl notices,8/abandoned,25% extra
 |300|75|600|1.7400|2.6040|
 |1,000|250|2,000|5.1280|5.9920|
 
-Workflow-only before allowances, excludes compute/network/storage/email/provider/build. Pico0.0774192credits/hour,55.741824/720active hours: whole instance, not incremental checkout cost.15-minute polling may keep Cloud active; extra hours unknown. Email/API-read prices/total money unavailable. Pro20Cloud credits/month is not project remaining balance.
+Workflow-only before allowances; excludes compute/network/storage/email/provider/build. Pico0.0774192credits/hour or55.741824/720hours: whole instance, not extra checkout cost.15-minute checking may keep Cloud active; extra hours unknown. Email/API/total money unknown. Pro20Cloud allowance not remaining balance.
 
 ## 5. Email readiness
 
 notify.tallentirehouse.com active; managed credential/project+preview present; current published email-runtime presence not directly verified. Historical managed production send1January confirms prior acceptance. Published Ziina credential separately verified; no secrets exposed.
 
-Reuse managed branding/helper/contact recipient. Orders currently use missing Resend key/legacy HTML; no changes made. SDK0.20 stable keys/send_id/message_id/accepted-send slot lookup supported, helper drops IDs. Pro visible logs14days; older absence ≠ unsent. Key duration unknown. Logs/signed bounce/complaint/suppression supported, delivered/opened unavailable. Managed backoff/retry-after supported, exact email quota/price unknown. Retain local responsibility/uncertainty, no blind resend/suppression bypass; no sends.
+Reuse managed branding/helper/contact recipient. Orders currently use missing Resend key/legacy HTML; no changes made. SDK0.20 stable keys/send_id/message_id/accepted-send slot lookup supported, helper drops IDs. Pro visible logs14days; older absence ≠ unsent. Key duration unknown. Logs/signed bounce/complaint/suppression supported, delivered/opened unavailable. Backoff/retry-after supported, quota/price unknown. Retain responsibility/uncertainty; no blind resend/suppression bypass/send tests.
 
 ## 6. Abuse protection
 
@@ -91,11 +91,11 @@ Empty holds/alerts:d41d8cd98f00b204e9800998ecf8427e; function rules:b7593cc4ed93
 
 ## 8. Blockers/decisions/Phase1
 
-BLOCKS PHASE1 IMPLEMENTATION: verify lost-creation identity/retry contract or explicitly accept conservative manual fallback; approve validation strategy/prove manifest fixture. Schema groundwork feasible, fullPhase1 not unconditionally ready.
+BLOCKS PHASE 1 IMPLEMENTATION: verify lost-creation identity/retry contract or explicitly accept conservative manual fallback; approve validation strategy/prove manifest fixture. Schema groundwork feasible, fullPhase1 not unconditionally ready.
 
 BLOCKS LIVE ACTIVATION ONLY: expiry/terminal/pending guarantees; merchant/webhook secret/trustedIP; test-mode/isolation; hosted integration/deployment recovery; email key retention/current runtime; usage/health/cost validation.
 
-NON-BLOCKING: suspicious-attempt refinement/measured cost precision. Capacity/peer ranges confirmed, execution not proved.
+NON-BLOCKING RECOMMENDATION: abuse refinement/cost precision. Capacity/peers confirmed, execution unproved.
 
 Admin input: independently verified merchant, safe test account/callback, manual-fallback acceptance and separate0B approval. POS5min only in principle/Phase3; no external monitor. UAE unchanged.
 
